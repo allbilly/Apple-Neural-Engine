@@ -31,9 +31,16 @@ Neither establishes physical FPGA performance or native ANE reduction.
 
 Both workflows run on PRs to main and nightly at 03:17 UTC. The integration
 workflow runs bounded F16 and Q8_0 GGML checks on PRs and adds full
-runtime replay on schedule or dispatch. The first hosted [CI run 50454898928](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50454898928)
+runtime replay on pushes to `main`, schedule or dispatch. The integration
+artifact records the three resolved checkout SHAs. The first hosted [CI run 50454898928](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50454898928)
 passed all simulation steps on x86 `ubuntu-24.04` at
 `c6cc424962b9d695a573fee8393f21b64941055b`. See [the plan](../todo.md) for integration workflow dependency pins.
+
+On 2026-12-19 local ARM64 replay with FreeANE `2fb6952`, llama.cpp
+`7c36cef95` and Verilator 5.046 passed both F16 and Q8_0 `MUL_MAT`
+cases with two RTL submissions total. RTL and oracle each matched 7,488
+scaled outputs twice and 3,072 raw outputs. The board simulation passed
+9/9 vectors. Hosted x86 integration and physical FPGA results remain open.
 
 `test-m1` samples the recorded columns with random input stalls, a mid-stream
 reset, back-to-back dots and batch rollover. `test-runtime` builds the

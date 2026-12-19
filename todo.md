@@ -10,7 +10,7 @@ passed. P1 still needs measured results from a physical base M1 on either OS.
 
 ## P0 — Integration CI and hardware validation
 
-- [ ] Dispatch [integration CI](.github/workflows/freeane.yml) on `main` with
+- [ ] Verify [integration CI](.github/workflows/freeane.yml) on a `main` push or dispatch with
   `hardware` and `fpga` off and `paired=none`. Verify dependency checkout, x86 runtime replay,
   GGML F16/Q8_0 and positive RTL submissions. Record the run URL and SHA.
   - `runtime` (allbilly/freeane): `2fb695284a5e3935ee5d0cda830c4332d1551bc6`

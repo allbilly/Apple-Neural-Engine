@@ -1,5 +1,7 @@
 name: FreeANE integration
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   schedule:
@@ -8,9 +10,11 @@ on:
     inputs:
       runtime:
         description: Reviewed allbilly/freeane commit SHA
+        default: '2fb695284a5e3935ee5d0cda830c4332d1551bc6'
         required: true
       llama:
         description: Reviewed allbilly/llama.cpp freeane commit SHA
+        default: '7c36cef952d9fbb9c6041d88e5c613237d904ddc'
         required: true
       hardware:
         description: Also run on the protected base M1 runner
@@ -67,7 +71,12 @@ jobs:
       - run: python3 -m pip install numpy
       - shell: bash
         run: |
-          echo "$GITHUB_SHA $RUNTIME $LLAMA" > revisions.txt
+          for repo in . build/freeane build/llama.cpp; do
+            echo "$repo $(git -C "$repo" rev-parse HEAD)"
+          done | tee revisions.txt
+          grep -Fx "build/freeane $RUNTIME" revisions.txt
+          grep -Fx "build/llama.cpp $LLAMA" revisions.txt
+          grep -Fx ". $GITHUB_SHA" revisions.txt
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
             make test-runtime FREEANE=build/freeane 2>&1 | tee runtime.log
           fi
