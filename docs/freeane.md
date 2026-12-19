@@ -267,8 +267,32 @@ then `python3 -m silicon.driver_timing build/profile.so`. With profiling
 disabled or absent the diagnostic emits only `blocking_ns`; strict mode
 fails. On this host the loaded `7.1.13+` module (build ID
 `1c5abd6718070306f325c2c1d5908556eb0d2334`) lacked the profile parameters.
-The archived Whisper diagnostic in the parser test covers the format only.
-Live FreeANE stage measurements still require the profiling module.
+
+#### Base M1 profiling results
+
+On 2026-12-19 the temporary module below passed `make test-hw` with
+FreeANE `2fb695284a5e3935ee5d0cda830c4332d1551bc6`: 7,488 exact scaled
+outputs twice and 3,072 exact raw FP16 outputs. Kernel logs showed no new
+warnings or faults. With `profile_submit=1` and `poll_sleep_us=1`, two
+runs recorded [1,000 successful submissions](../silicon/m1_driver_timing.csv).
+Each run used 100 calls per shape, excluding warmup. The instrumented
+library SHA-256 was `4678b9339deaa5073647cc71bf4fa370336392a19d4df914b68e0a377da64662`.
+
+Per-submission wall times in µs, first run / repeat. Stage columns are
+independent medians. M=33 requires two submissions per call.
+
+| M×N×K | Blocking P50 | P95 | P99 | Enqueue | Push | Wait | IRQ drain | Release |
+|---|---|---|---|---|---|---|---|---|
+| 1×192×192 | 54.94 / 53.08 | 159.33 / 63.03 | 1153.23 / 1488.32 | 6.77 / 6.71 | 0.71 / 0.71 | 34.31 / 33.37 | 8.96 / 8.90 | 0.04 / 0.04 |
+| 32×768×768 | 51.66 / 51.60 | 54.93 / 56.92 | 58.73 / 60.35 | 6.67 / 6.67 | 0.67 / 0.67 | 33.67 / 33.71 | 8.75 / 8.75 | 0.04 / 0.04 |
+| 33×768×768 | 52.67 / 51.96 | 60.25 / 56.55 | 66.80 / 59.55 | 7.00 / 6.67 | 0.67 / 0.67 | 33.92 / 33.94 | 9.29 / 8.75 | 0.04 / 0.00 |
+| 32×1536×768 | 82.37 / 80.06 | 91.76 / 84.79 | 97.18 / 92.78 | 7.17 / 6.63 | 0.71 / 0.67 | 62.62 / 62.08 | 9.92 / 8.71 | 0.00 / 0.00 |
+
+All six small-shape samples exceeding 200 µs spent most of that interval
+waiting for observed idle. These timestamps cannot separate scheduling
+delays from device execution or identify internal DMA and SRAM stalls.
+A separate 240-case warm-call fit on the profiling module gave 1.17%
+median, 4.93% P95 and 8.35% maximum relative error on 100 held-out cases.
 
 #### Profiling module preflight
 

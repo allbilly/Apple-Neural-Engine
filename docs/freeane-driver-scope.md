@@ -37,13 +37,13 @@ either question. Driver work is out of scope for the current plan.
 ## Evidence still needed
 
 - **CI:** [hosted simulation](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50473925952)
-  passed at `b8674ef`. The [integration run and hosted macOS compiler
-  probe](../todo.md) remain open.
+  passed at `b8674ef`. The [macOS compiler comparison](freeane.md#hosted-h13-compiler-comparison)
+  passed. The [integration run](../todo.md) remains open.
 - **Native reduction:** obtain an independently reviewed base-M1 capture
   of a one-input FP16 width-64 sum. Record the descriptor, placement
   events and raw input and output bits with two destination fills.
   Matmul against ones is a useful control and cannot establish native
   `reduce_sum` behavior.
-- **Timing:** use an existing profiling-capable setup for validated
-  workloads. Record the module identity and definitions of the measured
-  intervals. Until then, report only the aggregate blocking time.
+- **Timing:** [FreeANE stage measurements](freeane.md#base-m1-profiling-results)
+  cover validated workloads. Internal DMA overlap and SRAM banking still
+  need independent evidence.

@@ -1,16 +1,31 @@
 """Exercise the Asahi last-submission interface without loading a kernel module."""
 import ctypes as c
+import csv
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from silicon.driver_timing import measure, parse_profile, status
+from silicon.driver_timing import FIELDS, measure, parse_profile, status
 
 
 # Driver snapshot from allbilly/ane ec00e48, Whisper diagnostic context 1
 # (whisper/results/pr3905-asahi-tiny-profiled-20261008.json). Parser fixture only.
 ARCHIVED = ('tasks=1779 poll_sleep_us=1 enqueue_ns=7625 push_ns=709 '
             'wait_ns=14218992 irq_ns=9000 release_ns=41 irq0=3 irq1=5 result=0')
+
+
+def test_saved_freeane_submissions():
+    expected = {(run, m, n, k, i, batch)
+                for run in (1, 2)
+                for m, n, k in ((1, 192, 192), (32, 768, 768), (33, 768, 768), (32, 1536, 768))
+                for i in range(100) for batch in range((m + 31) // 32)}
+    with (Path(__file__).resolve().parents[1] / 'silicon/m1_driver_timing.csv').open() as f:
+        for row in csv.DictReader(f):
+            expected.remove(tuple(int(row[k]) for k in ('run', 'm', 'n', 'k', 'iteration', 'batch')))
+            line = ' '.join(f'{k}={row[k]}' for k in FIELDS)
+            assert parse_profile(line, host_ns=int(row['blocking_ns']))['poll_sleep_us'] == 1
+    assert not expected
 
 
 def test_driver_snapshot():

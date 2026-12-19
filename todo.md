@@ -73,18 +73,10 @@ See [prior cross-platform measurements](docs/freeane.md#macos-and-asahi-comparis
 
 ## P2 — Timing and scheduling
 
-- [ ] Recover matching `7.1.13+` build artifacts for a replacement build,
-  or select an existing compatible profiling module after the
-  [preflight](docs/freeane.md#profiling-module-preflight). Keep the October
-  binary intact. The Fedora 7.3.4 build cannot run on this kernel.
-- [ ] With administrator approval, exclusive access and a rollback plan,
-  temporarily test a compatible profiling module with `profile_submit=1`
-  and `poll_sleep_us=1`. Confirm loaded build ID, run `make test-hw` on
-  validated workloads and check kernel logs before collecting timings.
-- [ ] Run [make driver-timing](docs/freeane.md#driver-submission-and-completion-timing).
-  Save `build/driver-timing.json`, module identity and per-stage percentiles.
-  Restore the baseline and verify correctness. Defer permanent installation
-  until the temporary test and rollback both pass.
+- [ ] Restore the installed `7.1.13+` baseline after the [temporary profiling
+  runs](docs/freeane.md#base-m1-profiling-results). Verify build ID
+  `1c5abd6718070306f325c2c1d5908556eb0d2334`, rerun `make test-hw` with
+  the P0 runtime pin and check kernel logs. Keep `ane_dt` loaded.
 - [ ] Use measured evidence to model DMA overlap, SRAM banking and tile
   stalls in RTL. Distinguish latency estimates from verified cycle counts.
 
