@@ -1,6 +1,11 @@
 name: H13 offline compiler comparison
 on:
   workflow_dispatch:
+    inputs:
+      compare_legacy:
+        description: Include the macOS 15 compiler baseline
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -15,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        os: ${{ fromJSON(inputs.compare_legacy && '["macos-15","macos-26"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

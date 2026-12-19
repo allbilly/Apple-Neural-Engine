@@ -5,15 +5,8 @@ passed. Hosted macOS supplies offline compiler results. Keep
 [experimental submissions disabled](docs/freeane.md#driver-compatibility-gate)
 until independently qualified. Treat FreeANE and llama.cpp as dependencies.
 
-## P0 — Verify Apple matmul compilation after publication
-
 Integration pins: `allbilly/freeane` `2fb695284a5e3935ee5d0cda830c4332d1551bc6`
 and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
-
-- [ ] Verify the corrected FP16 weight header in the next [Apple compiler run](.github/workflows/h13-compiler.yml).
-  [The first run](docs/freeane.md#additional-h13-compiler-probes) decoded 28 graphs.
-  Compare the remaining 12 matmul activation chains with both plain controls.
-  Check for removed multiplies, separate tasks and evidence of fusion.
 
 ## P1 — Native numerical evidence
 
@@ -29,7 +22,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   submissions with projection-based sums.
 - [ ] [Capture standalone and fused activations](docs/freeane.md#exhaustive-fp16-activation-probes)
   over all 65,536 inputs for SiLU, tanh, GELU, exp, erf and softplus.
-  The measured `x*sigmoid(x)` control cannot establish fusion.
+  [Apple task comparisons](docs/freeane.md#additional-h13-compiler-probes)
+  show five lookup post-operations and a multi-task softplus chain. Keep
+  whole-chain softplus and composed `x*sigmoid(x)` separate from fused results.
 - [ ] [Import normalization traces](docs/freeane.md#importing-independent-base-m1-normalization-traces)
   for native mean, max, rsqrt, RMSNorm and softmax. [GPT-2 graph outputs](docs/freeane.md#measured-gpt-2-graph-outputs)
   cover 32-way softmax and zero-mean LayerNorm. Compare intermediate

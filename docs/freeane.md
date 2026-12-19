@@ -699,7 +699,8 @@ runs on macOS arm64 when the workflow or comparison code changes on `main`,
 or on manual dispatch. It uses a digest-checked Apple compiler bridge and
 the pinned `mint_oracles` decoder. Inspect the environment, link log and
 three reference reports plus `candidates/` in `h13-compiler-<OS>-<SHA>`
-for `macos-15` and `macos-26`. Either matmul control failing to decode
+for `macos-26` (manual `compare_legacy` also runs `macos-15`).
+Either matmul control failing to decode
 fails that job; inspect individual activation rejections even on success.
 The probe rejects an emitted
 subtype other than 4, reports descriptor differences and never loads HWX
@@ -1248,8 +1249,36 @@ task, BARs 4/5 and zero-filled constants. Square used two 504-byte tasks,
 erf and rsqrt one 628-byte task each, and softplus three tasks (628,
 628, 504 bytes). These compiler reports do not establish hardware safety.
 The 14 matmul graphs failed MIL validation because the compact reconstruction
-header omitted Apple's FP16 type field. The corrected Apple header awaits
-hosted verification. Archive SHA-256: `40e2e91dd904a252645b6cc1ee510886ca19ccb836a78ab335917f65bb58b236`.
+header omitted Apple's FP16 type field. Archive SHA-256: `40e2e91dd904a252645b6cc1ee510886ca19ccb836a78ab335917f65bb58b236`.
+
+[Run 50500212939](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50500212939)
+at `abfc1d3` verified the corrected `<IIQQ>` header. Both compilers decoded
+42/42 graphs, one H13 image each. MIL and weight hashes were checked
+against the local generator. Both emitted the reference task bytes for
+width-64 sum, mean and max. Verified ZIP digests:
+
+| macOS | ANECompiler | Artifact | SHA-256 |
+|---|---|---|---|
+| 15.8.3 | 8.5.5 | 17315061019 | `7c939ef06afe5dae18f6c842711dfcddf7d363a13ca5ad1bb7dffb2d574e0320` |
+| 26.7.3 | 9.510.0 | 17314502616 | `15f8c9f468fabb908d6a122e6c2e870f24d2f047eafe519e86366bfd760fb967` |
+
+At both widths the plain controls emit 504 and 628 byte tasks. The latter
+has the [H13 matmul configuration](https://github.com/joshuaswarren/mil-hwx-compiler/blob/6f46c6a4d1af617cb190de38f14e444a66f2448f/docs/ane/transformer-layer.md)
+`0x00101c00` at `0xc804`. SiLU, tanh, exact GELU, exp and erf keep both
+tasks and set the lookup bit (`0x00121c00`). The scalar weight 1 moves
+from FP16 index 0 to 64; kernel DMA size at `0x1f888` grows from 64 to
+192 bytes, or 8192 to 8320 at K=256. Exp also changes `0xc810` from
+`0x3c00` to `0x3dc5`. This supports a retained multiply with a fused
+lookup in all ten chains. BARs 4/5 swap between plain and activated
+graphs; row strides remain 64 and 512 bytes for K=1 and 256 respectively.
+Physical execution and intermediate precision remain unverified.
+
+Softplus starts with the same lookup and scale as exp, then requires
+additional work. Total task counts at K=1/K=256 were 5/4 on macOS 15
+and 4/4 on 26. Both square graphs dropped from two tasks to one on 26.
+Across all 42 candidates, tensor descriptors and constant sections matched
+between versions. Task descriptors differed in ten cases: seven K=256
+programs, scalar softplus and both squares. Use version-specific descriptors.
 
 `silicon.h13_candidates` generates 42 offline graphs. The 28
 standalone and reduction probes cover erf, softplus,
@@ -1271,8 +1300,8 @@ Compilation alone leaves `fusion_verified=false`.
 Local `87e8db1` rejected all 14. Reconstruction `6f46c6a` decoded
 64 images for the scalar control and one for width 256. It rejected the
 12 chains: four unsupported chains, four unsupported programs and four
-unary geometries outside its supported range. Compare these with the
-hosted Apple reports before drawing conclusions about H13 support.
+unary geometries outside its supported range. Apple's successful results
+above establish that these rejections are local compiler limitations.
 
 ##### Activation controls
 
