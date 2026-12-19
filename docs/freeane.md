@@ -248,6 +248,29 @@ fails. On this host the loaded `7.1.13+` module (build ID
 The archived Whisper diagnostic in the parser test covers the format only.
 Live FreeANE stage measurements still require the profiling module.
 
+#### Profiling module preflight
+
+On 2026-12-19 the October 7 `~/ane/kmod/ane.ko` had build ID
+`126b615316a0a85be5e7f94dd1b6052bec0f03b1` and SHA-256
+`ea582d707f6dc353fab8caa17e9469e2b02322d4dc3dc41768797952c5105dfb`.
+The module file and `ane_tm.c` hashes matched the
+[Whisper report](https://github.com/allbilly/ane/blob/ec00e48bb3312b5df4a63dfd2fa48a9a42334ac2/whisper/results/pr3905-asahi-tiny-profiled-20261008.json).
+The local driver sources matched that revision. The report records the
+file hash; verify the loaded build ID separately for every timing run.
+
+The host ran `7.1.13+`, but `/lib/modules/7.1.13+/build` pointed to
+`~/linux` prepared for `7.3.8+`. Check `uname -r`, the build tree's
+`include/config/kernel.release` and module `vermagic` before rebuilding.
+The two kernels used different `task_struct` stack-canary offsets (2424
+versus 2176 bytes). Do not overwrite the October binary using that tree.
+
+An isolated reconstruction using Linux `ce9f2eba72c0` and the saved
+`7.1.13+` configuration matched the executable instruction bytes, but
+lacked the original `Module.symvers` and differed in paths, relocations
+and full file hash. Keep the comparison builds offline. Matching hashes
+establish file identity; the [ANEC gate](#driver-compatibility-gate)
+still applies to experimental commands.
+
 ### SmolLM2 layer replay
 
 On the protected M1 host, provision `pyyaml` and `tqdm` in the Python

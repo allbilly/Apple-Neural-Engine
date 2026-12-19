@@ -36,8 +36,9 @@ either question. Driver work is out of scope for the current plan.
 
 ## Evidence still needed
 
-- **CI:** publish the workflows and record hosted x86 results with the
-  exact dependency revisions. This can proceed independently of hardware.
+- **CI:** [hosted simulation](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50473925952)
+  passed at `b8674ef`. The [integration run and hosted macOS compiler
+  probe](../todo.md) remain open.
 - **Native reduction:** obtain an independently reviewed base-M1 capture
   of a one-input FP16 width-64 sum. Record the descriptor, placement
   events and raw input and output bits with two destination fills.

@@ -5,6 +5,9 @@ for validated workloads. Keep experimental ANEC submissions disabled until
 [qualified](docs/freeane.md#driver-compatibility-gate). Kernel development
 is [out of scope](docs/freeane-driver-scope.md).
 
+The hosted compiler probe (P0) and Asahi profiling (P2) can proceed
+independently. P1 needs measured results from a physical base M1 on either OS.
+
 ## P0 — Integration CI and hardware validation
 
 - [ ] Dispatch [integration CI](.github/workflows/freeane.yml) on `main` with
@@ -21,7 +24,20 @@ is [out of scope](docs/freeane-driver-scope.md).
   [issue #2](https://github.com/123-code/Apple-Neural-Engine/issues/2)
   and link the comment here.
 
-### Base M1: macOS and Asahi
+### Hosted macOS: compiler references
+
+- [ ] Add a compile-only GitHub Actions job on macOS arm64. Build a pinned
+  `allbilly/mil-hwx-compiler` and check whether Apple's `ANECompiler.framework`
+  can compile the same width-64 FP16 sum MIL offline with an explicit H13
+  target. Record runner image, SDK, compiler versions and actual target.
+  Report unavailable APIs or unsupported targets explicitly. Do not submit jobs
+  to an ANE or accept a different chip's output as an H13 reference.
+- [ ] If H13 works, repeat for mean and max. Save MIL and HWX hashes and
+  compare decoded tasks, strides, BAR bindings and register values with the
+  [H13 references](docs/freeane.md#h13-compiler-probe-audit). Record any
+  differences separately from physical numerical results.
+
+### Physical base M1: macOS and Asahi
 
 See [prior cross-platform measurements](docs/freeane.md#macos-and-asahi-comparison-references).
 
@@ -46,12 +62,16 @@ See [prior cross-platform measurements](docs/freeane.md#macos-and-asahi-comparis
 
 ## P1 — Native reduction and activations
 
-- [ ] Obtain `opt_probe.py` and vectors or compile isolated MIL on macOS M1.
-  [Import a native H13 width-64 sum](docs/freeane.md#independent-width-64-sum-traces)
+- [ ] Check whether an existing Asahi runtime can safely execute the exact
+  H13 sum package. Require reviewed driver and package identities, buffer
+  bounds, bindings and completion evidence before any local submission.
+  Profiling does not qualify new commands. If blocked, obtain a physical
+  macOS M1 trace or independent capture with `opt_probe.py` and vectors.
+- [ ] [Import a native H13 width-64 sum](docs/freeane.md#independent-width-64-sum-traces)
   for 64 ones and `[4096] + [1]*63`. Require one input, ANE placement,
   descriptor, reviewed hashes and raw outputs for both destination fills.
-  Compare with the wide sum and paper MAC. Matmul controls cannot establish
-  native reduction behavior.
+  Use the second row to test paper MAC (4156) versus wide sum (4160).
+  Record the measured bits even if neither prediction matches.
 - [ ] Validate H13 layouts, strides, axes and descriptor fields. Capture the
   exact issue #2 cases (`[4096] + [1]*1024` and both cancellation orders),
   then sweep group boundaries, signs, rounding and overflow.
@@ -67,9 +87,18 @@ See [prior cross-platform measurements](docs/freeane.md#macos-and-asahi-comparis
 
 ## P2 — Timing and scheduling
 
-- [ ] Arrange administrator access to an existing profiling-capable driver.
-  Record its build ID and run [make driver-timing](docs/freeane.md#driver-submission-and-completion-timing)
-  with `profile_submit=1` to measure enqueue, push, wait, IRQ and release.
+- [ ] Preserve the October 7 `~/ane/kmod/ane.ko`. Check its [provenance and
+  kernel compatibility](docs/freeane.md#profiling-module-preflight) before
+  testing. For a replacement build, recover matching kernel build artifacts
+  and compare against the original in a separate directory.
+- [ ] With administrator approval, exclusive access and a rollback plan,
+  temporarily test a compatible profiling module with `profile_submit=1`
+  and `poll_sleep_us=1`. Confirm loaded build ID, run `make test-hw` on
+  validated workloads and check kernel logs before collecting timings.
+- [ ] Run [make driver-timing](docs/freeane.md#driver-submission-and-completion-timing).
+  Save `build/driver-timing.json`, module identity and per-stage percentiles.
+  Restore the baseline and verify correctness. Defer permanent installation
+  until the temporary test and rollback both pass.
 - [ ] Use measured evidence to model DMA overlap, SRAM banking and tile
   stalls in RTL. Distinguish latency estimates from verified cycle counts.
 
