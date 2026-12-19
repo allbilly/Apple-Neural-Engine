@@ -40,7 +40,14 @@ On 2026-12-19 local ARM64 replay with FreeANE `2fb6952`, llama.cpp
 `7c36cef95` and Verilator 5.046 passed both F16 and Q8_0 `MUL_MAT`
 cases with two RTL submissions total. RTL and oracle each matched 7,488
 scaled outputs twice and 3,072 raw outputs. The board simulation passed
-9/9 vectors. Hosted x86 integration and physical FPGA results remain open.
+9/9 vectors. Physical FPGA results remain open.
+
+[Hosted x86 integration](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50497593720)
+passed at `e936bea3cf1ea010a42514718ca4acc24e7ff2ab` with runtime
+`2fb695284a5e3935ee5d0cda830c4332d1551bc6` and llama.cpp
+`7c36cef952d9fbb9c6041d88e5c613237d904ddc`. RTL and oracle each matched
+7,488 outputs twice and 3,072 raw outputs. F16 and Q8_0 passed with two
+RTL submissions. Artifact SHA-256: `e34c51114ac757798bc9db4a3fcee59cbb47623e9d8c13bad854c178e64954fa`.
 
 `test-m1` samples the recorded columns with random input stalls, a mid-stream
 reset, back-to-back dots and batch rollover. `test-runtime` builds the
@@ -1193,6 +1200,16 @@ host FP16 multiplication on 16,170 inputs and from M2 standalone SiLU on
 Standalone and fused M1 SiLU still need independent captures.
 
 ##### Additional H13 compiler probes
+
+[Apple run 50497593710](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50497593710)
+at `e936bea` decoded 28 graphs. All used bindings 1/2, FP16 element
+stride 2 and 64-byte aligned rows. All 18 reductions used one 504-byte
+task, BARs 4/5 and zero-filled constants. Square used two 504-byte tasks,
+erf and rsqrt one 628-byte task each, and softplus three tasks (628,
+628, 504 bytes). These compiler reports do not establish hardware safety.
+The 14 matmul graphs failed MIL validation because the compact reconstruction
+header omitted Apple's FP16 type field. The corrected Apple header awaits
+hosted verification. Archive SHA-256: `40e2e91dd904a252645b6cc1ee510886ca19ccb836a78ab335917f65bb58b236`.
 
 `silicon.h13_candidates` generates 42 offline graphs. The 28
 standalone and reduction probes cover erf, softplus,

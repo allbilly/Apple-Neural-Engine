@@ -38,7 +38,7 @@ either question. Driver work is out of scope for the current plan.
 
 - **CI:** [hosted simulation](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50473925952)
   passed at `b8674ef`. The [macOS compiler comparison](freeane.md#hosted-h13-compiler-comparison)
-  passed. The [integration run](../todo.md) remains open.
+  passed. [Pinned x86 integration](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50497593720) passed at `e936bea`.
 - **Native reduction:** obtain an independently reviewed base-M1 capture
   of a one-input FP16 width-64 sum. Record the descriptor, placement
   events and raw input and output bits with two destination fills.

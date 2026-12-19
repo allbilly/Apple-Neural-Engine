@@ -30,7 +30,7 @@ def matmul_graph(width, activation):
     return '\n'.join(lines + [f'  }} -> ({result});', '}', ''])
 
 
-def weights_for(mil):
+def weights_for(mil, apple=False):
     if 'BLOBFILE' not in mil:
         return b''
     match = re.search(r'tensor<fp16, \[(1|256), \1\]> w = const', mil)
@@ -39,7 +39,12 @@ def weights_for(mil):
     width = int(match[1])
     blob = bytearray(128 + 2*width*width)
     struct.pack_into('<II', blob, 0, 1, 2)
-    struct.pack_into('<IQQ', blob, 64, 0xDEADBEEF, len(blob)-128, 128)
+    if apple:
+        # Core ML includes the FP16 type before byte count and payload offset.
+        struct.pack_into('<IIQQ', blob, 64, 0xDEADBEEF, 1, len(blob)-128, 128)
+    else:
+        # The pinned reconstruction uses mint_oracles.blob's compact record.
+        struct.pack_into('<IQQ', blob, 64, 0xDEADBEEF, len(blob)-128, 128)
     for i in range(width):
         struct.pack_into('<e', blob, 128 + 2*i*(width+1), 1.)
     return bytes(blob)
@@ -72,14 +77,16 @@ def compile_case(mil, tool, apple, parse, target='H13G'):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         (root/'model.mil').write_text(mil)
-        (root/'weights.bin').write_bytes(weights_for(mil))
+        weights = weights_for(mil, apple)
+        (root/'weights.bin').write_bytes(weights)
         out = root/'out'
         cmd = [tool, root, out, 'h13'] if apple else [
             tool, '--mil', root/'model.mil', '--model-root', root, '--target', target, '--output', out]
         if not apple and target == 'H13':
             cmd.extend(['--format', 'hwx'])
         run = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
-        result = dict(exit_code=run.returncode, log=(run.stdout + run.stderr)[-2000:])
+        result = dict(exit_code=run.returncode, log=(run.stdout + run.stderr)[-2000:],
+                      weights_sha256=sha256(weights).hexdigest())
         if run.returncode:
             if (apple and run.returncode == 1) or (
                     not apple and run.returncode == 65 and 'unsupported-target' not in run.stderr):
@@ -117,7 +124,7 @@ def main():
     errors = []
     for name, mil in graphs(research/'oracles/h13'):
         report = dict(mil=mil, hardware_execution=False, mil_sha256=sha256(mil.encode()).hexdigest(),
-                      weights_sha256=sha256(weights_for(mil)).hexdigest())
+                      weight_payload_sha256=sha256(weights_for(mil)[128:]).hexdigest())
         if name.startswith('matmul_'):
             report.update(control=name.rsplit('_', 1)[0] + '_control', fusion_verified=False)
         for backend, tool in [('local', args.compiler), ('apple', args.apple)]:
@@ -125,7 +132,7 @@ def main():
                 continue
             try:
                 result = compile_case(mil, tool.resolve(), backend == 'apple', parse_hwx, args.target)
-                if result['status'] == 'error' or (
+                if 'Invalid file blob properties' in result['log'] or result['status'] == 'error' or (
                         backend == 'apple' and name.startswith('rsqrt_eps') and result['status'] != 'decoded'):
                     errors.append((name, backend))
             except (ValueError, KeyError, OSError, struct.error, subprocess.TimeoutExpired) as exc:

@@ -10,6 +10,9 @@ from silicon import h13_candidates as candidates
 def test_matmul_inputs(width):
     control = candidates.matmul_graph(width, None)
     blob = candidates.weights_for(control)
+    apple = candidates.weights_for(control, apple=True)
+    assert struct.unpack_from('<IIQQ', apple, 64) == (0xDEADBEEF, 1, 2*width*width, 128)
+    assert blob[128:] == apple[128:]
     assert struct.unpack_from('<IQQ', blob, 64) == (0xDEADBEEF, 2*width*width, 128)
     assert list(struct.iter_unpack('<e', blob[128:])) == [
         (float(i == j),) for i in range(width) for j in range(width)]

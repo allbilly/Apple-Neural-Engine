@@ -5,19 +5,15 @@ passed. Hosted macOS supplies offline compiler results. Keep
 [experimental submissions disabled](docs/freeane.md#driver-compatibility-gate)
 until independently qualified. Treat FreeANE and llama.cpp as dependencies.
 
-## P0 — Review compiler output and regression CI after publication
+## P0 — Verify Apple matmul compilation after publication
 
 Integration pins: `allbilly/freeane` `2fb695284a5e3935ee5d0cda830c4332d1551bc6`
 and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 
-- [ ] Review the [hosted Apple compiler reports](.github/workflows/h13-compiler.yml)
-  for the [42 additional H13 graphs](docs/freeane.md#additional-h13-compiler-probes).
-  Compare all 12 matmul activation chains against their identity controls.
-  Separate rejected graphs from decoded tasks. Inspect surfaces, strides,
-  constants and BARs of successful candidates before hardware review.
-- [ ] Check this repository's [x86 integration run](.github/workflows/freeane.yml)
-  on `main`. Record the run URL, three resolved SHAs, RTL/oracle replay,
-  F16 and Q8_0 results and positive RTL submissions.
+- [ ] Verify the corrected FP16 weight header in the next [Apple compiler run](.github/workflows/h13-compiler.yml).
+  [The first run](docs/freeane.md#additional-h13-compiler-probes) decoded 28 graphs.
+  Compare the remaining 12 matmul activation chains with both plain controls.
+  Check for removed multiplies, separate tasks and evidence of fusion.
 
 ## P1 — Native numerical evidence
 
