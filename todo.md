@@ -43,7 +43,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   from residual inputs alone before claiming native normalization replay.
   [Seven rows](docs/freeane.md#whisper-small-mean-hypotheses) reject all
   90 initial mean hypotheses. [Alternative partial accumulation](docs/freeane.md#whisper-partial-accumulation-and-precision)
-  reached 1,299/1,500 but left the native arithmetic unresolved.
+  reached 1,299/1,500. [Three-input rounding](docs/freeane.md#whisper-three-input-rounding)
+  did not improve this result.
   [GPT-2 prefill](docs/freeane.md#gpt-2-prefill-attention-scratch-capture)
   exposed only Q and V. Obtain independently captured
   stages or qualified graphs with explicit stage outputs. Compare intermediate

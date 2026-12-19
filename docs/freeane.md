@@ -1442,6 +1442,42 @@ passed even four of the seven. These results leave the accumulator
 precision unresolved. Both searches retain the initial FP16 tree;
 they do not test rounding during formation of its three-input sums.
 
+##### Whisper three-input rounding
+
+`python3 -m silicon.whisper_triples` computes `T(T(a,b,c), T(d,e,f), H(g+h))`
+with separate rules for the two inner triples and the outer triple.
+`H` rounds to FP16 with ties away. At each level, test 15 rules:
+round the first pair to 11, 12, 13 or 24 significant bits before adding
+the third input and applying `H`; round the full sum once with ties away
+or even; round both additions with ties even; or align the three inputs
+to their largest exponent with zero to three guard bits, shifting toward
+zero or negative infinity before summing and applying `H`.
+
+Use the six strides from the serial study and four ways of combining
+the resulting partials: wide addition, FP16 pairs at distances 8 or 48,
+or groups of four summed serially at 12 significant bits. Divide by 768
+and apply `H`. All 5,400 configurations were evaluated first on the seven
+counterexamples and then on all 1,500 rows. Each prediction on the
+seven rows was checked against the corresponding full run.
+
+Holding stride 1 and the 12-bit serial merge fixed:
+
+| Inner triples | Outer triple | Exact centers | Cancellation matches |
+|---|---|---:|---:|
+| Round each addition | Round each addition | 1,299 | 14 |
+| Round once | Round each addition | 1,163 | 10 |
+| Round each addition | Round once | 1,112 | 13 |
+| Round once | Round once | 906 | 17 |
+
+All four use FP16 ties-away rounding and miss all seven counterexamples.
+Rounding once at both levels reached at most 929 matches across strides
+and merges. Only 50 configurations matched three counterexamples; none
+matched four. The strongest of those 50 matched 759 centers overall.
+No rule improved the earlier 1,299 matches. The row centers are inferred
+from calibration channels, and these results do not establish the native
+tree. Eleven rows missed by this entire family differ from the original
+seven; none of the eleven meets the large-cancellation criterion.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads
