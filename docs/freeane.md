@@ -1010,6 +1010,45 @@ make test-sum32
 ~/ane/gpt2/.venv/bin/python -B -m silicon.sum32 build/merge32.npz --precision --capture ~/ane
 ```
 
+#### Inference scratch candidates
+
+Run the offline inventory with the pinned `~/ane` checkout, local Whisper
+payloads and archived Asahi receipt. It opens no device. The JSON is keyed
+by full command SHA-256; task rows contain byte offset, size, enabled BAR
+selectors, `0x17800` and `0x17810`. Each use records its layout and evidence.
+
+```sh
+python3 -B -m silicon.inference_audit ~/ane \
+  ~/ane_driver/previous-7.1.13+/test-output/gpt2-verify-all.json >build/inference-audit.json
+```
+
+| Stream SHA-256 prefix | Uses | Tasks | BAR 3 bytes | Candidate tasks |
+|---|---:|---:|---:|---:|
+| GPT-2 FFN `a86e62df1f`, `6b5b38f21b`, `bec98d0288` | 20/2/2 | 22/20/20 | — | 0 |
+| GPT-2 decode projection `838b19b764` | 12 | 18 | 196608 | 0 |
+| GPT-2 prefill attention `f198504e7b` | 12 | 69 | 98304 | 13 |
+| GPT-2 final LayerNorm `878a771ebc` | 1 | 10 | — | 0 |
+| Whisper dense `4d617ef0a7` | 1 | 1783 | 10371072 | 275 |
+| Whisper fast `2d1c742cb3` | 1 | 1779 | 8093696 | 272 |
+| PR3905 tiny/base/small `29610cac18`, `add0ebc473`, `a6b2e23f42` | 1 each | 1779/3434/10015 | 8093696/9617408/13828096 | 272/513/1629 |
+| Whisper paired projections `a866509ece`, `65b3a73026`, `00ad75bc1b` | 16/4/4 | 1/2/2 | — | 0 |
+
+The paired programs start with 628-byte descriptors; all others start with
+504 bytes. Candidates are nonfinal tasks with BAR 3 selected, bit 0 of
+`0x17800` set and nonzero `0x17810`. A selector can be a source. GPT-2
+prefill tasks 14–25 each specify 4096 bytes and task 31 specifies 49152
+bytes (zero-based). Check both fills before assigning any scratch semantics.
+The final LayerNorm maps FP16 `[1,768,1,32]` from BAR 5 to BAR 4 with
+learned gain and bias. It exposes neither mean nor reciprocal standard
+deviation. No standalone target sum or activation was found.
+
+All 49 GPT-2 programs have zero reported maximum absolute output error in
+the archived ANE fixture run, excluding the separate hybrid generation
+metric. Both tiny.en encoders have macOS replay proofs; the fast Asahi
+report failed its full-logit gate. The three PR3905 receipts used here
+cover zero-mel timing only. The 24 paired projections share a passing
+Asahi Python gate. These receipts concern complete programs only.
+
 #### GPT-2 scratch visibility
 
 `silicon.gpt2_scratch` checked the pinned ANEForge and Orion HWX and
