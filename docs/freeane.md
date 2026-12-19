@@ -1740,6 +1740,38 @@ Given the four changed rows, no two unchanged rows suffice to reject
 all 14. This seven-comparison test is specific to the enumerated family.
 It does not identify the hardware grouping or measure a standalone mean.
 
+##### GPT-2 partial reduction boundaries
+
+`python3 -m silicon.layernorm_boundaries > build/layernorm-boundaries.json`
+tests a different order: restart reduction within each tile of a
+192-channel group, merge corresponding tiles across the four groups,
+then sum the merged tiles in binary64. For widths 16, 24, 32, 48, 64
+and 96, every possible leading zero count below the width was tested.
+Zero padding at both edges keeps each operand exactly once within its
+own group. The search covers contiguous and interleaved groups, adjacent
+and interleaved octets within a tile, and forward and reverse accumulation
+of octet partials at 11, 12 or 24 significant bits. Two-partial sums
+need only one direction. The 26 four-group merge variants use the
+descriptor reciprocal either on each tile before merging (FP16 or FP32
+product) or on the final total (FP32).
+
+Of 509,184 configurations, the seven signed comparisons above left
+22,561 → 1,893 → 728 → 65 → 40 → 22 → 16. All 16 were replayed on
+both full archives. An independent scalar implementation reproduced
+their 1,024 predicted FP16 center words. The report indexes original
+rows 0–31 and swap rows 32–63 in `misses`; `failed_controls` uses
+the swap archive's own row indices.
+
+The strongest finalist uses contiguous groups, 24-channel tiles with
+one leading zero, interleaved octets, forward 12-bit accumulation,
+`(0+2)+(1+3)` at 12 bits and final scaling. It matches 26/28 shifts
+but only 8/32 original and 22/32 swap centers. No finalist matches
+original row 0 (zero channel 31), its sign mirror, or swap rows 16–23.
+Thus one absolute center after the seven shifts rejects this family.
+Using shifts alone, four additional unchanged swaps (2, 23, 27, 29)
+reject the finalists; no three suffice given the original seven.
+These results constrain the tested tree and tile rules only.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

@@ -37,7 +37,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   reaches 24/32 zero positions on the first fixture. Both leaders fail
   [single-swap controls](docs/freeane.md#gpt-2-single-swap-capture).
   [Seven comparisons](docs/freeane.md#joint-gpt-2-reduction-rejection)
-  reject all 101,400 tested configurations.
+  reject all 101,400 initial configurations. Adding original row 0
+  rejects all 509,184 [tile boundary variants](docs/freeane.md#gpt-2-partial-reduction-boundaries).
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;

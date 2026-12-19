@@ -4,10 +4,11 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** test different partial boundaries within the 192-channel
-groups using the [seven-comparison filter](docs/freeane.md#joint-gpt-2-reduction-rejection)
-before full replay on both GPT-2 archives. All 101,400 existing configurations
-failed. A single FP16
+**Resume here:** examine whether the descriptor supports a different
+within-tile tree than the transferred axis-2 octet rule. Use original
+row 0 and the seven swap comparisons before full replay. All 16
+[boundary finalists](docs/freeane.md#gpt-2-partial-reduction-boundaries)
+failed that absolute center. A single FP16
 total followed by descriptor scaling cannot produce channel 34.
 Keep GPT-2 and Whisper evidence separate. [Reciprocal placement](docs/freeane.md#whisper-reciprocal-placement)
 did not improve on 1,299/1,500 inferred centers.
