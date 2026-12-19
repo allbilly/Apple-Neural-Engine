@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from silicon.audit_h13 import decode, require, sweep
+from silicon.h13_bundle import export
 
 
 def compare(reference, decoded):
@@ -31,7 +32,7 @@ def compare(reference, decoded):
         register_changes={hex(k): [baseline[k], v] for k, v in regs.items() if baseline[k] != v})
 
 
-def probe(reference, compiler, bridge, parse, report):
+def probe(reference, compiler, bridge, parse, report, bundle=None):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         mil = root / 'model.mil'
@@ -51,7 +52,11 @@ def probe(reference, compiler, bridge, parse, report):
         report['apple']['hwx_sha256'] = sha256(image).hexdigest()
         report['apple']['subtype'] = struct.unpack_from('<I', image, 8)[0]
         require(report['apple']['subtype'] == 4, 'Apple compiler did not emit H13')
-        report['comparison'] = compare(reference, parse(image, 'h13'))
+        decoded = parse(image, 'h13')
+        report['comparison'] = compare(reference, decoded)
+        if bundle is not None:
+            report['apple']['manifest_sha256'] = export(
+                bundle, reference['mil'], b'', [('model.hwx', image, decoded)])
         if local.returncode:
             require(local.returncode == 65 and 'h13g.legalize.unsupported-graph' in local.stderr,
                     'unexpected local compiler error')
@@ -78,7 +83,8 @@ def main():
         reference = json.loads((corpus / f'{case}.json').read_bytes())
         report = dict(case=case, requested_target='h13', hardware_execution=False)
         try:
-            probe(reference, args.compiler.resolve(), args.bridge.resolve(), parse_hwx, report)
+            probe(reference, args.compiler.resolve(), args.bridge.resolve(), parse_hwx, report,
+                  args.reports/'bundles'/case)
         except (OSError, ValueError, KeyError, struct.error, subprocess.TimeoutExpired) as exc:
             report['error'] = str(exc)
             failed = True

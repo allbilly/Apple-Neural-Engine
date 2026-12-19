@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 
+from silicon.h13_bundle import export
+
 
 def matmul_graph(width, activation):
     """Identity weights preserve x. The compiler may elide the matmul."""
@@ -73,7 +75,7 @@ def graphs(corpus):
             yield f'{op}_w{width}', base.replace('[1, 1, 1, 64]', f'[1, 1, 1, {width}]')
 
 
-def compile_case(mil, tool, apple, parse, target='H13G'):
+def compile_case(mil, tool, apple, parse, target='H13G', bundle=None):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         (root/'model.mil').write_text(mil)
@@ -95,6 +97,7 @@ def compile_case(mil, tool, apple, parse, target='H13G'):
                 result['status'] = 'error'
             return result
         images = {}
+        retained = []
         for image in sorted(out.rglob('*.hwx')):
             raw = image.read_bytes()
             if struct.unpack_from('<I', raw, 8)[0] != 4:
@@ -104,9 +107,12 @@ def compile_case(mil, tool, apple, parse, target='H13G'):
                 raise ValueError('missing or undecodable tasks')
             images[str(image.relative_to(out))] = dict(hwx_sha256=sha256(raw).hexdigest(),
                                                        descriptor=decoded)
+            retained.append((str(image.relative_to(out)), raw, decoded))
         if not images:
             raise ValueError('no HWX outputs')
         result.update(status='decoded', images=images)
+        if apple and bundle is not None:
+            result['manifest_sha256'] = export(bundle, mil, weights, retained)
         return result
 
 
@@ -131,7 +137,8 @@ def main():
             if not tool:
                 continue
             try:
-                result = compile_case(mil, tool.resolve(), backend == 'apple', parse_hwx, args.target)
+                result = compile_case(mil, tool.resolve(), backend == 'apple', parse_hwx, args.target,
+                                      args.reports/'bundles'/name)
                 if 'Invalid file blob properties' in result['log'] or result['status'] == 'error' or (
                         backend == 'apple' and result['status'] != 'decoded'
                         and (name.startswith('rsqrt_eps') or name.endswith('_control'))):

@@ -781,6 +781,25 @@ physical comparison and retain any words outside the candidate set.
 
 #### Hosted H13 compiler comparison
 
+The workflow also requests 273 additional Apple graphs via
+[`h13_batch.py`](../silicon/h13_batch.py): 141 reduction geometries for
+429 cases, eight standalone activation graphs and 124 normalization
+requests. These are compile requests; inspect each report for rejection,
+task boundaries and actual outputs. Staged graphs can change rounding.
+
+For successful Apple decodes, extract the artifact and locate the case's
+`bundles/<case>/` beside its report (reference, `candidates/` or `batch/`).
+Review `apple.manifest_sha256` against the trusted workflow run, then use:
+
+```sh
+python3 -m silicon.h13_bundle "$report_dir/bundles/$case" "$reviewed_sha256"
+```
+
+The offline verifier checks the manifest, exact file inventory, MIL,
+Apple weight serialization, HWX hashes, subtype and associated decode
+records. Image names map to indexed files in `sources` order. Integrity
+checks cannot establish execution, driver compatibility or DMA safety.
+
 [H13 offline compiler comparison](../.github/workflows/h13-compiler.yml)
 runs on macOS arm64 when the workflow or comparison code changes on `main`,
 or on manual dispatch. It uses a digest-checked Apple compiler bridge and

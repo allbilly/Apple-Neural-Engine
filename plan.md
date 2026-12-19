@@ -6,9 +6,10 @@ Update this plan when a result changes the next experiment or removes a blocker.
 
 **Resume here:** Start [shared preparation for B–D](todo.md#shared-preparation-for-bd).
 The [macOS workflow](.github/workflows/h13-compiler.yml) uploads `build/reports/`.
-Both [reference](silicon/compare_h13.py) and [candidate](silicon/h13_candidates.py)
-probes currently discard their temporary HWX files. Retain Apple outputs
-before cleanup and verify them offline on Asahi. A compiler report does
+The [reference](silicon/compare_h13.py), [candidate](silicon/h13_candidates.py)
+and [batch](silicon/h13_batch.py) probes now retain decoded Apple outputs.
+Review the hosted run and [verify bundles](docs/freeane.md#hosted-h13-compiler-comparison)
+offline on Asahi. A compiler report does
 not qualify an HWX for local replay. The [ANEC gate](silicon/anec_compat.py)
 covers standalone ANEC packages only.
 

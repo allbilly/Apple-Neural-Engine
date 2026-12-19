@@ -1,6 +1,6 @@
 # FreeANE on base M1: remaining work
 
-**Next: export Apple compiler artifacts for batches B–D.** The
+**Next: review the macOS 26 compile run for batches B–D.** The
 [coverage audit](silicon/oracle_rtl_coverage.py) counts 21/45 archives
 bit-exact (508,032 words). Batch A passed GPT-2 affine discovery and
 holdout (49,152 words). The other 24 include partial results, diagnostics
@@ -16,13 +16,10 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 
 ## Shared preparation for B–D
 
-- [ ] **Local, offline:** map each case to a graph, geometry, weights,
-  observable outputs and controls. Reuse existing generators and splits.
-  Deduplicate identical compile requests across input vectors and fills.
-- [ ] **GitHub Actions, macOS 26:** extend the [H13 workflow](.github/workflows/h13-compiler.yml)
-  to retain Apple HWX, MIL, weights, decoded descriptors and a versioned
-  hash manifest. Test export and import with missing and altered files.
-  Compile the batch and record unsupported graphs individually.
+- [ ] **GitHub Actions, macOS 26:** run the [H13 workflow](.github/workflows/h13-compiler.yml)
+  and review the three references, 42 candidates and [273 additional
+  requests](silicon/h13_batch.py). Check rejected cases, required controls,
+  actual output stages and [artifact integrity](docs/freeane.md#hosted-h13-compiler-comparison).
 - [ ] **Asahi, offline:** verify the downloaded bundle against reviewed hashes.
   Map each HWX to the local loader, buffers, constants and request layout.
   Flag missing runtime data or incompatible formats before device access.
