@@ -1510,6 +1510,47 @@ with FP32 or binary64 products. Both missed the other six original rows.
 The best overall count ties the earlier result. This does not identify
 the native scale placement or support choosing a different rule per row.
 
+##### Controlled GPT-2 LayerNorm design
+
+`python3 -B -m silicon.layernorm_design ~/ane --save build/gpt2-layernorm-design.npz`
+checks the pinned decoder, GPT-2 MIL, HWX, task text and relocated Whisper
+small commands offline. Omit `--save` to repeat the checks. The NPZ contains
+inputs and predicted zero channels only. No submission path is included.
+
+The GPT-2 `layernorm_32_768_forward` MIL reduces axis 3, subtracts the mean,
+squares, reduces again, adds epsilon, applies rsqrt and multiplies before
+gain and bias. Both chains use descriptor size 504, scale `0x3aaaaaab` at
+`0x880c` and `0x3c0000a8` at `0x8808` for the second reduction.
+
+| Chain | Mean tasks | Second reduction | Register 0 | Second `0x8800` |
+|---|---|---|---|---|
+| GPT-2, 8 tasks | 0 | 2 | `0x400c0` | `0x2010` |
+| Whisper small, 10,015 tasks | 9993–10000 | 10001–10008 | `0x10300` | `0x92010` |
+
+Register 0 encodes 4 × 192 versus 1 × 768. These differences preclude
+assuming identical grouping. The listed tasks have `0x17800=0xc0`;
+the proposed observable is the final normalized output.
+
+Keep the existing `[1,1,32,768]` input and `[1,1,1,768]` unit gain and
+zero bias. Rows 0–7 and 16–23 use two seeded sets of eight permutations.
+Each row starts with 65 consecutive FP16 values centered on 1.5, followed
+by a permutation of 351 balanced pairs and one 1.5. Rows 8–15 and 24–31
+negate the respective sets. Each set preserves the exact mean and variance
+while changing addition order. Both seeds were selected for discrimination.
+Input SHA-256: `ef6fd12979e2fbbdd897f6d536bd590c82db0f0537a6b630a09c3ae4406bb6e9`.
+
+The 18 candidate centers cover wide and four-chunk sums, adjacent and
+stride-four trees, three partial pairings, three reciprocal choices and
+eight scale placements. Each candidate predicts a unique zero within the
+65 probes per row if the center is FP16 and the scale is positive with
+no underflow to zero. All 153 model pairs differ on at least two rows
+within **each** eight-row set. For a future qualified replay require the
+original fixture first, unchanged descriptors and matching dual fills.
+`readout` rejects nonfinite results, nonmonotonic probes and missing or
+ambiguous zeros. Near-zero values may be subnormal. A result outside the
+predicted signatures rejects the candidate set; do not select a nearest
+match. The readout has only been tested with synthetic outputs.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

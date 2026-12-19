@@ -4,10 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** compare the validated GPT-2 LayerNorm descriptor chain
-with Whisper small offline. Determine whether controlled, nonzero-mean
-rows in the existing geometry could distinguish grouping and scaling
-before scheduling hardware work. [Reciprocal placement](docs/freeane.md#whisper-reciprocal-placement)
+**Resume here:** verify the existing GPT-2 LayerNorm fixture and request
+before a guarded dual-fill replay of the [nonzero-mean design](docs/freeane.md#controlled-gpt-2-layernorm-design).
+All 153 hypothesis pairs separate in each eight-row set offline.
+Keep GPT-2 and Whisper evidence separate. [Reciprocal placement](docs/freeane.md#whisper-reciprocal-placement)
 did not improve on 1,299/1,500 inferred centers.
 Require agreement on all 1,500 before accepting a mean model.
 The fitted replay matched all 1,056,000 words outside calibration.
