@@ -613,6 +613,38 @@ those 50 cases had 3.84% worst error. Reproduce the fit with
 measurements; fresh runs report `meets_targets` in the calibration JSON.
 These figures describe warm-call latency, not cycle accuracy.
 
+#### Large weight buffers on base M1
+
+An independent check of [FreeANE's weight-buffer measurements](https://github.com/allbilly/freeane/blob/e7c442eb69bdcde29879351ac820e61cc5bbd1a9/docs/performance.md#sram-capacity-bank-conflicts-strides-and-engine-utilization)
+used runtime `2fb6952` on Linux `7.1.13+`, CPUs 4–7. Each projection has
+32 rows, dense ±1 weights and 31 active unit inputs per row. This keeps
+the scaling bound identical across tiles and permits exact integer sums.
+One prepared call and two half-width calls alternated order over 32
+timed pairs per shape after four warmups. Every call was checked against
+the independent sums, including 276,824,064 timed output words over
+1,344 submissions. Times exclude preparation, joining tiles and validation.
+
+Median whole time divided by median split time (above 1 favors splitting):
+
+| K | Weight MiB | [Forward](../silicon/m1_weight_split_1.json) | [Reverse](../silicon/m1_weight_split_2.json) |
+|---:|---:|---:|---:|
+| 4096 | 60 | 0.93 | 0.93 |
+| 4096 | 64 | 0.94 | 0.95 |
+| 4096 | 68 | 1.24 | 1.23 |
+| 4096 | 72 | 1.55 | 1.52 |
+| 3072 | 60 | 0.95 | 0.95 |
+| 3072 | 66 | 1.06 | 1.06 |
+| 3072 | 72 | 1.41 | 1.35 |
+
+Run `python3 -m silicon.weight_split silicon/m1_weight_split_1.json` offline.
+For fresh data after a pinned `make test-hw`, use
+`taskset -c 4-7 python3 -m silicon.weight_split build/split.json --capture build/hw.so`
+and repeat with a new filename and `--reverse`. At K=4096 and 72 MiB,
+the fit predicted 4.65 ms for one call versus 7.69 and 7.99 ms measured.
+`schedule.py --calibration` flags buffers above 64 MiB and estimates two
+aligned calls separately. Changing tile boundaries can change scaling for
+general weights. These wall times cannot isolate banking, DMA or tile stalls.
+
 `FREEANE_LINEAR` selects the measured overflow rules. A finite prefix may
 reach −2³¹ grid units and recover. A product at either ±2³¹ is already
 infinite; opposite infinite products give sticky zero. The default M2

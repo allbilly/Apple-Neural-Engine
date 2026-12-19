@@ -67,6 +67,19 @@ def estimate(m, n, k, coefficients):
                if key != 'readback_Melements' or key in coefficients)
 
 
+def prepared_estimates(m, n, k, coefficients):
+    """Keep the single-call estimate visible even outside the measured range."""
+    result = dict(estimated_prepared_us=estimate(m, n, k, coefficients))
+    if 2*max(n, 768)*max(k, 768) > 64*2**20:
+        left = n//64*32
+        result.update(
+            warning='Above 64 MiB per weight buffer; the single-call fit can underestimate latency.',
+            split_columns=[left, n-left],
+            estimated_split_us=sum(estimate(m, width, k, coefficients)
+                                   for width in (left, n-left)))
+    return result
+
+
 def fit_latency(samples):
     """Nonnegative fit minimizing squared relative error on training cases."""
     import numpy as np
@@ -104,5 +117,5 @@ if __name__ == '__main__':
     report = schedule(*args.shape, args.sram, args.bytes_per_cycle)
     if args.calibration:
         fit = json.loads(args.calibration.read_text())
-        report['estimated_prepared_us'] = estimate(*args.shape, fit['coefficients_us'])
+        report.update(prepared_estimates(*args.shape, fit['coefficients_us']))
     print(json.dumps(report))

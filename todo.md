@@ -41,8 +41,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 ## P2 — Internal timing
 
 - [ ] Obtain internal counters or traces separating DMA overlap, SRAM
-  banking and tile stalls. [Driver timings](docs/freeane.md#base-m1-profiling-results)
-  measure wall time through completion only.
+  banking and tile stalls. The [large-buffer sweep](docs/freeane.md#large-weight-buffers-on-base-m1)
+  reproduced the slowdown above 64 MiB. Its cause remains unverified.
 
 ## FPGA — tracked on `feat/fpga`
 
