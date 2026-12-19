@@ -25,19 +25,21 @@ def predict(x):
     if x.dtype != '<f2' or x.ndim != 2 or x.shape[0] != 32 or not np.isfinite(x).all():
         raise ValueError('expected 32 rows of finite FP16')
 
-    def add(left, right):
-        # Retain 11 significant bits, including above the FP16 exponent limit.
+    def add(left, right, bits=11):
+        # Retain significant bits even above the FP16 exponent limit.
         # All finite inputs and intermediate sums lie on the 2^-24 grid.
         s = left + right
-        step = np.exp2(np.maximum(-24, np.frexp(s)[1] - 11))
+        step = np.exp2(np.maximum(-24, np.frexp(s)[1] - bits))
         return np.copysign(np.floor(np.abs(s)/step + 0.5)*step, s)
 
     a, b, c, d, e, f, g, h = x.astype('d').reshape(4, 8, -1).transpose(1, 0, 2)
     first = add(add(a, b), c)
     second = add(add(d, e), f)
     partials = add(add(first, second), add(g, h))
+    even = add(partials[0], partials[2], 24)
+    odd = add(partials[1], partials[3], 24)
     with np.errstate(over='ignore'):
-        return add(partials.sum(axis=0), 0).astype('<f2')
+        return add(add(even, odd, 24), 0).astype('<f2')
 
 
 def vectors(columns):
@@ -90,6 +92,27 @@ def extremes(columns):
     x[:, start:] = rng.choice([0, 1, -1, 65504, -65504, 32768, -32768, 16, -16],
                               size=(32, columns-start))
     yield 'overflow', x
+
+
+def precision(columns):
+    """Isolate the merge by using one nonzero operand per eight-row group."""
+    from itertools import permutations
+    x = np.zeros((32, columns), '<f2')
+    x[:, :32] = np.eye(32)
+    x[:, 32:64] = np.arange(32)[:, None] < np.arange(1, 33)
+    cases = []
+    for power in (0, 14):
+        for exponent in range(-24, -8):
+            small = 2.0**exponent
+            large = 2.0**power
+            cases.extend(set(permutations((large, -large, small, 0))))
+            cases.extend(set(permutations((large, large/2048, -small, 0))))
+    cases = sorted(set(cases))
+    for start in range(0, len(cases), columns-64):
+        batch = cases[start:start+columns-64]
+        x[:, 64:] = 0
+        x[::8, 64:64+len(batch)] = np.asarray(batch).T
+        yield f'merge{start}', x.copy()
 
 
 def replay_module(root):
@@ -171,16 +194,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
     parser.add_argument('--capture', type=Path, metavar='ANE_REPO')
-    parser.add_argument('--extremes', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--extremes', action='store_true')
+    mode.add_argument('--precision', action='store_true')
     parser.add_argument('--hex', type=Path, help='export hardware vectors for Verilator')
     args = parser.parse_args()
+    corpus = precision if args.precision else extremes if args.extremes else vectors
     if args.capture:
         if args.archive.exists():
             parser.error('choose a fresh output path')
-        capture(args.archive, args.capture.resolve(), extremes if args.extremes else vectors)
+        capture(args.archive, args.capture.resolve(), corpus)
     rows = []
     with np.load(args.archive) as data:
-        for key, x, y in checked(data, extremes if args.extremes else vectors):
+        for key, x, y in checked(data, corpus):
             if not np.array_equal(predict(x).view('<u2'), y):
                 raise ValueError(f'prediction mismatch: {key}')
             rows.append(np.column_stack((x.view('<u2')[::-1].T, y)))

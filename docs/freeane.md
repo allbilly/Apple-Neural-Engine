@@ -952,9 +952,9 @@ FP16 nearest-even 4,164. The following model matched all four fixtures.
 Split the rows into four consecutive groups of eight. Within each group
 `a..h`, round each addition to 11 significant bits with exact ties away
 from zero, retaining exponents above FP16 range:
-`(((a+b)+c)+((d+e)+f))+(g+h)`. Sum the four partials at higher precision
-and round once. The implementation uses exact sums for this final step;
-the physical accumulator width is unresolved. With 31 ones and one 4096,
+`(((a+b)+c)+((d+e)+f))+(g+h)`. Number the four partials from zero.
+The model computes `(p0+p2)+(p1+p3)` with 24 significant bits per addition,
+then converts to FP16. With 31 ones and one 4096,
 positions 2 and 5 modulo eight give 4132, all others 4128. The pair
 `2048+1` gives 2050 and its negative mirror gives −2050.
 
@@ -987,16 +987,68 @@ before cancellation. Converting that intermediate directly to FP16
 would lose the recovery. The model applies the FP16 overflow limit at
 the final conversion only. The physical exponent width and behavior
 for nonfinite inputs remain unknown.
+
+The [merge probes](../silicon/m1_sum32_merge.npz) put an operand at the
+start of each eight-row group and permute large, small and cancelling
+terms. For `[-16384, 2^-10, 0, 16384]` the result is `2^-9`: adding
+`2^-10` to 16384 rounds the midpoint outward. Moving 16384 into group 2
+instead leaves `2^-10`. The 24-bit pairing model matches 5,376 dual-fill
+outputs. This is an arithmetic model; these observations do not identify
+the physical accumulator implementation or resolve every rounding mode
+at the final merge.
 Neither the axis-3 width-64 single-task package nor arbitrary reduction
 shapes are qualified by this experiment.
 
 ```sh
 python3 -m silicon.sum32 silicon/m1_sum32.npz
 python3 -m silicon.sum32 silicon/m1_sum32_extremes.npz --extremes
+python3 -m silicon.sum32 silicon/m1_sum32_merge.npz --precision
 make test-sum32
 # Optional fresh physical capture using the existing pinned replay:
 ~/ane/gpt2/.venv/bin/python -B -m silicon.sum32 build/fresh32.npz --capture ~/ane
 ~/ane/gpt2/.venv/bin/python -B -m silicon.sum32 build/extreme32.npz --extremes --capture ~/ane
+~/ane/gpt2/.venv/bin/python -B -m silicon.sum32 build/merge32.npz --precision --capture ~/ane
+```
+
+#### GPT-2 scratch visibility
+
+`silicon.gpt2_scratch` checked the pinned ANEForge and Orion HWX and
+task-stream hashes, parsed 90 tasks across 18 chains, and resolved the
+live ports against BAR addresses. Per backend:
+
+| Program | Tasks | Additional mapped scratch |
+|---|---:|---|
+| Three linear bias gradients and LayerNorm beta gradient | 2 each | BAR 3, `64*N` bytes |
+| LayerNorm forward, input gradient, gain gradient | 8, 12, 7 | None |
+| Softmax forward and backward | 7, 3 | None |
+
+The ten chains without scratch have `0x17800=0xc0` and zero `0x17810`
+before their final task, which writes the logical output size. They
+expose no separate host buffer for mean, max, rsqrt, exp or sum.
+The other eight chains share two distinct task streams. Their first
+task references BAR 3 and programs a 64-byte stride, but `0x17800=0xc0`
+there too. The final task writes BAR 5.
+
+The [M1 scratch archive](../silicon/m1_gpt2_scratch.npz) covers both
+streams with row markers, column markers and finite encodings (all
+63,488 at N=3072). After the original fixture check, the probe filled
+both BAR 3 and BAR 5 with `0x55` then `0xaa`, using the existing Linux
+replay and checking command and bootstrap hashes after each submit.
+All 368,640 scratch word pairs retained their respective fills. No
+intermediate was visible after completion. This cannot rule out transient
+use during execution. No task was split or edited to expose internal data.
+
+Both fills agreed on all 11,520 output words. The previous exact merge
+missed two words, columns 2504 and 2505 of the wider finite sweep:
+`±43727.99865722656` rounds to `±43728` at 24 bits and then `±43744`
+at FP16 precision (`7957`, `f957`). The revised Python and RTL models
+match all 55,296 dual-fill outputs across the four sum archives.
+
+```sh
+python3 -m silicon.gpt2_scratch ~/ane --audit
+python3 -m silicon.gpt2_scratch silicon/m1_gpt2_scratch.npz
+# Optional physical capture on the pinned Asahi setup:
+~/ane/gpt2/.venv/bin/python -B -m silicon.gpt2_scratch build/scratch.npz --capture ~/ane
 ```
 
 #### Independent width-64 sum traces

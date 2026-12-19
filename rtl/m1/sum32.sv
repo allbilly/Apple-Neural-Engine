@@ -26,31 +26,36 @@ module sum32(input logic [511:0] x, output logic [15:0] y);
     endfunction
 
     // Round magnitude ties outward, retaining enough range for cancellation.
-    function automatic grid add_11(input grid lhs, rhs);
+    function automatic grid rounded_add(input grid lhs, rhs, input integer bits);
         grid s, mag;
         integer shift;
         s = lhs + rhs;
         mag = s < 0 ? -s : s;
         shift = 0;
-        for (int i = 11; i < 46; i++)
-            if (mag[i]) shift = i-10;
+        for (int i = bits; i < 46; i++)
+            if (mag[i]) shift = i-bits+1;
         if (shift > 0)
             mag = ((mag + (47'sd1 <<< (shift-1))) >>> shift) <<< shift;
         return s < 0 ? -mag : mag;
     endfunction
 
+    function automatic grid add_11(input grid lhs, rhs);
+        return rounded_add(lhs, rhs, 11);
+    endfunction
+
     grid lane [0:31];
-    grid total, a, b, c;
+    grid partial [0:3];
+    grid a, b, c;
     always_comb begin
         for (int i = 0; i < 32; i++)
             lane[i] = unpack_half(x[i*16 +: 16]);
-        total = 0;
         for (int i = 0; i < 32; i+=8) begin
             a = add_11(add_11(lane[i], lane[i+1]), lane[i+2]);
             b = add_11(add_11(lane[i+3], lane[i+4]), lane[i+5]);
             c = add_11(lane[i+6], lane[i+7]);
-            total = total + add_11(add_11(a, b), c);
+            partial[i/8] = add_11(add_11(a, b), c);
         end
-        y = pack_half(total);
+        y = pack_half(rounded_add(rounded_add(partial[0], partial[2], 24),
+                                  rounded_add(partial[1], partial[3], 24), 24));
     end
 endmodule
