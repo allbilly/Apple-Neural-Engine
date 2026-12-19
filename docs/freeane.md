@@ -2041,6 +2041,39 @@ multiple-residual words. All 48 also reproduce the 49,152 words of the
 earlier distinct and precision captures. Five run forward and 43 backward.
 These correlated sparse probes leave the physical grouping ambiguous.
 
+##### Irregular signed residuals
+
+`python3 -m silicon.layernorm_irregular > build/layernorm-irregular.json`
+reconstructs the 48 models from the four earlier archives and verifies
+the [new M1 capture](../silicon/m1_layernorm_irregular.npz). Select
+32 rows from 8,192 seeded candidates by favoring model pairs separated
+on the fewest rows so far. Each row retains one operand per local octet:
++64 and −64 at two distinct indices and 22 signed residuals with
+magnitudes 1–512 FP16 subnormal steps. All 1,128 model pairs differ on
+at least eight rows after output rounding. An independent integer test
+reproduces the 1,536 predicted centers.
+
+Both Python environments reproduced the frozen input, model, center
+and full-output hash before submission:
+`8e59eadb7870c868e5c42cfff5f3e19ab79939aee6e676eecf25f317e40d2e47`.
+The original fixture passed bitwise, request and mapped payload checks
+passed, and the two fills agreed on all 24,576 words (output SHA-256
+`e8641e5373515919734895200d6b12115a3e658faa9ca44f789377b94a786d05`).
+
+All 48 configurations failed. Rows 0, 8 and 29 suffice to reject them;
+no two rows suffice. The fewest word errors were 1,558 (1,488 blank
+and 70 residual) for reverse 23-bit accumulation with width 9 and
+offset 8. The most complete rows matched by any model were 22/32.
+The verifier reports every model's error count and failing rows.
+
+After capture, enumerate finite FP16 centers using the input-derived
+gain, FP16 subtraction and final +0 bias. Extended product rounding
+admits exactly one numerical center in every row and reproduces every
+word. Direct rounding admits an exact center on only 16 rows and misses
+at least 21 words across the archive. These inferred centers constrain
+future reduction predictions under the stated arithmetic assumptions;
+they were obtained from the measured outputs, not independently captured.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

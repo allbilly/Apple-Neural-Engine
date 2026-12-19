@@ -4,10 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** design irregular signed residuals and cancellation
-placements in distinct octets to separate the 48 [grouped merge fits](docs/freeane.md#joint-blank-and-residual-center-constraints).
-Freeze full-word predictions before a guarded replay. The forward
-24-bit model's centers fail 12 follow-up rows under both product rules.
+**Resume here:** test interleaved partial accumulators and merge orders
+against the 32 unique inferred [irregular centers](docs/freeane.md#irregular-signed-residuals)
+and the four prior sparse archives. Rows 0, 8 and 29 reject all 48
+previously surviving contiguous grouped merges.
 The [alternative trees](docs/freeane.md#alternative-gpt-2-octet-trees)
 all failed original rows 0 or 4 or the seven swap comparisons. A single FP16
 total followed by descriptor scaling cannot produce channel 34.

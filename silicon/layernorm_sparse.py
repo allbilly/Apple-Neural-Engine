@@ -7,6 +7,7 @@ import numpy as np
 
 from silicon.gpt2_scratch import require
 from silicon.layernorm_design import vectors
+from silicon.layernorm_irregular import design as irregular
 from silicon.whisper_center import half
 
 PLAN = 'db7193b9caeb102790b40c0f8e3e518543e657af7c0c4d6515aef8380a97bd0a'
@@ -246,7 +247,11 @@ MULTIPLE_OUTPUT = '75a396311ab6d5ba7e49f0394193c67f0a03f719a49d72cc3b915df2ecbb3
 AFFINE = '8057502324e35e5a8e7beeff8e00b07c871ce93bb39356e8c696089815b05e7e'
 AFFINE_OUTPUT = 'aaf01f8b9f0d82e6ef59c77136e3044ca470afd175c7996427b2ff7c70c93f6c'
 
+IRREGULAR = '8e59eadb7870c868e5c42cfff5f3e19ab79939aee6e676eecf25f317e40d2e47'
+IRREGULAR_OUTPUT = 'e8641e5373515919734895200d6b12115a3e658faa9ca44f789377b94a786d05'
+
 PROBES = {
+    'irregular': (irregular, IRREGULAR, IRREGULAR_OUTPUT),
     'multiple_bias': (lambda: multiple(True), AFFINE, AFFINE_OUTPUT),
     'multiple': (multiple, MULTIPLE, MULTIPLE_OUTPUT),
     'precision': (precision, PRECISION, PRECISION_OUTPUT),
