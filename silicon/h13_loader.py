@@ -76,8 +76,9 @@ def inspect(h, data, status, count, tensors=None):
                 h.require(min(shape) > 0 and bank in sizes and 2*prod(shape) <= sizes[bank],
                           'port bounds')
                 stride = [item[k] for k in ('RowStride', 'PlaneStride', 'BatchStride')]
-                if (item['Type'] != 'Float16' or item['Depth'] != 1 or item['Interleave'] != 1
-                        or stride != [2*prod(shape[-i:]) for i in (1, 2, 3)]):
+                h.require(item['Type'] == 'Float16' and item['Depth'] == 1 and item['Interleave'] == 1,
+                          'unsupported compiler port type')
+                if stride != [2*prod(shape[-i:]) for i in (1, 2, 3)]:
                     issues.append(f'unsupported type or layout: {name}')
                 ports.append(dict(name=name, role=role, shape=shape, bank=bank, strides=stride))
     return dict(task_sizes=[q['size'] for q in tasks], command_bytes=len(program),

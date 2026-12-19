@@ -853,6 +853,31 @@ BARs 4, 7, 8, 5, 6 respectively. Pair outputs by symbol, never by list
 position. These are static bindings. They do not verify actual DMA writes,
 completion or compatibility with the single-output training loader.
 
+#### Batch input packing and stage extraction
+
+[Run 50530535184](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50530535184)
+at `78f7a8d` provided all 318 callback plists. Verify artifact `17326957519`
+against GitHub's ZIP SHA-256
+`d2e2624a3205409dc9e0f853038065513dab7585d6e9718ae0fd97ad1a80ceb9`
+before extracting it. All 760 FP16 ports agree with the static shapes,
+strides, roles and symbol-based bank assignments. The three runs have
+the same layout digest.
+
+```sh
+python3 -m silicon.h13_io "$extracted"
+```
+
+The [offline batch check](../silicon/h13_io.py) packs 22,625 tiles
+including 429 reduction cases, all raw FP16 words for each unary and
+identity-matmul geometry, and 32 five-output normalization tiles.
+It reads back each packed input through an independent strided view.
+Simulated writes use distinct markers for each BAR. Extraction validates
+both destination fills, full input buffers, output tails, row padding
+and every logical word, then maps stages by symbol into MIL order.
+The 4,159,344 output words are **synthetic**. The admission and follow-up
+inputs share this offline test only; hardware admission still stops after
+four submissions. No simulated data is imported as a hardware receipt.
+
 [H13 offline compiler comparison](../.github/workflows/h13-compiler.yml)
 runs on macOS arm64 when the workflow or comparison code changes on `main`,
 or on manual dispatch. It uses a [repository-local compiler bridge](../silicon/h13_bridge.mm) and

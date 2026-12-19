@@ -16,13 +16,12 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 
 ## Shared preparation for B–D
 
-- [ ] **Asahi, offline:** compare compiler callback metadata, if available,
-  with the [760 verified static port layouts](docs/freeane.md#offline-h13-surface-validation).
-  All 31 multi-output graphs require name-based reordering. Verify stage
-  writes independently after qualification.
+- [x] **Offline I/O:** [all 760 callback ports matched](docs/freeane.md#batch-input-packing-and-stage-extraction);
+  22,625 tiles passed synthetic dual-fill extraction across 318 graphs.
 - [ ] **Local qualification:** review each exact program and execution path
   against [T2 safety requirements](plan.md#t2--first-native-width-64-result).
   Keep driver work in `~/ane_driver`. Prioritize the one-input width-64 sum.
+  Verify actual stage writes independently after qualification.
 
 ## Batch B — T2/T3 native reductions
 
