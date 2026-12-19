@@ -1841,6 +1841,46 @@ uniform survival matched 8/32 each. The six-plus-two split is specific
 to these placements. The two archives constrain the order of additions
 without establishing native octet grouping or exposing a standalone mean.
 
+##### Sparse anchor rotation and group exchange
+
+```sh
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_rotated.npz --sparse rotated
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_translated.npz --sparse translated
+```
+
+Both M1 captures passed the original fixture, request and mapped payload
+checks. The two fills agreed on 49,152 output words across the captures.
+In each row all 765 zero-input outputs had the same bits: `0x8068` for
+detected positive residuals or `0x0000` otherwise. Group indices start
+at zero and each group spans 192 channels. Sweep the +1/64 residual at
+channel `base + d` for `d = 0…7` with the other two operands as follows:
+
+| Capture | +64 | −64 | Residual base | Detected d |
+|---|---:|---:|---:|---|
+| Rotated | 199 | 384 | 576 | 6, 7 |
+| Rotated | 384 | 199 | 576 | 6, 7 |
+| Rotated | 583 | 384 | 192 | none |
+| Rotated | 199 | 576 | 384 | none |
+| Translated | 199 | 384 | 0 | none |
+| Translated | 7 | 384 | 576 | 6, 7 |
+| Translated | 207 | 392 | 584 | 6, 7 |
+| Translated | 383 | 568 | 760 | 6, 7 |
+
+The [rotation](../silicon/m1_layernorm_rotated.npz) rejected all seven
+frozen predictions. Fixed lanes 6 and 7 scored 28/32, rotating with
+the positive anchor scored 26/32, and exchanging the two large operands'
+signs left the response unchanged. Moving the residual out of group 3
+removed the detectable response even at lanes 6 and 7.
+
+The [translation](../silicon/m1_layernorm_translated.npz) tested the
+precommitted rule `residual_channel >= 576 and residual_channel % 8 >= 6`.
+It predicted 32/32 signs, including the sweeps at the second and last
+octets. The other four predictions scored 26–30/32. The rule also fits
+the earlier folded and rotated captures retrospectively (64/64).
+This result concerns aligned octets with three distinct groups, one
+small positive operand and two cancelling large operands. It does not
+establish a general summation order or cover the unaligned stride sweep.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

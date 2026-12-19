@@ -28,10 +28,8 @@ def probe(swaps, sparse=False):
     require(not (swaps and sparse), 'conflicting designs')
     if sparse:
         from silicon import layernorm_sparse
-        if sparse == 'folded':
-            data, plan = layernorm_sparse.followup(), layernorm_sparse.FOLLOW
-        else:
-            data, plan = layernorm_sparse.design(), layernorm_sparse.PLAN
+        generate, plan, _ = layernorm_sparse.PROBES[sparse]
+        data = generate()
         require(layernorm_sparse.fingerprint(data) == plan, 'sparse plan changed')
     elif swaps:
         from silicon import layernorm_swaps
@@ -125,7 +123,7 @@ def verify(data, swaps=False, sparse=False):
     if sparse:
         from silicon import layernorm_sparse
         result = layernorm_sparse.analyze(expected, pair)
-        wanted = layernorm_sparse.FOLLOW_OUTPUT if sparse == 'folded' else layernorm_sparse.OUTPUT
+        wanted = layernorm_sparse.PROBES[sparse][2]
         require(digest == wanted, 'unexpected sparse output')
         return dict(output_sha256=digest, words=pair[0].size, **result)
     measured = readout(pair)
@@ -148,7 +146,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path)
     parser.add_argument('--capture', type=Path)
-    parser.add_argument('--sparse', choices=['stride', 'folded'])
+    parser.add_argument('--sparse', choices=['stride', 'folded', 'rotated', 'translated'])
     parser.add_argument('--swaps', action='store_true', help='use the pinned single-swap design')
     args = parser.parse_args()
     if args.capture:

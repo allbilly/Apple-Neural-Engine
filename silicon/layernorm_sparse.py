@@ -9,9 +9,54 @@ from silicon.layernorm_design import vectors
 from silicon.whisper_center import half
 
 PLAN = 'db7193b9caeb102790b40c0f8e3e518543e657af7c0c4d6515aef8380a97bd0a'
+TRANSLATED = '4501ec60e39d2d2ab2aa069462556792e3cb6572a8979917da51184eb0d62f80'
+TRANSLATED_OUTPUT = 'b256213065e0c023cdaaaf11cba519af7f7d44ea8cf4857459578e07d9e5319f'
+ROTATED = '88ca441e0e91f1cc67b6c2db0a6c768a62b8d57a134d87db8e5d957f97beed69'
+ROTATED_OUTPUT = '18800c05aa192937ab9db9cb92288a368a4ee68fc05503d538cb29b13a6aa08a'
 FOLLOW = '96259ab892f0b4ccc206f4b06ac9778dd16e38d33eb53803858821991fdf00f2'
 OUTPUT = 'a2ddc3d2be98a41054153f17bbbba571e6fff0461940a52f4946f0ec5b77281a'
 FOLLOW_OUTPUT = 'b25a5834b28a4fb3530d9dff110776e3c0e4be1e99adb15ba37ec045d7f7508f'
+
+
+def rotated():
+    """Each triple gives the +64, -64 and first residual channel respectively."""
+    x, gain, bias = vectors()
+    rows = x.reshape(32, 768)
+    rows.fill(0)
+    # Rotate group 1 to lane 7, exchange signs, then exchange residual
+    # group 3 with group 1 or 2 relative to the rotated case.
+    cases = [(199, 384, 576), (384, 199, 576), (583, 384, 192), (199, 576, 384)]
+    channels = np.array([(p, n, r+d) for p, n, r in cases for d in range(8)], '<u2')
+    rows[np.arange(32)[:, None], channels] = [64, -64, 1/64]
+    p, n, r = channels.astype(int).T
+    tail = r % 8 >= 6
+    paired = np.where((p//192 ^ r//192) == 2, p, n)
+    same_half = (p//384 == r//384) | (n//384 == r//384)
+    adjacent = np.where(p//384 == r//384, p, n)
+    predictions = dict(fixed=tail, positive=tail != (p % 8 >= 6),
+                       negative=tail != (n % 8 >= 6),
+                       xor2=np.where((paired//192 ^ r//192) == 2,
+                                     tail != (paired % 8 >= 6), True),
+                       adjacent=np.where(same_half, tail != (adjacent % 8 >= 6), True),
+                       rotated=(r-p) % 8 >= 6, wide=np.ones(32, bool))
+    return dict(x=x, gain=gain, bias=bias, channels=channels, names=np.array(list(predictions)),
+                predictions=np.array(list(predictions.values()), 'i1'))
+
+
+def translated():
+    x, gain, bias = vectors()
+    rows = x.reshape(32, 768)
+    rows.fill(0)
+    cases = [(199, 384, 0), (7, 384, 576), (207, 392, 584), (383, 568, 760)]
+    channels = np.array([(p, n, r+d) for p, n, r in cases for d in range(8)], '<u2')
+    rows[np.arange(32)[:, None], channels] = [64, -64, 1/64]
+    p, _, r = channels.T
+    tail = r % 8 >= 6
+    predictions = dict(group3=tail & (r >= 576), first=tail & (r//8 == 72),
+                       original_groups=tail & (r >= 576) & (p >= 192),
+                       all_groups=tail, none=np.zeros(32, bool))
+    return dict(x=x, gain=gain, bias=bias, channels=channels, names=np.array(list(predictions)),
+                predictions=np.array(list(predictions.values()), 'i1'))
 
 
 def folded(rows):
@@ -58,6 +103,14 @@ def design():
             totals[f'{layout}_{width}'] = half(groups.reshape(32, -1, width).sum(2)).sum(1)
     return dict(x=x, gain=gain, bias=bias, channels=np.array(channels, '<u2'),
                 names=np.array(list(totals)), predictions=np.sign(list(totals.values())).astype('i1'))
+
+
+PROBES = {
+    'stride': (design, PLAN, OUTPUT),
+    'folded': (followup, FOLLOW, FOLLOW_OUTPUT),
+    'rotated': (rotated, ROTATED, ROTATED_OUTPUT),
+    'translated': (translated, TRANSLATED, TRANSLATED_OUTPUT),
+}
 
 
 def fingerprint(data):

@@ -4,10 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** rotate the +64 anchor and exchange the roles of the
-192-channel groups to test whether the [sparse six-plus-two split](docs/freeane.md#sparse-gpt-2-cancellation)
-tracks a lane, a group or the sign of the large operand. The proposed
-wide group sum followed by the axis-2 tree failed the follow-up (18/32).
+**Resume here:** test whether the [group 3 lane effect](docs/freeane.md#sparse-anchor-rotation-and-group-exchange)
+persists when one operand crosses an octet boundary while the other two
+stay fixed. Distinguish absolute channel position from alignment with
+both cancelling operands. The aligned prediction matched 32/32 new rows.
 The [alternative trees](docs/freeane.md#alternative-gpt-2-octet-trees)
 all failed original rows 0 or 4 or the seven swap comparisons. A single FP16
 total followed by descriptor scaling cannot produce channel 34.
