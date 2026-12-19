@@ -57,7 +57,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   matches all 196,608 sparse words across eight captures. A
   [three-way local split](docs/freeane.md#within-octet-overlap-and-external-grouping-hypotheses)
   fits five overlap captures but fails dense inputs and all 16 interior
-  [holdout rows](docs/freeane.md#local-cancellation-holdout). Resolve local rounding.
+  [holdout rows](docs/freeane.md#local-cancellation-holdout).
+  [Nested trees](docs/freeane.md#nested-fp16-segment-trees) reach 52/64
+  dense centers. Resolve local rounding.
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;

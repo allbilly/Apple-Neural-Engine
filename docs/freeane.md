@@ -2392,6 +2392,28 @@ across those 16 rows. All nine predictions fail, including four nearby
 splits, a wide sum and FP16-rounded blocks of 2, 4 or 8 followed by a
 wide merge. The observed transitions alone cannot establish a fixed tree.
 
+##### Nested FP16 segment trees
+
+`python3 -m silicon.layernorm_nested` replays all six overlap archives
+and the dense nonzero and swap captures with the regional tree fixed.
+For each of the 16- and 14-position segments independently, pad to 16
+with zeros and permute the four address bits in all 24 orders. Test
+zero, one or two balanced pairwise levels followed by a forward or
+reverse serial sum, plus a fully balanced tree. Round every addition
+to FP16 ties away. Add the two segment totals, then add the rounded
+sum of positions 30 and 31, with the same rounding.
+
+Of 168² = 28,224 configurations (including equivalent permutations),
+8,192 reproduce all 147,456 sparse words. None reproduces all 64 dense
+centers inferred from output zero positions. Each center individually
+has a match somewhere in the search. Only one sparse-exact configuration
+reaches the overall maximum of 52: 22/32 nonzero and 30/32 swap centers.
+It uses address bits `0132` (fastest first) with one pairwise level
+then forward accumulation, and `1023` with two levels then reverse
+accumulation. A scalar implementation independently checks these local
+additions in `oracle/test_layernorm_local.py`. This retrospective score
+rejects the family under the fixed reconstruction assumptions.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

@@ -41,9 +41,9 @@ def boundary():
                 centers=centers.astype('<f2'), predictions=predictions)
 
 
-def inputs():
+def inputs(kinds=KINDS):
     xs, ys = [], []
-    for kind in KINDS:
+    for kind in kinds:
         path = Path(__file__).with_name(f'm1_layernorm_{"sparse" if kind == "stride" else kind}.npz')
         with np.load(path) as data:
             verify(data, sparse=kind)

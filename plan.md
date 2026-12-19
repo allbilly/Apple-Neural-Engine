@@ -4,8 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** test nested FP16 additions within the first 16 and next
-14 positions against all six overlap archives and both dense captures.
+**Resume here:** design fresh probes that distinguish serial from
+pairwise merges of four adjacent pairs within each large segment.
+Freeze full outputs before replay. [Nested FP16 trees](docs/freeane.md#nested-fp16-segment-trees)
+matched all six overlap archives but at most 52/64 dense centers.
 The [local holdout](docs/freeane.md#local-cancellation-holdout) reproduced
 both boundary transitions but rejected exact sums within the segments.
 Keep the [regional tree](docs/freeane.md#regional-tree-and-independent-m1-replay)
