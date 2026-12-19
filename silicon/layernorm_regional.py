@@ -268,10 +268,41 @@ def export_hex(out_path):
     return len(x)
 
 
+def export_full_hex(out_path):
+    """Export all 256 rows (196,608 words) for chained ln_regional + pe_affine RTL replay."""
+    x, y = captures(include_holdout=True)
+    terms = x.reshape(len(x), 4, 24, 8).sum((1, 3))
+    gain = half(1/np.sqrt(x.var(1, keepdims=True)+1e-5))
+    centers = shared(terms)
+    wrong = int((output(half(x-centers[:, None]), gain, True).view('<u2') != y).sum())
+    require(wrong == 0, f'shared tree mismatch: {wrong} words')
+
+    terms_f16 = terms.astype('<f2')
+    require(np.array_equal(terms_f16.astype('d'), terms), 'non-FP16 octet sum')
+    terms_u16 = terms_f16.view('<u2')
+    gain_u16 = gain.astype('<f2').view('<u2').ravel()
+    x_u16 = x.astype('<f2').view('<u2')
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open('w') as f:
+        for i in range(len(x)):
+            # Line 1: 24 octet sums (lane 0 in LSB) + row gain (400 hex chars total).
+            lane_hex = ''.join(f'{int(terms_u16[i, j]):04x}' for j in range(23, -1, -1))
+            f.write(f'{lane_hex}{int(gain_u16[i]):04x}\n')
+            # Next 768 lines: (x_u16, actual_m1_y_u16)
+            for c in range(768):
+                f.write(f'{int(x_u16[i, c]):04x}{int(y[i, c]):04x}\n')
+    return len(x), len(x) * 768
+
+
 if __name__ == '__main__':
     import sys
     if len(sys.argv) == 3 and sys.argv[1] == '--hex':
         n = export_hex(sys.argv[2])
         print(f'exported {n} regional rows (0/196608 archive errors) to {sys.argv[2]}')
+    elif len(sys.argv) == 3 and sys.argv[1] == '--full-hex':
+        nrows, nwords = export_full_hex(sys.argv[2])
+        print(f'exported {nrows} rows ({nwords} archive words) to {sys.argv[2]}')
     else:
         print(json.dumps(dict(original=evaluate(), combined=evaluate(True))))

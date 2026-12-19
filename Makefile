@@ -21,9 +21,11 @@ build/profile.so: silicon/profile_runtime.py $(FREEANE)/src/freeane.cpp $(wildca
 	mkdir -p build
 	python3 silicon/profile_runtime.py $(FREEANE) $@
 
-.PHONY: test-reduction-rtl test-pe-square test-sum32 test-pe-affine test-pe-relu test-ln-regional test-pe-sigmoid test-gpt2-gelu
+.PHONY: test-reduction-rtl test-pe-square test-sum32 test-pe-affine test-pe-relu test-ln-regional test-pe-sigmoid test-gpt2-gelu test-h13-exp2 test-m1-pipe test-m1-oracles
 test-reduction-rtl: test-pe-square test-sum32
 	$(MAKE) -C sim/reduction
+
+test-m1-oracles: test-pe-square test-sum32 test-pe-relu test-pe-affine test-ln-regional test-pe-sigmoid test-gpt2-gelu test-h13-exp2 test-m1-pipe
 
 test-sum32:
 	mkdir -p build
@@ -33,6 +35,7 @@ test-sum32:
 	python3 -m silicon.sum32 silicon/m1_sum32_special.npz --special --hex build/sum32-special.hex
 	python3 -m silicon.sum32 silicon/m1_sum32_cancellation.npz --cancellation --hex build/sum32-cancellation.hex
 	python3 -m silicon.gpt2_scratch silicon/m1_gpt2_scratch.npz --hex build/sum32-scratch.hex
+	python3 -m silicon.softmax_readout --hex build/sum32-softmax-readout.hex
 	verilator --binary --timing -j $(JOBS) --Mdir build/sum32 --top-module sum32_tb sim/sum32_tb.sv rtl/m1/sum32.sv
 	build/sum32/Vsum32_tb
 
@@ -58,8 +61,11 @@ test-pe-relu:
 test-ln-regional:
 	mkdir -p build
 	python3 -m silicon.layernorm_regional --hex build/ln_regional.hex
+	python3 -m silicon.layernorm_regional --full-hex build/ln_regional_full.hex
 	verilator --binary --timing -j $(JOBS) --Mdir build/ln-regional --top-module ln_regional_tb sim/ln_regional_tb.sv rtl/m1/ln_regional.sv
 	build/ln-regional/Vln_regional_tb
+	verilator --binary --timing -j $(JOBS) --Mdir build/ln-regional-full --top-module ln_regional_full_tb sim/ln_regional_full_tb.sv rtl/m1/ln_regional.sv rtl/m1/pe_affine.sv
+	build/ln-regional-full/Vln_regional_full_tb
 
 test-pe-sigmoid:
 	mkdir -p build
@@ -72,6 +78,19 @@ test-gpt2-gelu:
 	python3 -m silicon.h13_lut --gelu-hex build/gpt2_gelu.hex
 	verilator --binary --timing -j $(JOBS) --Mdir build/gpt2-gelu --top-module gpt2_gelu_tb sim/gpt2_gelu_tb.sv rtl/m1/gpt2_gelu.sv
 	build/gpt2-gelu/Vgpt2_gelu_tb
+
+test-h13-exp2:
+	mkdir -p build
+	python3 -m silicon.h13_lut --exp2-hex build/h13_exp2.hex
+	python3 -m silicon.h13_lut --softmax-hex build/gpt2_softmax_exp.hex
+	verilator --binary --timing -j $(JOBS) --Mdir build/h13-exp2 --top-module h13_exp2_tb sim/h13_exp2_tb.sv rtl/m1/h13_exp2.sv rtl/m1/pe_affine.sv
+	build/h13-exp2/Vh13_exp2_tb
+
+test-m1-pipe:
+	mkdir -p build
+	python3 -m silicon.oracle_rtl_coverage --pipe-hex build/m1_pipe.hex
+	verilator --binary --timing -j $(JOBS) --Mdir build/m1-pipe --top-module m1_epilogue_pipe_tb sim/m1_epilogue_pipe_tb.sv rtl/m1/m1_epilogue_pipe.sv rtl/m1/pe_square.sv rtl/m1/pe_relu.sv rtl/m1/pe_sigmoid.sv rtl/m1/pe_affine.sv rtl/m1/gpt2_gelu.sv rtl/m1/h13_exp2.sv
+	build/m1-pipe/Vm1_epilogue_pipe_tb
 
 .PHONY: test-axi
 test-axi:
