@@ -31,7 +31,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   over all 65,536 inputs for SiLU, tanh, GELU, exp, erf and softplus.
   The measured `x*sigmoid(x)` control cannot establish fusion.
 - [ ] [Import normalization traces](docs/freeane.md#importing-independent-base-m1-normalization-traces)
-  for native mean, max, rsqrt, RMSNorm and softmax. Compare intermediate
+  for native mean, max, rsqrt, RMSNorm and softmax. [GPT-2 graph outputs](docs/freeane.md#measured-gpt-2-graph-outputs)
+  cover 32-way softmax and zero-mean LayerNorm. Compare intermediate
   words against the [measured square](docs/freeane.md#measured-m1-elementwise-square),
   check fallback correctness and benchmark before offloading.
 

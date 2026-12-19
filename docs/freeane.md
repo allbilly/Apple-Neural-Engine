@@ -1342,6 +1342,34 @@ outputs changed bits. Maximum absolute differences were 0.00390625 and
 square root changes the scale from 1000 to 993.5. Storing the square of
 256 overflows to infinity and drives the scale to zero.
 
+#### Measured GPT-2 graph outputs
+
+Using the same pinned training replay as the [axis-2 sum](#measured-axis-2-sum-over-32-rows),
+three more ANEForge programs each passed their original fixture followed
+by two identical input runs with different full destination fills. All
+135,168 logical output words agreed between fills. Differences below
+compare the first fill to FP64 formulas rounded once to FP16.
+
+| Graph | Words | Different words | Max absolute error |
+|---|---:|---:|---:|
+| 32-way softmax after scaling by 1/8 and adding a zero mask | 12,288 | 7,932 | 0.000244140625 |
+| Width-768 LayerNorm, paired opposite signs, unit gain, zero bias, epsilon `0x00a8` | 24,576 | 11,686 | 0.00390625 |
+| Tanh approximation to GELU | 98,304 | 37,067 | 0.001953125 |
+
+Softmax outputs stayed bit-identical across twelve exactly representable
+input offsets. Equal logits gave 1/32; maximum absolute row-sum error was
+0.0009699464. GELU repeated all 36,866 FP16 encodings in [-8,8] with
+zero repeat differences. These observations cover whole programs. They
+cannot isolate exp, tanh, exact GELU, rsqrt or individual reduction stages.
+The zero-mean LayerNorm input provides a control for RMSNorm comparisons;
+the graph still explicitly centers its input and uses a different epsilon.
+
+```sh
+python3 -m silicon.gpt2_epilogues silicon/m1_gpt2_epilogues.npz
+# Optional fresh physical capture:
+~/ane/gpt2/.venv/bin/python -B -m silicon.gpt2_epilogues build/fresh-graphs.npz --capture ~/ane
+```
+
 #### Importing independent base M1 normalization traces
 
 ```sh

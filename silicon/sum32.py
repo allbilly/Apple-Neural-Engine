@@ -62,8 +62,7 @@ def vectors(columns):
     yield 'mixed', x
 
 
-def capture(path, root):
-    import fcntl
+def replay_module(root):
     sys.dont_write_bytecode = True
     git = ['git', '-C', str(root)]
     if (subprocess.check_output(git + ['rev-parse', 'HEAD']).decode().strip() != REV
@@ -75,6 +74,15 @@ def capture(path, root):
     training = root/'gpt2/training'
     sys.path.insert(0, str(training))
     import asahi
+    if asahi.ROOT.resolve() != training:
+        raise ValueError('unexpected replay library')
+    return asahi
+
+
+def capture(path, root):
+    import fcntl
+    asahi = replay_module(root)
+    training = asahi.ROOT
     data = dict(revision=REV, module=MODULE, kernel=platform.release(), fills=[85, 170])
     with (Path.home()/'ane.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
