@@ -47,6 +47,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   [Three distinct octets](docs/freeane.md#three-distinct-local-octets)
   reject serial ties-away merges through 19 significant bits under the
   tested reconstruction.
+  [Multiple residuals](docs/freeane.md#multiple-residuals-in-distinct-octets)
+  reject both 20-bit serial directions. Forward 24-bit accumulation
+  misses 264 follow-up residual words.
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;

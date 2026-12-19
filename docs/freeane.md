@@ -1960,6 +1960,48 @@ This constrains those models given the assumed output arithmetic.
 It does not identify a physical accumulator width or distinguish a
 wider serial accumulator from an exact tree on these inputs.
 
+##### Multiple residuals in distinct octets
+
+```sh
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_multiple.npz --sparse multiple
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_multiple_bias.npz --sparse multiple_bias
+```
+
+Both guarded M1 captures passed the original fixture and preserved the
+request and mapped payloads. Fills agreed bitwise on 49,152 words.
+Each row occupies all 24 local octets once: +64 at `199 + 8p`, −64
+at `384 + 8n`, and equal positive residuals at `576 + 8j` for the
+other 22 indices. Both archives include full predictions frozen before
+their respective submissions. The model uses the input-derived gain,
+FP16 center and subtraction, and extended product rounding as above.
+
+The [power sweep](../silicon/m1_layernorm_multiple.npz) uses `(p,n)`
+= `(0,23)`, `(23,0)`, `(0,1)`, `(22,23)` with residuals `2^-13`
+through `2^-20` in each set. The wide sum matched numerically but
+predicted −0 where hardware returned +0 at all 744 zero-input channels
+in rows 6, 14, 22 and 30. This prediction stopped at the product.
+
+The [follow-up](../silicon/m1_layernorm_multiple_bias.npz) includes
+addition of +0 in the prediction. Hardware bias remained +0 throughout.
+Use `(0,22)`, `(22,0)`, `(1,23)`, `(23,1)` and residuals
+`[1,2,3,4,5,6,7,9] × 2^-20`. At `3 × 2^-20`, blank channels return
+`0x0000` with +64 earlier and `0x8001` with −64 earlier in both
+placements. These rows have identical mathematical sums and variances.
+
+| Model | Power sweep numerical errors | Follow-up bit errors |
+|---|---:|---:|
+| Wide | 0 | 1,488 |
+| Forward 20 significant bits, ties away | 6,960 | 16,984 |
+| Reverse 20 significant bits, ties away | 7,682 | 16,984 |
+| Forward 24 significant bits, ties away | 66 | 264 |
+| Reverse 24 significant bits, ties away | 66 | 3,240 |
+
+Forward 24-bit accumulation matched all 23,808 blank channels in the
+follow-up. Its 264 errors are all 22 residuals on 12 rows. No frozen
+model matches every bit. The two 20-bit serial rules fail under this
+reconstruction. The measurements leave both the internal merge and
+the arithmetic on small normalized values unresolved.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

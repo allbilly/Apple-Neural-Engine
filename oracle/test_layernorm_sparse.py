@@ -9,6 +9,31 @@ from silicon.layernorm_sparse import folded
 from silicon.whisper_center import half, scale
 
 
+@pytest.mark.parametrize('kind', ['multiple', 'multiple_bias'])
+def test_multiple_residuals(kind):
+    path = Path(__file__).resolve().parents[1]/'silicon'/f'm1_layernorm_{kind}.npz'
+    with np.load(path) as data:
+        report = verify(data, sparse=kind)
+        x = data['x'].reshape(32, 768)
+        assert np.all(np.count_nonzero(x.reshape(32, 4, 24, 8), axis=(1, 3)) == 1)
+        assert np.all((x == 64).sum(1) == 1) and np.all((x == -64).sum(1) == 1)
+        assert np.all(data['bias'].view('<u2') == 0)
+        assert np.all(data['predictions'].shape[1:] == np.array([32, 768]))
+    errors = report['mismatches']
+    assert min(e['words'] for e in errors.values()) > 0
+    if kind == 'multiple':
+        assert errors['wide']['numeric'] == 0
+        assert errors['wide']['blank'] == errors['wide']['words'] == 2976
+        assert errors['forward_20']['numeric'] == 6960
+        assert errors['reverse_20']['numeric'] == 7682
+    else:
+        assert errors['wide']['numeric'] == 1488
+        assert errors['forward_20']['numeric'] == errors['reverse_20']['numeric'] == 16984
+        assert errors['forward_24']['blank'] == 0
+        assert errors['forward_24']['words'] == errors['forward_24']['residual'] == 264
+        assert np.array(report['blank_bits'])[2::8].tolist() == [0, 0x8001, 0, 0x8001]
+
+
 @pytest.mark.parametrize('kind', ['distinct', 'precision'])
 def test_three_occupied_octets(kind):
     path = Path(__file__).resolve().parents[1]/'silicon'/f'm1_layernorm_{kind}.npz'

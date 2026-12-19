@@ -189,12 +189,66 @@ def precision():
                 predictions=np.sign(list(predictions.values())).astype('i1'))
 
 
+def multi_outputs(x, affine=False):
+    """Predict all FP16 words from the input, without output calibration."""
+    from silicon.whisper_accum import rounded
+    from silicon.whisper_center import scale
+    rows = x.reshape(32, 768).astype('d')
+    gain = half(1/np.sqrt(rows.var(1, keepdims=True)+1e-5))
+    terms = rows.reshape(32, 4, 24, 8).sum((1, 3))
+    totals = {'wide': terms.sum(1)}
+    for bits in range(20, 29 if affine else 26):
+        for direction, seq in [('forward', terms), ('reverse', terms[:, ::-1])]:
+            acc = np.zeros(32)
+            for term in seq.T:
+                acc = rounded(acc+term, bits)
+            totals[f'{direction}_{bits}'] = acc
+    for direction, seq in [('forward', terms), ('reverse', terms[:, ::-1])]:
+        totals[f'{direction}_fp32'] = np.add.accumulate(seq, axis=1, dtype='<f4')[:, -1].astype('d')
+    for name, total in totals.items():
+        center = half(total[:, None]/768)
+        words = scale(half(rows-center), gain)
+        if affine:
+            words = (words.view('<f2') + np.float16(0)).view('<u2')
+        yield name, words
+
+
+def multiple(affine=False):
+    x, gain, bias = vectors()
+    rows = x.reshape(32, 768)
+    rows.fill(0)
+    channels = []
+    cases = [(0, 23), (23, 0), (0, 1), (22, 23)]
+    residuals = np.exp2(np.arange(-13, -21, -1))
+    if affine:
+        cases = [(0, 22), (22, 0), (1, 23), (23, 1)]
+        residuals = np.array([1, 2, 3, 4, 5, 6, 7, 9])*2.**-20
+    for p, n in cases:
+        small = [576+8*j for j in range(24) if j not in (p, n)]
+        for residual in residuals:
+            row = rows[len(channels)]
+            channels.append([199+8*p, 384+8*n, *small])
+            row[channels[-1][:2]] = [64, -64]
+            row[small] = residual
+    predictions = dict(multi_outputs(x, affine))
+    return dict(x=x, gain=gain, bias=bias, channels=np.array(channels, '<u2'),
+                names=np.array(list(predictions)), predictions=np.array(list(predictions.values()), '<u2'))
+
+
 DISTINCT = '91d2b92eaa6f270ce9bb395322d459c461e739a1ea437780c1e2539112fd1c26'
 DISTINCT_OUTPUT = '8cd051166a0563d6a619a4fb5e3b8621b55952d2e0ff4bc1396611b48453bd89'
 PRECISION = '4d25b9526125f7c35e2528f85f2aa156e165b430fbf4b5f2810f14529b9e784f'
 PRECISION_OUTPUT = 'ee9c574fa7572b6148ea0e3fa5a82e900150fb8a39878820c7d1878d6dc33860'
 
+MULTIPLE = '131dfaac384e8082b5e2b12a62a180de50e980586fe29a2d9d7dac7a4b8b1b9d'
+MULTIPLE_OUTPUT = '75a396311ab6d5ba7e49f0394193c67f0a03f719a49d72cc3b915df2ecbb38c7'
+
+AFFINE = '8057502324e35e5a8e7beeff8e00b07c871ce93bb39356e8c696089815b05e7e'
+AFFINE_OUTPUT = 'aaf01f8b9f0d82e6ef59c77136e3044ca470afd175c7996427b2ff7c70c93f6c'
+
 PROBES = {
+    'multiple_bias': (lambda: multiple(True), AFFINE, AFFINE_OUTPUT),
+    'multiple': (multiple, MULTIPLE, MULTIPLE_OUTPUT),
     'precision': (precision, PRECISION, PRECISION_OUTPUT),
     'distinct': (distinct, DISTINCT, DISTINCT_OUTPUT),
     'crossing': (crossing, CROSSING, CROSSING_OUTPUT),
@@ -236,10 +290,20 @@ def analyze(data, pair):
             pair[0].tobytes() == pair[1].tobytes() and np.isfinite(pair).all(), 'dual-fill')
     x = data['x'].reshape(32, 768)
     y = pair[0].reshape(32, 768)
-    blank = y[x == 0].reshape(32, 765)
+    blank = y[x == 0].reshape(32, 768-data['channels'].shape[1])
     require(np.all(blank == blank[:, :1]) and np.all(y[x == 64] > 19) and
             np.all(y[x == -64] < -19), 'invalid sparse response')
     signs = -np.sign(blank[:, 0]).astype(int)
+    if data['predictions'].ndim == 3:
+        mismatch = data['predictions'] != y.view('<u2')
+        numeric = data['predictions'].view('<f2') != y
+        return dict(blank_bits=blank[:, 0].view('<u2').tolist(),
+                    mismatches={str(name): dict(words=int(mask.sum()),
+                                                numeric=int(diff.sum()),
+                                                blank=int(mask[x == 0].sum()),
+                                                residual=int(mask[(x != 0) & (abs(x) < 64)].sum()),
+                                                rows=np.flatnonzero(mask.any(1)).tolist())
+                                for name, mask, diff in zip(data['names'], mismatch, numeric, strict=True)})
     scores = dict(zip(data['names'].tolist(), (data['predictions'] == signs).sum(1).tolist()))
     result = dict(signs=signs.tolist(), blank_bits=blank[:, 0].view('<u2').tolist(), scores=scores)
     if fingerprint(data) in (DISTINCT, PRECISION):
