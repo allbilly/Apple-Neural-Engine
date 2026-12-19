@@ -4,37 +4,23 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** design fresh probes that distinguish serial from
-pairwise merges of four adjacent pairs within each large segment.
-Freeze full outputs before replay. [Nested FP16 trees](docs/freeane.md#nested-fp16-segment-trees)
-matched all six overlap archives but at most 52/64 dense centers.
-The [local holdout](docs/freeane.md#local-cancellation-holdout) reproduced
-both boundary transitions but rejected exact sums within the segments.
-Keep the [regional tree](docs/freeane.md#regional-tree-and-independent-m1-replay)
-fixed. The
-[exhaustive binary search](docs/freeane.md#exhaustive-binary-octet-assignments)
-excluded every fixed two-lane assignment for the 16 surviving variants.
-Avoid tuning masks to the 19 remaining errors of the best screened fit.
-Irregular rows 3, 14 and 28 reject all 604 interleaved configurations
-that matched the four earlier captures.
-The [alternative trees](docs/freeane.md#alternative-gpt-2-octet-trees)
-all failed original rows 0 or 4 or the seven swap comparisons. A single FP16
-total followed by descriptor scaling cannot produce channel 34.
-Keep GPT-2 and Whisper evidence separate. [Reciprocal placement](docs/freeane.md#whisper-reciprocal-placement)
-did not improve on 1,299/1,500 inferred centers.
-Require agreement on all 1,500 before accepting a mean model.
-The fitted replay matched all 1,056,000 words outside calibration.
-[Block 0](docs/freeane.md#residual-rounding-and-block-0-reuse) holds the
-final output. Only ties-away survived five nearest FP16 residual rules.
-Both affine rules matched all 41 nonzero subnormal outputs.
-[Whisper lookup analysis](docs/freeane.md#whisper-lookup-inputs-and-independent-product-rounding)
-yielded conditional pairs only. Standalone PE multiplication independently
-matched extended rounding on 64 discriminators.
-Phase A tooling and timing review are complete. T2 remains the highest
-hardware priority once a qualified width-64 path is available.
-Continue the local work below while native width-64 execution is unavailable.
+**Resume here:** T2 remains first when a qualified width-64 path or
+independent capture becomes available. While blocked, check T3 coverage
+of signed zero, infinities and NaN payloads on the validated 32-row
+axis-2 program. Review raw-word handling and capture guards before any
+new replay. Keep the finite-input regression intact.
+
+T5 checkpoint: [nested FP16 trees](docs/freeane.md#nested-fp16-segment-trees)
+match six overlap archives but at most 52/64 dense GPT-2 centers.
+Pause broad searches. Resume with a discriminating measurement tied to
+an unresolved normalization stage. Keep Whisper evidence separate.
 
 ## Scope and evidence
+
+- Start with local observations. Consult reference repositories and patents
+  for architecture ideas only when a candidate fails a specific measured
+  case. State the mismatch first and derive a testable prediction from
+  any new hypothesis. Keep experiment history in the research guide.
 
 - Use `main` for numerical research, local Asahi M1 measurements, Verilator
   and GGML tests. Keep physical FPGA work and board validation on `feat/fpga`.
