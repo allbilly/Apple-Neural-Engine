@@ -1772,6 +1772,33 @@ Using shifts alone, four additional unchanged swaps (2, 23, 27, 29)
 reject the finalists; no three suffice given the original seven.
 These results constrain the tested tree and tile rules only.
 
+##### Alternative GPT-2 octet trees
+
+`python3 -m silicon.layernorm_trees > build/layernorm-trees.json` keeps
+the boundary search above and changes only the eight-input reduction.
+For each balanced tree the three digits give the XOR distances between
+paired lanes at successive levels. For example `214` pairs 0 with 2
+and 1 with 3, combines those results, then merges the two halves.
+All six permutations of 1, 2 and 4 and both serial directions round
+each addition to 11 significant bits with ties away.
+
+| Filter | Configurations remaining |
+|---|---:|
+| Eight trees × 509,184 | 4,073,472 |
+| Original row 0 absolute center | 158,116 |
+| Signed shifts on swap rows 4, 21, 22, 26 | 27 |
+| Unchanged swap rows 3, 5, 6 | 9 |
+| All 64 centers | 0 |
+
+All nine finalists used contiguous groups and interleaved octets.
+The best absolute score was 14/32 original and 19/32 swap centers
+(`214`, width 32, offset 20, reverse 11-bit accumulation, FP16
+scaling before the `02_11_11` merge). A different finalist matched
+25/28 shifts. All nine missed original rows 4 and 12 and swap rows
+19 and 20. Original row 4 therefore suffices after the first eight
+comparisons. These counts include equivalent predictions. The search
+does not exhaust arbitrary trees or establish descriptor semantics.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

@@ -4,11 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** examine whether the descriptor supports a different
-within-tile tree than the transferred axis-2 octet rule. Use original
-row 0 and the seven swap comparisons before full replay. All 16
-[boundary finalists](docs/freeane.md#gpt-2-partial-reduction-boundaries)
-failed that absolute center. A single FP16
+**Resume here:** use the pinned descriptor strides and controlled sparse
+cancellation inputs to test whether channels actually reduce in octets.
+The [alternative trees](docs/freeane.md#alternative-gpt-2-octet-trees)
+all failed original rows 0 or 4 or the seven swap comparisons. A single FP16
 total followed by descriptor scaling cannot produce channel 34.
 Keep GPT-2 and Whisper evidence separate. [Reciprocal placement](docs/freeane.md#whisper-reciprocal-placement)
 did not improve on 1,299/1,500 inferred centers.

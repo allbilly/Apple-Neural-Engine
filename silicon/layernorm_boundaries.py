@@ -29,14 +29,29 @@ def tiles(groups, width, offsets):
     return padded[:, :, width+idx-offsets[:, None, None].astype(int)]
 
 
-def partials(t, order):
+def partials(t, order, tree='axis2'):
     """Each tile contains adjacent octets or eight interleaved channel lanes."""
     prefix = t.shape[:-1]
     if order == 'adjacent':
         a, b, c, d, e, f, g, h = np.moveaxis(t.reshape(*prefix, -1, 8), -1, 0)
     else:
         a, b, c, d, e, f, g, h = np.moveaxis(t.reshape(*prefix, 8, -1), -2, 0)
-    return half(half(half(half(a+b)+c)+half(half(d+e)+f))+half(g+h))
+    if tree == 'axis2':
+        return half(half(half(half(a+b)+c)+half(half(d+e)+f))+half(g+h))
+    lanes = [a, b, c, d, e, f, g, h]
+    if tree in ('forward', 'reverse'):
+        if tree == 'reverse':
+            lanes.reverse()
+        acc = lanes[0]
+        for term in lanes[1:]:
+            acc = half(acc+term)
+        return acc
+    # Each level pairs indices differing in one bit.
+    nodes = dict(enumerate(lanes))
+    for bit in tree:
+        mask = int(bit)
+        nodes = {i: half(v+nodes[i+mask]) for i, v in nodes.items() if not i & mask}
+    return nodes[0]
 
 
 def reduce_tile(p, direction, bits):
@@ -58,7 +73,7 @@ def merge(totals):
         yield label, half(sums)
 
 
-def batches(x, selected=None):
+def batches(x, selected=None, tree='axis2'):
     """Yield row × offset × scale arrays; selected keys restrict full replay."""
     for layout, groups in [('contiguous', x.reshape(-1, 4, 192)),
                            ('interleaved', x.reshape(-1, 192, 4).transpose(0, 2, 1))]:
@@ -69,7 +84,7 @@ def batches(x, selected=None):
                 continue
             t = tiles(groups, width, offsets)
             for order in ('adjacent', 'interleaved'):
-                p = partials(t, order)
+                p = partials(t, order, tree)
                 for direction in ((1,) if width == 16 else (1, -1)):
                     for bits in (11, 12, 24):
                         sums = reduce_tile(p, direction, bits)
@@ -78,7 +93,7 @@ def batches(x, selected=None):
                             yield key, offsets, values
 
 
-def evaluate(original, swaps):
+def evaluate(original, swaps, tree='axis2'):
     measured = verify(original)['measured'] + verify(swaps, swaps=True)['measured']
     x = np.vstack([d['x'].reshape(32, 768) for d in (original, swaps)]).astype('d')
     expected = x[np.arange(64), measured]
@@ -86,16 +101,21 @@ def evaluate(original, swaps):
     indices, inverse = np.unique(np.r_[rows, bases], return_inverse=True)
     left, right = np.split(inverse, 2)
     shifts = expected[rows]-expected[bases]
-    counts = np.zeros(8, dtype=int)
+    screen_center = tree != 'axis2'
+    if screen_center:
+        indices = np.r_[indices, 0]
+    counts = np.zeros(8+screen_center, dtype=int)
     selected = {}
-    for key, offsets, values in batches(x[indices]):
+    for key, offsets, values in batches(x[indices], tree=tree):
         correct = values[left]-values[right] == shifts[:, None, None]
+        if screen_center:
+            correct = np.concatenate([values[-1:] == expected[0], correct])
         counts[0] += correct.shape[1]*correct.shape[2]
         counts[1:] += np.logical_and.accumulate(correct, axis=0).sum((1, 2))
         for i, j in np.argwhere(correct.all(0)):
             selected[key+(int(offsets[i]), int(j))] = values[:, i, j].copy()
     results = []
-    for key, offsets, values in batches(x, selected):
+    for key, offsets, values in batches(x, selected, tree):
         for i, offset in enumerate(offsets.tolist()):
             for j, scale in enumerate(('post', 'pre_half', 'pre_float')):
                 config = key+(offset, j)

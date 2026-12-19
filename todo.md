@@ -39,6 +39,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   [Seven comparisons](docs/freeane.md#joint-gpt-2-reduction-rejection)
   reject all 101,400 initial configurations. Adding original row 0
   rejects all 509,184 [tile boundary variants](docs/freeane.md#gpt-2-partial-reduction-boundaries).
+  Original row 4 eliminates all nine finalists from the
+  [alternative octet tree search](docs/freeane.md#alternative-gpt-2-octet-trees).
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;
