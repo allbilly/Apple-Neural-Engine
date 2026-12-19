@@ -40,3 +40,34 @@ def test_h13_lut_verify_all():
         gpt2_gelu_words=98304,
         gpt2_gelu_errors=0,
     )
+
+
+def test_h13_exp2_and_gpt2_softmax_partial():
+    # Edge values in FP16 encoding
+    edges = np.array([
+        np.float16(-25.0).view('<u2'),
+        np.float16(16.0).view('<u2'),
+        np.float16(0.0).view('<u2'),
+        np.float16(-15.0).view('<u2'),
+        np.float16(-24.0).view('<u2'),
+        0x7c00,
+        0xfc00,
+    ], dtype='<u2')
+    out = h13_lut.h13_exp2(edges)
+    assert [int(v) for v in out] == [
+        0x0000,  # 2^-25 -> 0
+        0x7c00,  # 2^16 -> +inf
+        0x3c00,  # 2^0 -> 1.0
+        0x0200,  # 2^-15 -> subnormal 2^-15
+        0x0001,  # 2^-24 -> min subnormal
+        0x7c00,  # +inf -> +inf
+        0x0000,  # -inf -> 0
+    ]
+
+    info = h13_lut.analyze_gpt2_softmax()
+    assert info['total_rows'] == 384
+    assert info['exact_rows_with_exact_rcp'] == 348
+    assert info['exact_words_with_exact_rcp'] == 11172
+    assert info['total_words'] == 12288
+    assert info['rcp_ulp_offset_rows'] == 36
+    assert info['rcp_ulp_offset_unique'] == [1]

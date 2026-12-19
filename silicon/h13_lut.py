@@ -227,12 +227,106 @@ def export_gelu_hex(out_path):
     return int(y.size)
 
 
+def analyze_gpt2_softmax():
+    """Replay GPT-2 softmax_12_32_forward with h13_exp2 + sum32 and isolate per-row rcp."""
+    from silicon import sum32 as sum32_mod
+    with np.load(ROOT / 'm1_gpt2_epilogues.npz') as d:
+        x0 = d['softmax_12_32_forward_x0'].view('<f2')
+        x1 = d['softmax_12_32_forward_x1'].view('<f2')
+        actual = d['softmax_12_32_forward'][0]
+        require(np.array_equal(d['softmax_12_32_forward'][0], d['softmax_12_32_forward'][1]),
+                'softmax dual-fill mismatch')
+
+    t3 = _add_fp16_poszero(_mul_ext_away(x0, np.uint16(0x3000).view('<f2')), x1)
+    mx = t3.max(axis=-1, keepdims=True)
+    shifted = _mul_ext_away(_add_fp16_poszero(t3, -mx), np.uint16(0x3dc5).view('<f2'))
+    e = h13_exp2(shifted.view('<u2')).view('<f2')
+
+    # Flat rows of 32 elements across all 12 heads * 32 queries = 384 rows.
+    e_rows = e.reshape(384, 32)
+    a_rows = actual.reshape(384, 32)
+    s32 = sum32_mod.predict(e_rows.T)  # (384,) FP16
+    inv_exact = round_fp16_away(1.0 / s32.astype('d')).view('<u2')
+
+    exact_rows = 0
+    exact_words = 0
+    inv_per_row = np.empty(384, dtype='<u2')
+    ulp_offsets = {}
+    for r in range(384):
+        guess = int(inv_exact[r])
+        pred_guess = _mul_ext_away(e_rows[r], np.uint16(guess).view('<f2')).view('<u2')
+        matches_guess = int(np.count_nonzero(pred_guess == a_rows[r]))
+        exact_words += matches_guess
+        if matches_guess == 32:
+            exact_rows += 1
+            inv_per_row[r] = guess
+            continue
+        found = [
+            (delta, guess + delta)
+            for delta in range(-4, 5)
+            if np.array_equal(_mul_ext_away(e_rows[r], np.uint16(guess + delta).view('<f2')).view('<u2'),
+                              a_rows[r])
+        ]
+        require(len(found) == 1, f'missing or ambiguous reciprocal for softmax row {r}: {found}')
+        delta, m1_inv = found[0]
+        inv_per_row[r] = m1_inv
+        ulp_offsets[r] = delta
+
+    return dict(
+        shifted=shifted.view('<u2'),
+        inv_per_row=inv_per_row,
+        actual=actual,
+        total_rows=384,
+        exact_rows_with_exact_rcp=exact_rows,
+        exact_words_with_exact_rcp=exact_words,
+        total_words=int(actual.size),
+        rcp_ulp_offset_rows=len(ulp_offsets),
+        rcp_ulp_offset_unique=sorted(set(ulp_offsets.values())),
+    )
+
+
+def export_exp2_hex(out_path):
+    """Export all 65,536 raw FP16 outputs of h13_exp2 for Verilator replay."""
+    x = np.arange(65536, dtype='<u2')
+    y = h13_exp2(x)
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    np.savetxt(out_path, y, fmt='%04x')
+    return int(y.size)
+
+
+def export_softmax_hex(out_path):
+    """Export 12,288 (shifted, m1_inv, actual) GPT-2 softmax tuples for Verilator replay."""
+    info = analyze_gpt2_softmax()
+    require(info['exact_rows_with_exact_rcp'] == 348
+            and info['exact_words_with_exact_rcp'] == 11172,
+            f'unexpected softmax baseline: {info["exact_rows_with_exact_rcp"]}/{info["exact_words_with_exact_rcp"]}')
+    shifted = info['shifted'].reshape(384, 32)
+    inv = info['inv_per_row']
+    actual = info['actual'].reshape(384, 32)
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open('w') as f:
+        for r in range(384):
+            for c in range(32):
+                f.write(f'{int(shifted[r, c]):04x}{int(inv[r]):04x}{int(actual[r, c]):04x}\n')
+    return 384 * 32
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--gelu-hex', type=Path, help='export M1 GPT-2 GELU vectors for Verilator')
+    parser.add_argument('--exp2-hex', type=Path, help='export all 65,536 h13_exp2 outputs for Verilator')
+    parser.add_argument('--softmax-hex', type=Path, help='export 12,288 GPT-2 softmax exp2+mul tuples')
     args = parser.parse_args()
     if args.gelu_hex:
         n = export_gelu_hex(args.gelu_hex)
         print(f'exported {n} GPT-2 GELU vectors to {args.gelu_hex}')
+    elif args.exp2_hex:
+        n = export_exp2_hex(args.exp2_hex)
+        print(f'exported {n} H13 exp2 vectors to {args.exp2_hex}')
+    elif args.softmax_hex:
+        n = export_softmax_hex(args.softmax_hex)
+        print(f'exported {n} GPT-2 softmax exp2+mul vectors to {args.softmax_hex}')
     else:
         print(json.dumps(verify_all(), indent=2))

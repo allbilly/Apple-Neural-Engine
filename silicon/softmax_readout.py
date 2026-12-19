@@ -121,6 +121,31 @@ def verify(data):
                 words=wrong.size, word_errors=int(wrong.sum()))
 
 
-if __name__ == '__main__':
+def export_hex(out_path):
+    """Export 384 verified axis-3 width-32 sum vectors for sum32_tb Verilator replay."""
     with np.load(Path(__file__).with_name('m1_softmax_readout.npz')) as data:
-        print(verify(data))
+        rep = verify(data)
+        require(rep['errors']['axis2'] == 0 and rep['word_errors'] == 0, 'softmax readout mismatch')
+        # Physical summed inputs are t0 * t1 = 8 * (x / 8) = x (exact powers of two).
+        x = (data['t1'].reshape(384, 32).astype('d') * 8.0).astype('<f2').view('<u2')
+        sums = readout(design(), data['outputs'][0]).view('<u2').copy()
+        # Negating a +0.0 witness yields -0.0; canonicalize zero sign to match sum32.sv.
+        sums[sums == 0x8000] = 0x0000
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open('w') as f:
+        for row, expected in zip(x, sums):
+            # Pack lane 0 in LSB (x[15:0]) to match sum32.sv x[i*16 +: 16].
+            lanes = ''.join(f'{int(w):04x}' for w in row[::-1])
+            f.write(f'{lanes}{int(expected):04x}\n')
+    return len(x)
+
+
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == '--hex':
+        n = export_hex(sys.argv[2])
+        print(f'exported {n} axis-3 softmax readout rows to {sys.argv[2]}')
+    else:
+        with np.load(Path(__file__).with_name('m1_softmax_readout.npz')) as data:
+            print(verify(data))
