@@ -4,10 +4,12 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** test interleaved partial accumulators and merge orders
-against the 32 unique inferred [irregular centers](docs/freeane.md#irregular-signed-residuals)
-and the four prior sparse archives. Rows 0, 8 and 29 reject all 48
-previously surviving contiguous grouped merges.
+**Resume here:** examine the 169 residual errors of the [two-lane
+24-bit replay](docs/freeane.md#interleaved-octet-accumulation). Test
+whether changing the rounding rule or lane assignment can resolve them
+without losing the blank outputs. Require all five sparse archives.
+Irregular rows 3, 14 and 28 reject all 604 interleaved configurations
+that matched the four earlier captures.
 The [alternative trees](docs/freeane.md#alternative-gpt-2-octet-trees)
 all failed original rows 0 or 4 or the seven swap comparisons. A single FP16
 total followed by descriptor scaling cannot produce channel 34.

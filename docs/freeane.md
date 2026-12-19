@@ -2074,6 +2074,45 @@ at least 21 words across the archive. These inferred centers constrain
 future reduction predictions under the stated arithmetic assumptions;
 they were obtained from the measured outputs, not independently captured.
 
+##### Interleaved octet accumulation
+
+`python3 -m silicon.layernorm_interleaved` verifies the irregular,
+multiple, multiple_bias, distinct and precision captures. Each has at
+most one nonzero operand per local octet. Assign octet `j` to lane
+`j % L` for 2–12 lanes, pad missing terms with zero, and accumulate
+in either direction at 20–27 significant bits with ties away or in
+FP32 with ties to even. For two terms only one direction is needed.
+Combine lanes widely or rotate the starting lane in either direction
+and test serial sums, adjacent pairs and paired halves. Rounded merges
+use the lane precision, 24 bits with ties away, or FP32.
+
+The 20,389 configurations produced 10,772 distinct numerical center
+vectors across the 160 rows. Score each predicted center by the number
+of mismatching FP16 words after subtraction, extended product rounding
+and +0 bias. The verifier counts repeated input/output pairs with their
+multiplicities and checks each reported leader against all 122,880 words.
+Complete irregular row matches also agree with the 32 inferred centers.
+
+| Selection | Irregular rows | Earlier rows | Wrong words |
+|---|---:|---:|---:|
+| Most complete rows | 24/32 | 126/128 | 2,294 |
+| Fewest wrong words | 20/32 | 124/128 | 169 |
+| Most irregular rows | 26/32 | 121/128 | 3,133 |
+| Most irregular rows given exact earlier captures | 21/32 | 128/128 | 1,557 |
+
+Three configurations match 150/160 rows. Five tie at 169 wrong words.
+One of the latter accumulates even and odd octets separately in forward
+order at 24 bits and combines the two totals widely. An independent
+integer replay confirms its 169 errors, all on small residual channels
+across 16 rows. It matches every blank and large-operand output.
+
+Irregular rows 3, 14 and 28 reject all 604 configurations that match
+the earlier captures. Rows 0, 5, 11, 22, 23 and 28 reject the entire
+search even without the earlier captures. These are minimum subset
+sizes for the respective pools. This excludes the tested orders under
+the stated normalization model; it leaves other lane assignments and
+rounding rules open.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

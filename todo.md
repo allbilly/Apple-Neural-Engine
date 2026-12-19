@@ -51,6 +51,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   reject both 20-bit serial directions. [Joint center constraints](docs/freeane.md#joint-blank-and-residual-center-constraints)
   exclude 12 forward 24-bit centers. [Irregular residuals](docs/freeane.md#irregular-signed-residuals)
   reject all 48 grouped merges that fit four earlier captures.
+  The [interleaved search](docs/freeane.md#interleaved-octet-accumulation)
+  leaves at least 169 wrong words across the five sparse archives.
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;
