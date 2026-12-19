@@ -1881,6 +1881,40 @@ This result concerns aligned octets with three distinct groups, one
 small positive operand and two cancelling large operands. It does not
 establish a general summation order or cover the unaligned stride sweep.
 
+##### Sparse octet boundary crossing
+
+```sh
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_crossing.npz --sparse crossing
+```
+
+The [crossing archive](../silicon/m1_layernorm_crossing.npz) moves one
+operand by eight channels from translated rows 16–23, keeping its lane
+and 192-channel group unchanged. The reference has +64 at 207, −64
+at 392 and +1/64 at 584 + d for d = 0…7. All three share local octet
+index `(channel % 192) // 8 = 1`. The reference detects only d = 6, 7.
+
+| Rows | Operand moved | Local octets (+64, −64, residual) | Detected d |
+|---|---|---|---|
+| 0–7 | +64 forward | 2, 1, 1 | none |
+| 8–15 | −64 forward | 1, 2, 1 | none |
+| 16–23 | Residual forward | 1, 1, 2 | 0–7 |
+| 24–31 | Residual backward | 1, 1, 0 | 0–7 |
+
+The nine predictions and inputs were frozen before replay (SHA-256
+`362527279baf9d9f37c92978ffcec541c48f976d7eaca78f5b69e08b96dbc1bb`).
+The original fixture and request checks passed and both fills agreed
+across 24,576 words. Only `isolated` matched all 32 signs: the residual
+was detectable when its local octet differed from both large operands.
+The fixed lane rule matched 16/32. Isolation alone fails on the aligned
+reference. This experiment establishes dependence on relative alignment
+for these positions; it does not determine the internal reduction order.
+
+As a post-capture check, using zero or FP16-rounded `1/(64×768)` for
+the center according to isolation, FP16-rounded reciprocal standard
+deviation from the input population variance plus epsilon, and extended
+product rounding reproduces all 24,576 output words without a fitted
+gain. The center and gain remain inferred.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

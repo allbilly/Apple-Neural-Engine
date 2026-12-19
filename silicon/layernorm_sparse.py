@@ -105,7 +105,31 @@ def design():
                 names=np.array(list(totals)), predictions=np.sign(list(totals.values())).astype('i1'))
 
 
+def crossing():
+    """Translate one operand by one octet from translated rows 16–23."""
+    x, gain, bias = vectors()
+    rows = x.reshape(32, 768)
+    rows.fill(0)
+    cases = [(215, 392, 584), (207, 400, 584), (207, 392, 592), (207, 392, 576)]
+    channels = np.array([(p, n, r+d) for p, n, r in cases for d in range(8)], '<u2')
+    rows[np.arange(32)[:, None], channels] = [64, -64, 1/64]
+    p, n, r = (channels % 192 // 8).T
+    tail = channels[:, 2] % 8 >= 6
+    isolated = (r != p) & (r != n)
+    predictions = dict(lane=tail, isolated=isolated, isolated_or_tail=isolated | tail,
+                       positive_or_tail=(r != p) | tail, negative_or_tail=(r != n) | tail,
+                       later_or_tail=((r > p) & (r > n)) | tail,
+                       earlier_or_tail=((r < p) & (r < n)) | tail,
+                       lost=np.zeros(32, bool), wide=np.ones(32, bool))
+    return dict(x=x, gain=gain, bias=bias, channels=channels, names=np.array(list(predictions)),
+                predictions=np.array(list(predictions.values()), 'i1'))
+
+
+CROSSING = '362527279baf9d9f37c92978ffcec541c48f976d7eaca78f5b69e08b96dbc1bb'
+CROSSING_OUTPUT = '971976dc7c8440166cf8f1ba793b9f537e87c4c872916174bbfc332a72a9ac9b'
+
 PROBES = {
+    'crossing': (crossing, CROSSING, CROSSING_OUTPUT),
     'stride': (design, PLAN, OUTPUT),
     'folded': (followup, FOLLOW, FOLLOW_OUTPUT),
     'rotated': (rotated, ROTATED, ROTATED_OUTPUT),

@@ -146,7 +146,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path)
     parser.add_argument('--capture', type=Path)
-    parser.add_argument('--sparse', choices=['stride', 'folded', 'rotated', 'translated'])
+    from silicon.layernorm_sparse import PROBES
+    parser.add_argument('--sparse', choices=PROBES)
     parser.add_argument('--swaps', action='store_true', help='use the pinned single-swap design')
     args = parser.parse_args()
     if args.capture:

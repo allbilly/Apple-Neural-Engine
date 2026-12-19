@@ -42,7 +42,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   Original row 4 eliminates all nine finalists from the
   [alternative octet tree search](docs/freeane.md#alternative-gpt-2-octet-trees).
   [Sparse anchor rotation](docs/freeane.md#sparse-anchor-rotation-and-group-exchange)
-  confirmed a group 3 lane effect on 32 new aligned rows; the merge remains unresolved.
+  confirmed a group 3 lane effect on aligned rows. [Boundary crossings](docs/freeane.md#sparse-octet-boundary-crossing)
+  show relative alignment matters; the merge remains unresolved.
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;

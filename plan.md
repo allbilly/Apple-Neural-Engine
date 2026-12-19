@@ -4,10 +4,11 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** test whether the [group 3 lane effect](docs/freeane.md#sparse-anchor-rotation-and-group-exchange)
-persists when one operand crosses an octet boundary while the other two
-stay fixed. Distinguish absolute channel position from alignment with
-both cancelling operands. The aligned prediction matched 32/32 new rows.
+**Resume here:** test three distinct local octet indices and vary their
+order to see whether a separated residual survives before the large
+operands cancel. The [one-operand crossing](docs/freeane.md#sparse-octet-boundary-crossing)
+matched isolation on 32/32 signs; the aligned control still requires
+the group 3 lane effect.
 The [alternative trees](docs/freeane.md#alternative-gpt-2-octet-trees)
 all failed original rows 0 or 4 or the seven swap comparisons. A single FP16
 total followed by descriptor scaling cannot produce channel 34.
