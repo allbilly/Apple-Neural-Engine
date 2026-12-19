@@ -34,7 +34,13 @@ builds a separate XC7K480T image with Vivado. `make -C fpga freeane-read`
 programs the attached board and checks VIO. The optional `freeane-ypcb`
 runner requires Vivado, a dedicated board and DLC10. The physical test
 does not run on a pull request. The smoke design verifies the MAC profile,
-not the matrix controller or the original paper-derived bitstream.
+not the matrix controller or the original paper-derived bitstream. The
+intended role of the YPCB is FPGA-accelerated RTL verification: replaying the
+shared M1 reference corpus and larger matrix or layer workloads when the RTL is
+unchanged, without rebuilding the bitstream for every vector set. Its first
+benchmark must compare an identical matrix replay workload end to end against
+Verilator, including host transfer and checking overhead; no speedup is claimed
+until that is measured.
 
 ## Asahi hardware
 

@@ -19,7 +19,8 @@ as the reference for each operation. See [build and replay instructions](docs/fr
   (`78fa3c144`). Two GGML tests pass but cost 33 submissions. Keep this
   separate from the default `freeane` branch and native reduction research.
 - [x] Simulate nine MAC vectors in the YPCB board design with VIO and BUFG
-  stand-ins. This leaves synthesis and physical validation open.
+  stand-ins. The attached XC7K480T also reports 9/9 on hardware; a repeatable
+  CI runner and bulk verification remain.
 
 ## P0 — Publish and run CI
 
@@ -79,13 +80,38 @@ as the reference for each operation. See [build and replay instructions](docs/fr
 - [ ] Model DMA overlap, SRAM banking and tile stalls in RTL where supported
   by evidence. Keep latency estimates distinct from verified cycle counts.
 
-## P3 — Physical FPGA
+## P3 — FPGA-accelerated RTL verification
+
+Goal: use the XC7K480T YPCB to replay large numerical corpora and transformer
+layers through the RTL much faster than Verilator, from the same M1 reference
+corpus used in simulation. Physical smoke validation is necessary but not the
+endpoint. The acceleration factor is currently unknown and must be measured.
 
 - [ ] Provision Vivado, hardware server, DLC10 and the XC7K480T YPCB on a
   protected `freeane-ypcb` runner. Run `make -C fpga freeane-smoke`, check
   timing closure and archive utilization, timing and bitstream provenance.
 - [ ] Run `make -C fpga freeane-read` on the dedicated board. Require VIO
-  pass=1, done=1 and test index=9. Run the approved FPGA workflow.
+  pass=1, done=1 and test index=9. Run the approved FPGA workflow. Keep the
+  board off pull requests and behind approval.
+- [ ] Choose and measure the host transfer path. The YPCB has no UART; compare
+  a JTAG-to-AXI bulk stream with an on-board BRAM/ROM vector image, noting that
+  changing vectors must not require rebuilding the bitstream when RTL is
+  unchanged. Include host packing, transfer, readback and checking time.
 - [ ] Add bulk vector BRAM, matrix-controller replay and first-failure
-  reporting (index, expected/actual bits, pass/fail counts and cycles).
-  Compare against the same M1 corpus used in Verilator.
+  reporting (index, expected/actual raw bits, pass/fail counts and cycles).
+  Replay the same M1 captures and matrix shapes used by Verilator. Record
+  bitstream hash, RTL revision, vector set hash and vector count.
+- [ ] Benchmark the same matrix replay workload end to end on Verilator and
+  YPCB for the first time: identical inputs, expected outputs, shape list and
+  checking rules. Report cold and warm P50/P95 latency and throughput,
+  separating one-time synthesis/routing and bitstream build time from replay
+  time, plus host transfer overhead. Require bit-identical outputs. Publish
+  the measured speedup before making performance claims.
+- [ ] Use the benchmark to decide CI placement. If YPCB gives a substantial
+  whole-workload speedup over Verilator, make it the approved large-matrix and
+  layer-replay CI tier; keep Verilator for fast per-PR feedback and internal
+  signal debugging. Otherwise retain YPCB as optional hardware validation.
+- [ ] After the replay path is stable, extend from individual matrix replays
+  to full transformer-layer replay and eventually complete LLM inference
+  verification against shared M1 references, recording model, revision and
+  token hashes.
