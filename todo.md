@@ -1,5 +1,7 @@
 # FreeANE on base M1: remaining work
 
+See [plan.md](plan.md) for execution order, evidence requirements and blockers.
+
 Run hardware tests locally on Asahi. [Model, layer and decode replay](docs/freeane.md#local-m1-replay)
 passed. Hosted macOS supplies offline compiler results. Keep
 [experimental submissions disabled](docs/freeane.md#driver-compatibility-gate)
