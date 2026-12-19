@@ -3236,9 +3236,16 @@ y = +0.0 if y == -0.0
 #### Additional verified base-M1 RTL modules
 
 ```sh
-make test-pe-affine test-pe-relu test-ln-regional test-pe-sigmoid test-gpt2-gelu
+make test-m1-oracles
 ```
 
+Runs all nine bit-exact base-M1 Verilator targets (`test-pe-square`,
+`test-sum32`, `test-pe-relu`, `test-pe-affine`, `test-ln-regional`,
+`test-pe-sigmoid`, `test-gpt2-gelu`, `test-h13-exp2`, `test-m1-pipe`).
+
+- [`rtl/m1/sum32.sv`](../rtl/m1/sum32.sv) — now also replays all 384
+  indirect width-32 axis-3 sums from `silicon/m1_softmax_readout.npz`
+  (`65,664` exact sums across seven archives).
 - [`rtl/m1/pe_affine.sv`](../rtl/m1/pe_affine.sv) — exact integer affine
   datapath implementing the measured rule above; Verilator matches
   `24,576/24,576` discovery and `24,576/24,576` holdout hardware words.
@@ -3247,8 +3254,23 @@ make test-pe-affine test-pe-relu test-ln-regional test-pe-sigmoid test-gpt2-gelu
   matches `65,536/65,536` encodings from `silicon/m1_activations.npz`.
 - [`rtl/m1/ln_regional.sv`](../rtl/m1/ln_regional.sv) — exact integer
   24-bit ties-away Tree 108578 plus exact `/768` ties-away packing;
-  Verilator matches `256/256` sparse/regional rows (representing
-  `0/196,608` archive output mismatches).
+  `ln_regional_tb` matches `256/256` sparse/regional rows, and chained
+  `ln_regional_full_tb` (`ln_regional` + two `pe_affine` stages) matches
+  `196,608/196,608` physical output words across all eight archives.
+- [`rtl/m1/h13_exp2.sv`](../rtl/m1/h13_exp2.sv) — exact integer H13
+  33-knot `2^x` LUT (`[-25, 16]`, `shift=5`); Verilator matches
+  `65,536/65,536` LUT encodings and `12,288/12,288` GPT-2 softmax
+  `exp2 + mul` words with the isolated per-row reciprocal.
+- [`rtl/m1/m1_epilogue_pipe.sv`](../rtl/m1/m1_epilogue_pipe.sv) —
+  2-stage clocked pipeline wrapping `pe_square`, `pe_relu`, `pe_sigmoid`,
+  `pe_affine`, `gpt2_gelu`, and `h13_exp2`; `m1_epilogue_pipe_tb` verifies
+  initial reset, back-to-back mixed-op streaming, mid-stream synchronous
+  reset recovery, and `4,096/4,096` oracle words across `1,417` seeded
+  input bubbles with garbage payloads.
+- [`silicon/oracle_rtl_coverage.py`](../silicon/oracle_rtl_coverage.py) —
+  audits all `45` verified local M1 archives: `21` archives
+  (`508,032` hardware words) verified bit-exact in RTL, `24`
+  partial/unresolved/timing archives, and batches `B`–`E` blocked.
 
 #### H13 33-knot LUT engine: sigmoid and GPT-2 tanh-GELU
 

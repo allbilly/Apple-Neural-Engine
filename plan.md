@@ -4,17 +4,22 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** All locally unblocked Phase 1 design and RTL work is complete:
-Batch A ([affine arithmetic](docs/freeane.md#layernorm-affine-arithmetic-batch-a),
-`rtl/m1/pe_affine.sv`, 49,152/49,152 exact), standalone ReLU
-(`rtl/m1/pe_relu.sv`, 65,536/65,536 exact), regional LayerNorm reduction
-(`rtl/m1/ln_regional.sv`, 256/256 rows exact), and the unified
-[H13 33-knot LUT engine](docs/freeane.md#h13-33-knot-lut-engine-sigmoid-and-gpt-2-tanh-gelu)
-(`rtl/m1/pe_sigmoid.sv`, 65,536/65,536 exact; `rtl/m1/gpt2_gelu.sv`,
-98,304/98,304 exact). All remaining oracle batches (B, C, D, E) wait on
-qualified execution paths, stage-exposing captures, or internal telemetry.
-T2 takes priority when a qualified width-64 path or independent capture
-becomes available.
+**Resume here:** All locally executable Phase 1 and Phase 2 RTL verification
+is complete (`make test-m1-oracles` passes all nine targets):
+`sum32.sv` (`65,664` sums across 7 archives including axis-3
+`m1_softmax_readout.npz`), `pe_square.sv` (`65,536/65,536`), `pe_relu.sv`
+(`65,536/65,536`), `pe_sigmoid.sv` (`65,536/65,536`), `pe_affine.sv`
+(`49,152/49,152` Batch A discovery + holdout), `ln_regional.sv`
+(`256/256` rows; `196,608/196,608` chained words), `gpt2_gelu.sv`
+(`98,304/98,304`), `h13_exp2.sv` (`65,536/65,536` LUT + `12,288/12,288`
+softmax with per-row rcp), and clocked `m1_epilogue_pipe.sv`
+(`4,096/4,096` streamed with bubbles and mid-stream reset).
+[oracle_rtl_coverage.py](silicon/oracle_rtl_coverage.py) accounts for all
+45 local archives (`21` bit-exact / `508,032` words; `24`
+partial/unresolved/timing). All remaining oracle batches (B, C, D, E) wait
+on qualified execution paths, stage-exposing captures, or internal
+telemetry. T2 takes priority when a qualified width-64 path or independent
+capture becomes available.
 T3 [raw-word replay](docs/freeane.md#raw-exponent-31-and-signed-zero-probes)
 is complete for the two validated axis-2 programs. Check for independently
 qualified execution or new captures before extending to other geometries.
