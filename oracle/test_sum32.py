@@ -1,0 +1,34 @@
+from hashlib import sha256
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from silicon.sum32 import checked, predict
+
+
+def test_sum32_hardware():
+    path = Path(__file__).resolve().parents[1]/'silicon/m1_sum32.npz'
+    assert sha256(path.read_bytes()).hexdigest() == (
+        '2e09a35471bd65aeb684235ab5b39ab7d375721019a61276a95105c961825bc8')
+    count = 0
+    with np.load(path) as data:
+        for _, x, y in checked(data):
+            assert np.array_equal(predict(x).view('<u2'), y)
+            count += len(y)
+    assert count == 34560
+
+
+def test_sum32_rounding_and_groups():
+    x = np.ones((32, 32), '<f2')
+    np.fill_diagonal(x, 4096)
+    assert predict(x).tolist() == [4128, 4128, 4132, 4128, 4128, 4132, 4128, 4128]*4
+    assert np.array_equal(predict(-x), -predict(x))
+    x.fill(0)
+    x[[0, 8, 16]] = [[4096], [1], [-4096]]
+    assert (predict(x) == 1).all()
+    with pytest.raises(ValueError):
+        predict(x.T[:31])
+    x.fill(65504)
+    with pytest.raises(FloatingPointError):
+        predict(x)

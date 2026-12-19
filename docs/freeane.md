@@ -936,6 +936,44 @@ transformations test packing and extraction; they change physical axes
 and may change hardware rounding. The protocol marks results as simulation
 and rejects them in hardware-only mode.
 
+#### Measured axis-2 sum over 32 rows
+
+The [GPT-2 training replay](https://github.com/allbilly/ane/tree/388a6e689c13ac64e3b7ce9c60b2bb941270c252/gpt2/training)
+has a previously validated one-input bias gradient: FP16 `[1,1,32,N]`
+to `[1,1,1,N]`, axis 2, N=768 or 3072. Both H13G programs contain two
+tasks. The ANEForge and Orion fixtures have four unique input/output
+pairs across the three linear bias gradients and LayerNorm beta gradient.
+Of 5,376 words, paper MAC missed 3,577, wide sum 3,368 and sequential
+FP16 nearest-even 4,164. The following model matched all four fixtures.
+
+Split the rows into four consecutive groups of eight. Within each group
+`a..h`, round each addition to FP16 with exact ties away from zero:
+`(((a+b)+c)+((d+e)+f))+(g+h)`. Sum the four partials at higher precision
+and round once. The implementation uses exact sums for this final step;
+the physical accumulator width is unresolved. With 31 ones and one 4096,
+positions 2 and 5 modulo eight give 4132, all others 4128. The pair
+`2048+1` gives 2050 and its negative mirror gives −2050.
+
+The [fresh T8103 capture](../silicon/m1_sum32.npz) used the pinned
+ANEForge linear programs on `7.1.13+` and the installed baseline driver.
+Each original fixture passed first, then nine inputs per geometry ran with
+full destination fills `55` and `aa` hex (36 synchronous submit ioctls).
+Every pass included 32 lane impulses and 32 counting controls. Random
+prefixes, cancellation positions, ties and mixed exponents including
+subnormal inputs yielded 34,560 matching words across fills, Python and
+Verilator. The archive records logical input words, both outputs and
+program identities. It has no independent per-task placement trace.
+The RTL covers finite values without intermediate or final overflow.
+Neither the axis-3 width-64 single-task package nor arbitrary reduction
+shapes are qualified by this experiment.
+
+```sh
+python3 -m silicon.sum32 silicon/m1_sum32.npz
+make test-sum32
+# Optional fresh physical capture using the existing pinned replay:
+~/ane/gpt2/.venv/bin/python -B -m silicon.sum32 build/fresh32.npz --capture ~/ane
+```
+
 #### Independent width-64 sum traces
 
 Use this offline path for one or more independent base-M1 captures. Keep

@@ -22,8 +22,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   evidence, reviewed descriptor and package hashes, and both destination fills.
   Check 64 ones and `[4096] + [1]*63` (4156 vs 4160). An alternative source
   is the [issue #2 capture request](docs/issue-2-base-m1.md).
-- [ ] Once qualified, measure the two cancellation orders and width 1025,
-  then sweep grouping, axes, signs, rounding and overflow. Require bit-exact
+- [ ] Extend the [measured 32-row axis-2 model](docs/freeane.md#measured-axis-2-sum-over-32-rows)
+  to the original width-48 cancellation orders and width 1025 once qualified.
+  Check grouping across shapes and axes, rounding and overflow. Require bit-exact
   native replay before enabling GGML `SUM_ROWS`; compare latency and
   submissions with projection-based sums.
 - [ ] [Capture standalone and fused activations](docs/freeane.md#exhaustive-fp16-activation-probes)
