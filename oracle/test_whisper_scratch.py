@@ -49,7 +49,28 @@ def test_whisper_small_residual_and_affine():
     assert 0.00047 < err['rounded_sum'] < err['exact_sum'] < 0.00051
     assert min(err['left'], err['right']) > 0.37
     assert result['gelu']['words'] == 2304000 and result['gelu']['outside_m2_range'] == 0
-    assert 'exp' not in result and result['unclassified_words'] == 1152000
+    assert 'exp' not in result and result['unclassified_words'] == 0
+    assert result['block_zero_mismatches'] == 0
+    c = result['residual_collisions']
+    assert c['inversions'] == c['repeated_sum_conflicts'] == 0
+    assert c['away'] == dict(merged=43645, conflicts=0, conflicting_rows=0)
+    assert c['even'] == dict(merged=47468, conflicts=12712, conflicting_rows=1492)
+    assert [c[k]['conflicts'] for k in ('toward_zero', 'positive', 'negative')] == [
+        19075, 1089, 17986]
+
+
+def test_small_residual_tie_witness():
+    path = Path(__file__).resolve().parents[1]/'silicon/m1_whisper_small_scratch.npz'
+    with np.load(path) as z:
+        raw = z['scratch']
+    # Row zero, channel groups of eight. Exact sums straddle the even
+    # FP16 word 0x3760 by half a unit in the last place on either side.
+    lanes = np.array([617, 69])
+    offsets = (lanes//8)*12000 + lanes%8
+    left, right = [raw[i*1152000+offsets].view('<f2').astype('d') for i in (4, 5)]
+    assert np.array_equal((left+right)*8192, [3775, 3777])
+    assert np.array_equal((left+right).astype('<f2').view('<u2'), [0x3760, 0x3760])
+    assert np.array_equal(raw[1152000+offsets], [0xadb6, 0xadb4])
 
 
 def test_whisper_product_discriminators():

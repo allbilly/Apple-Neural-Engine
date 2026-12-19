@@ -1301,7 +1301,41 @@ by 2,048 untouched words. Numbering from zero:
 * Blocks 2 and 3 contain 12,629 distinct words, all in the M2 GELU output
   set. Tasks 9980–9985 use matching lookup prefixes in BAR 8. They read
   block 5 before tasks 9986–9990 reuse that space. The final snapshot
-  cannot supply the original projection inputs. Block 0 remains unresolved.
+  cannot supply the original projection inputs.
+
+##### Residual rounding and block 0 reuse
+
+Task 9992 targets byte offset zero with span 2,304,000 and pitch 6,144
+bytes (four 768-channel FP16 rows). Tasks 9993–10000 read at offsets
+`(10000-task)*294912` with the same pitch and scale `0x3aaaaaab` (1/768).
+These offsets are consistent with seven 192-row groups and a final 156
+rows. The original lane order cannot be checked from the final snapshot.
+Task 10012 writes the same span at zero with pitch 24,000. Tasks 10013
+and 10014 read the two halves at byte offsets 1,152,000 and zero and
+write at 768 and zero with output stride 1,536. Unpacking block 0 as
+`[96,1500,8]` and transposing to `[1500,96,8]` reproduces **1,152,000/1,152,000**
+final output words bit for bit, including signed zeros. The earlier
+residual is overwritten.
+
+To test rounding indirectly, sort the exact block 4 plus block 5 sums
+within each row. If normalization applies the same function to every
+rounded input in that row, equal rounded inputs must yield equal block 1
+values. There were no ordering inversions or disagreements on equal exact
+sums. For distinct adjacent sums that round together, the archive gives:
+
+| Nearest FP16 tie rule | Merged neighbors | Unequal normalized values | Rows with conflicts |
+|---|---:|---:|---:|
+| Away from zero | 43,645 | 0 | 0 |
+| Even | 47,468 | 12,712 | 1,492 |
+| Toward zero | 43,929 | 19,075 | 1,496 |
+| Toward positive infinity | 43,727 | 1,089 | 723 |
+| Toward negative infinity | 43,847 | 17,986 | 1,486 |
+
+Row 0 channels 617 and 69 sum to `3775/8192` and `3777/8192`.
+Ties-to-even maps both to `0x3760`, yet block 1 contains `0xadb6`
+and `0xadb4`. Ties-away alone survives these five tests. This check
+cannot exclude keeping extra precision or establish where rounding
+occurs. Mean, variance and reciprocal standard deviation remain unobserved.
 
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \

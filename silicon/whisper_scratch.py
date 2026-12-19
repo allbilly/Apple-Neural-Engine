@@ -76,6 +76,18 @@ def lookup_evidence(data, folder):
                 [0x8ca000, 0xafc800, 0x232800, 0x232800, 0x80000] and
                 tasks[10010]['registers'][0x17804] == 0x232800 and
                 tasks[10011]['registers'][0x13808] == 0x22800, 'small residual chain')
+        for i, cfg, pitch in [(9992, 0x44403c1, 6144), (10012, 0x48403c1, 24000)]:
+            regs = tasks[i]['registers']
+            require([regs[k] for k in (0x17800, 0x17804, 0x17808, 0x17810)] ==
+                    [cfg, 0, pitch, 2304000], 'block zero reuse')
+        for i in range(9993, 10001):
+            regs = tasks[i]['registers']
+            require([regs[k] for k in (0, 0x13808, 0x1380c, 0x880c)] ==
+                    [0x10300, (10000-i)*96*3072, 6144, 0x3aaaaaab], 'residual reader')
+        for i, src, dst in [(10013, 1152000, 768), (10014, 0, 0)]:
+            regs = tasks[i]['registers']
+            require([regs[k] for k in (0x13808, 0x1380c, 0x17804, 0x1780c)] ==
+                    [src, 24000, dst, 1536], 'final output split')
     prefixes = {'gelu': '34540958c4c1928918d1f50b00a88a56a3b8291f13d0b010fe4646d1d7f89838',
                 'exp': 'b7b6085a1edc7def0f0bb2fc1fe345f1ba9d9a1a47e55b4516273149323b54d2'}
     for op, ids in indices.items():
@@ -125,6 +137,31 @@ def compact(data, constants):
                 affine=np.frombuffer(constants[-4*p['width']:], '<u2'))
 
 
+def residual_collisions(total, normalized):
+    """A shared row function must give identical outputs for identical inputs.
+
+    Sort exact sums first so every monotone rounding model has contiguous
+    groups. Count adjacent distinct sums merged by each model, not all pairs.
+    """
+    order = np.argsort(total, axis=1)
+    x = np.take_along_axis(total, order, axis=1)
+    y = np.take_along_axis(normalized, order, axis=1)
+    distinct = np.diff(x) != 0
+    changed = np.diff(y) != 0
+    report = dict(inversions=int((np.diff(y) < 0).sum()),
+                  repeated_sum_conflicts=int((~distinct & changed).sum()))
+    # The binary64 sums of two FP16 operands are exact. A single binary64
+    # step selects a tie direction without crossing any other FP16 midpoint.
+    for name, direction in [('away', 2*x), ('even', x), ('toward_zero', 0),
+                            ('positive', np.inf), ('negative', -np.inf)]:
+        rounded = np.nextafter(x, direction).astype('<f2')
+        merged = distinct & (rounded[:, 1:] == rounded[:, :-1])
+        conflict = merged & changed
+        report[name] = dict(merged=int(merged.sum()), conflicts=int(conflict.sum()),
+                            conflicting_rows=int(conflict.any(axis=1).sum()))
+    return report
+
+
 def verify(data):
     require(str(data['module']) == MODULE and str(data['revision']) == REV, 'provenance')
     p = profile(data)
@@ -144,6 +181,10 @@ def verify(data):
     mag = output & 0x7fff
     report['nonzero_subnormals'] = int(np.count_nonzero((mag > 0) & (mag < 1024)))
     if small:
+        # The last writer of block zero is 10012, not 9992. Compare bits
+        # before widening so even a signed-zero disagreement is visible.
+        final = scratch[:n].reshape(width//8, 1500, 8).transpose(1, 0, 2)
+        report['block_zero_mismatches'] = int(np.count_nonzero(final.ravel() != output))
         # Task 9991 reads the last two blocks. Compare their rounded sum
         # with the population normalization implied by task 10010.
         def block(i):
@@ -156,11 +197,12 @@ def verify(data):
             return float(np.sqrt(np.mean((norm-measured)**2)))
 
         total = left+right
+        report['residual_collisions'] = residual_collisions(total, measured)
         rounded = np.nextafter(total, 2*total).astype('<f2').astype('d')
         report['normalization_rmse'] = dict(rounded_sum=error(rounded), exact_sum=error(total),
                                             left=error(left), right=error(right))
         regions = [('gelu', 2*n, 4*n)]
-        report['unclassified_words'] = n
+        report['unclassified_words'] = 0
     else:
         regions = [('gelu', 2*n, 6*n), ('exp', 6*n, p['exp_end'])]
         report['unclassified_words'] = n + p['stable'] - p['exp_end']
