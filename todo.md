@@ -11,7 +11,7 @@ passed. P1 still needs measured results from a physical base M1 on either OS.
 ## P0 — Integration CI and hardware validation
 
 - [ ] Dispatch [integration CI](.github/workflows/freeane.yml) on `main` with
-  both hardware options off. Verify dependency checkout, x86 runtime replay,
+  `hardware` and `fpga` off and `paired=none`. Verify dependency checkout, x86 runtime replay,
   GGML F16/Q8_0 and positive RTL submissions. Record the run URL and SHA.
   - `runtime` (allbilly/freeane): `2fb695284a5e3935ee5d0cda830c4332d1551bc6`
   - `llama` (allbilly/llama.cpp): `7c36cef952d9fbb9c6041d88e5c613237d904ddc`
@@ -26,26 +26,24 @@ passed. P1 still needs measured results from a physical base M1 on either OS.
 
 ### Physical base M1: macOS and Asahi
 
-See [prior cross-platform measurements](docs/freeane.md#macos-and-asahi-comparison-references).
+The [Asahi comparison](docs/freeane.md#asahi-baseline-after-driver-rollback)
+passed at both P0 pins. Use the same base M1 on macOS if possible.
 
-- [ ] Use the same base M1 on both OSes if possible. Check out the two P0
+- [ ] On a physical M1 Mac, check out the two P0
   revisions in clean directories. Record chip, OS build, compiler, commits
   and model SHA-256. On native arm64 macOS install Command Line Tools and
   follow [FreeANE CI](https://github.com/allbilly/freeane/blob/2fb695284a5e3935ee5d0cda830c4332d1551bc6/docs/ci.md).
   Run `bash scripts/ci_build.sh`, then
   `ctest --test-dir .ci/build -R '^hardware$' --no-tests=error --output-on-failure`.
-  For automation use FreeANE's approved `freeane-macos` runner and verify the resolved SHAs.
+  For automation use the [protected paired runs](docs/freeane.md#reproducing-the-physical-m1-comparison).
 - [ ] Run `bash scripts/ci_llamacpp.sh /path/to/llama.cpp` from FreeANE on
-  both hosts. Keep Metal disabled. Require linked and dynamic GGML backends
+  macOS. Keep Metal disabled. Require linked and dynamic GGML backends
   to pass `MUL_MAT` with positive ANE submissions. Compare F16 and Q8_0 on
   shared [supported shapes](https://github.com/allbilly/llama.cpp/blob/7c36cef952d9fbb9c6041d88e5c613237d904ddc/docs/backend/FreeANE.md#macos-experimental).
   Record skipped shapes, fallback and compilation failures separately.
-- [ ] Replay identical inputs and weights, including a same-shape weight
-  change. Compare the public API's output bits against Asahi and the oracle
-  (raw probes are Linux/simulator only at this pin); report
-  mismatch counts and first differing words. Compare eight greedy SmolLM2
-  token IDs against CPU and across OSes with one prompt. Save `.ci/results/`,
-  input hashes, placement evidence and per-OS timings. Link both reports here.
+- [ ] Compare the macOS A/B/A outputs and eight greedy SmolLM2 token IDs
+  with `python3 -m silicon.paired_m1 --compare silicon/m1-asahi-paired.json macos/paired.json`.
+  Archive `.ci/results/`, placement evidence and timings. Link the Mac report here.
 
 ## P1 — Native reduction and activations
 
@@ -73,12 +71,9 @@ See [prior cross-platform measurements](docs/freeane.md#macos-and-asahi-comparis
 
 ## P2 — Timing and scheduling
 
-- [ ] Restore the installed `7.1.13+` baseline after the [temporary profiling
-  runs](docs/freeane.md#base-m1-profiling-results). Verify build ID
-  `1c5abd6718070306f325c2c1d5908556eb0d2334`, rerun `make test-hw` with
-  the P0 runtime pin and check kernel logs. Keep `ane_dt` loaded.
-- [ ] Use measured evidence to model DMA overlap, SRAM banking and tile
-  stalls in RTL. Distinguish latency estimates from verified cycle counts.
+- [ ] Obtain counters or traces that distinguish DMA overlap, SRAM banking
+  and tile stalls before modeling them in RTL. The [driver measurements](docs/freeane.md#base-m1-profiling-results)
+  only resolve submission stages. Keep estimates separate from verified cycles.
 
 ## P3 — FPGA-accelerated RTL verification
 

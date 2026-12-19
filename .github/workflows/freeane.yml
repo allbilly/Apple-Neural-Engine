@@ -16,6 +16,14 @@ on:
         description: Also run on the protected base M1 runner
         type: boolean
         default: false
+      paired:
+        description: Collect a physical base M1 comparison report at the reviewed pins
+        type: choice
+        options:
+          - none
+          - freeane-asahi
+          - freeane-macos
+        default: none
       fpga:
         description: Program the dedicated XC7K480T runner over DLC10 and verify VIO
         type: boolean
@@ -32,6 +40,11 @@ jobs:
     steps:
       - name: Require immutable revisions
         run: '[[ $RUNTIME =~ ^[0-9a-f]{40}$ && $LLAMA =~ ^[0-9a-f]{40}$ ]]'
+      - name: Check physical comparison pins
+        if: inputs.paired && inputs.paired != 'none'
+        run: |
+          test "$RUNTIME" = 2fb695284a5e3935ee5d0cda830c4332d1551bc6
+          test "$LLAMA" = 7c36cef952d9fbb9c6041d88e5c613237d904ddc
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -68,13 +81,58 @@ jobs:
             *.log
             build/*/Testing/Temporary/LastTest.log
       - name: Require hardware environment reviewers
-        if: inputs.hardware || inputs.fpga
+        if: inputs.hardware || inputs.fpga || (inputs.paired && inputs.paired != 'none')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/environments/hardware" \
             --jq '.protection_rules[] | select(.type=="required_reviewers") | .reviewers | length' |
             grep -Eq '^[1-9][0-9]*$'
+  paired:
+    needs: simulated
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'allbilly/Apple-Neural-Engine' &&
+      (inputs.paired == 'freeane-asahi' || inputs.paired == 'freeane-macos')
+    environment: hardware
+    runs-on: [self-hosted, ARM64, "${{ inputs.paired }}"]
+    concurrency: ${{ inputs.paired }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: allbilly/freeane
+          ref: ${{ inputs.runtime }}
+          path: build/freeane
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: allbilly/llama.cpp
+          ref: ${{ inputs.llama }}
+          path: build/llama.cpp
+          persist-credentials: false
+      - name: Verify host before hardware tests
+        env:
+          EXPECTED: ${{ inputs.paired }}
+        run: |
+          python3 -c 'import numpy'
+          case "$EXPECTED" in
+            freeane-macos) test "$(uname -m)" = arm64 && test "$(sysctl -n machdep.cpu.brand_string)" = "Apple M1" ;;
+            freeane-asahi) grep -q 'apple,t8103' /proc/device-tree/compatible ;;
+          esac
+      - name: Run linked and dynamic GGML tests and compare CPU and ANE
+        run: |
+          (cd build/freeane && bash scripts/ci_llamacpp.sh "$GITHUB_WORKSPACE/build/llama.cpp")
+          python3 -m silicon.paired_m1 build/freeane build/llama.cpp > build/freeane/.ci/results/paired.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-${{ inputs.paired }}-${{ github.sha }}
+          path: build/freeane/.ci/results/
+          include-hidden-files: true
   physical:
     needs: simulated
     if: github.event_name == 'workflow_dispatch' && inputs.hardware && github.repository == 'allbilly/Apple-Neural-Engine' && github.ref == 'refs/heads/main'

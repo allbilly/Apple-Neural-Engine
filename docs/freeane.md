@@ -176,6 +176,67 @@ nonzero and preserves the offending dump and diagnostic in the report.
 
 ## macOS and Asahi comparison references
 
+### Reproducing the physical M1 comparison
+
+For automated runs dispatch [FreeANE integration](../.github/workflows/freeane.yml)
+on `main` twice at the same commit, choosing `freeane-asahi` and
+`freeane-macos` for `paired`. Leave `hardware` and `fpga` unchecked.
+The default `none` skips this job. Each runner needs exclusive use of the
+base M1, native Python 3 with NumPy, CMake and a C++17 toolchain. Configure
+reviewers on this repository's `hardware` environment and restrict it to
+`main`. Verify both revisions before approval. Download each `paired-*`
+artifact for comparison.
+Run `python3 -m silicon.paired_m1 --compare asahi/paired.json macos/paired.json`
+to check both against the pinned input, output and token references.
+
+Use separate clean checkouts of `allbilly/freeane` and `allbilly/llama.cpp`
+at the [P0 revisions](../todo.md). On each base M1 host, use native arm64,
+NumPy and a C++17 compiler. Reserve the device for this run. From the RTL
+repository, with `FREEANE` and `LLAMA` set to absolute checkout paths:
+
+```sh
+(cd "$FREEANE" && bash scripts/ci_llamacpp.sh "$LLAMA")
+python3 -m silicon.paired_m1 "$FREEANE" "$LLAMA" > "$FREEANE/.ci/results/paired.json"
+```
+
+The first command builds hardware and CPU plugins, checks linked and dynamic
+GGML, and benchmarks the pinned model. The second links the same hardware
+archive and keeps two prepared weight matrices alive. It runs A, B, A on
+the same 33 rows, reversing the order of weight rows for B. Each run must
+submit two batches and reproduce 6,336 archived FP32 words, including signed
+zeros. On mismatch the report shows the first differing word and both bit
+patterns. Compare input and weight hashes before comparing output hashes.
+
+The probe also builds a temporary copy of the pinned `llama-simple` example
+with token logging immediately after greedy sampling. A CPU-only directory
+excludes the FreeANE plugin. CPU and ANE must each reproduce the eight IDs
+in [the decode reference](../silicon/smollm2-decode.json). Keep both hosts'
+`.ci/results/` directories and record OS build, chip, compiler and revision
+alongside the reports. Submission counters verify backend calls; use
+independent placement traces for any claim about native reduction.
+
+### Asahi baseline after driver rollback
+
+The [base M1 report](../silicon/m1-asahi-paired.json) records the two
+pinned revisions, host, compiler, matrix hashes and sampled IDs. Both the
+linked and dynamic backends passed 7 F16 and 9 Q8_0 cases with 31 device
+submissions each. All 19,008 A/B/A outputs matched the captured bits and
+the integer oracle. SmolLM2 returned the same eight IDs on CPU and FreeANE
+(0 and 1,680 device submissions respectively).
+
+Median tokens/s across three four-thread trials on CPUs 4–7:
+
+| Backend | Prompt processing (512) | Generation (128) |
+|---|---:|---:|
+| CPU | 99.10 | 45.48 |
+| FreeANE | 364.32 | 47.97 |
+
+These measurements cover a single local session. In particular, generation
+rates overlapped between backends. Compare the physical macOS report with
+`python3 -m silicon.paired_m1 --compare silicon/m1-asahi-paired.json macos/paired.json`.
+
+### Related measurements
+
 [FreeANE run 50457494861](https://github.com/allbilly/freeane/actions/runs/50457494861)
 passed the macOS 15 build and llama.cpp jobs at `ca5872efb`. Its hardware
 job used `freeane-asahi`. Verify macOS device execution separately.
@@ -214,6 +275,11 @@ ls -l /dev/accel/accel0
 ```
 
 This builds and installs `ane.ko` and the runtime overlay `ane_dt.ko`.
+`make install` persists both modules in `/lib/modules/<release>/extra/ane/`,
+installs the udev rule and updates module dependencies. `modprobe ane`
+loads the installed driver for the current boot. `insmod /path/to/ane.ko`
+loads a specific file directly. Neither command replaces the installed
+files or configures automatic startup. Rebuild for each kernel release.
 If the kernel check fails, obtain the matching build tree before continuing.
 Verify that your normal user has read/write access to the device, then run
 the following from `Apple-Neural-Engine`:
@@ -293,6 +359,12 @@ waiting for observed idle. These timestamps cannot separate scheduling
 delays from device execution or identify internal DMA and SRAM stalls.
 A separate 240-case warm-call fit on the profiling module gave 1.17%
 median, 4.93% P95 and 8.35% maximum relative error on 100 held-out cases.
+
+After unloading the temporary module and running `modprobe ane`, the
+installed `7.1.13+` build ID returned to `1c5abd6718070306f325c2c1d5908556eb0d2334`.
+`ane_dt` remained loaded. The same pinned `make test-hw` passed again
+(7,488 scaled outputs twice, boundary checks and 3,072 raw outputs).
+The kernel journal showed no new warnings or faults after rollback.
 
 #### Profiling module preflight
 
