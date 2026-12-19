@@ -196,6 +196,28 @@ Prior M1 comparisons to reuse:
 
 ## Asahi hardware
 
+Live tests on base M1 (T8103) require an ANE driver. Simulation and hosted
+CI need no kernel modules. If `ane` already provides `/dev/accel/accel0`,
+skip installation and verify device access.
+
+For a fresh setup, install the [driver prerequisites](https://github.com/allbilly/ane_driver#build-and-install),
+including development files matching `uname -r`. Run each step only after
+the previous one succeeds:
+
+```sh
+git clone https://github.com/allbilly/ane_driver.git ~/ane_driver
+make -C ~/ane_driver check-kernel
+make -C ~/ane_driver -j"$(nproc)"
+sudo make -C ~/ane_driver install
+sudo modprobe ane
+ls -l /dev/accel/accel0
+```
+
+This builds and installs `ane.ko` and the runtime overlay `ane_dt.ko`.
+If the kernel check fails, obtain the matching build tree before continuing.
+Verify that your normal user has read/write access to the device, then run
+the following from `Apple-Neural-Engine`:
+
 ```sh
 make test-hw
 bash silicon/build_ggml.sh ../freeane ../llama.cpp HW ../llama.cpp/build-ane

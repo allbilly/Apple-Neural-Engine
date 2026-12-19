@@ -1,8 +1,9 @@
 # Apple Neural Engine — M2 Numerics & FPGA RTL
 
 **Asahi base M1:** `make test-m1` replays captured FreeANE matrix products on
-the fixed-point core without an Apple device. See [FreeANE CI](docs/freeane.md)
-and [remaining work](todo.md).
+the fixed-point core without an Apple device. For live tests, see
+[Asahi driver setup](docs/freeane.md#asahi-hardware). See also
+[FreeANE CI](docs/freeane.md) and [remaining work](todo.md).
 
 ![Apple Neural Engine to RTL to FPGA](docs/x_post_cover.png)
 
