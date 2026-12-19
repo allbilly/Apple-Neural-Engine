@@ -4,8 +4,15 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** All locally executable Phase 1 and Phase 2 RTL verification
-is complete (`make test-m1-oracles` passes all nine targets):
+**Resume here:** Start [shared preparation for B–D](todo.md#shared-preparation-for-bd).
+The [macOS workflow](.github/workflows/h13-compiler.yml) uploads `build/reports/`.
+Both [reference](silicon/compare_h13.py) and [candidate](silicon/h13_candidates.py)
+probes currently discard their temporary HWX files. Retain Apple outputs
+before cleanup and verify them offline on Asahi. A compiler report does
+not qualify an HWX for local replay. The [ANEC gate](silicon/anec_compat.py)
+covers standalone ANEC packages only.
+
+**RTL baseline:** `make test-m1-oracles` passed all nine targets:
 `sum32.sv` (`65,664` sums across 7 archives including axis-3
 `m1_softmax_readout.npz`), `pe_square.sv` (`65,536/65,536`), `pe_relu.sv`
 (`65,536/65,536`), `pe_sigmoid.sv` (`65,536/65,536`), `pe_affine.sv`
@@ -84,7 +91,7 @@ it does not authorize a new shape, descriptor or execution path.
 |---|---|---|
 | T5 · affine | Captured on validated `32×768` forward ([discovery and holdout](docs/freeane.md#layernorm-affine-arithmetic-batch-a)). Scope findings to this graph; Whisper needs independent confirmation. | Complete (`49,152/49,152` words exact in Python and `rtl/m1/pe_affine.sv`). |
 | T2 · admission | Two rows, both fills. Prepare the 1,096-row follow-up offline. | Only after independent qualification. Stop after four submissions for review before expansion. |
-| T3 · reductions | [Generator](silicon/reduction.py): 240 cases, 139 shapes, 141 axis/shape pairs. Add explicit width-64 zero-padded versions of both width-48 orders and raw exceptional cases separately; preserve the existing corpus. | Per qualified geometry. Prioritize 48, padded 64 and 1025. |
+| T3 · reductions | [Generator](silicon/reduction.py): 240 cases, 139 shapes, 141 axis/shape pairs. [Supplement](silicon/reduction_batch.py): 189 padded and exceptional cases with family splits ready. | Group by qualified geometry. Prioritize 48, padded 64 and 1025. |
 | T4 · lookup tables | [Generator](silicon/activation_probe.py): six operations × two modes × 65,536 encodings × two fills. Include matched matmul controls. | Collect each available mode independently. Classify chains separately; never fill a missing fused table from composition. |
 | T5 · stages | [Generator](silicon/norm_probe.py): 16 inputs and 182 output arrays per fill. Separately request centered values, squared deviations, variance, epsilon-adjusted argument and rsqrt output for the existing order-sensitive LayerNorm pairs. | Import verified subsets as available. The existing RMSNorm corpus does not expose LayerNorm internals. |
 | T6 · timing | Prepare matched traffic, pitch and tile comparisons independently of numerical fitting. | Only with independent telemetry. |
@@ -110,7 +117,7 @@ and **Phase 2 (mechanical / repetitive)**:
 | Area | Phase 1 — Difficult / design-heavy | Phase 2 — Mechanical / repetitive | Blocker |
 |---|---|---|---|
 | T2 · P1 | Offline qualification audit & 2-row admission protocol *(done)*. Driver/ABI qualification in `~/ane_driver` or independent T8103 capture review *(open)*. | Run 4-submission admission, then 1,096-row capture, archive & verify receipts. | No qualified T8103 path yet. |
-| T3 · P1 | 32-row axis-2 model & `sum32.sv` *(done)*. Supplemental padded-64 & raw-exceptional matrix [reduction_batch.py](silicon/reduction_batch.py) *(done)*. Reverse-engineer width-48/64/1025 arithmetic, generalized reduction RTL & GGML `SUM_ROWS` offload design *(open)*. | Capture 240 + 189 cases per qualified geometry, export Verilator vectors, run GGML latency/submission benchmarks. | Qualified native reduction paths. |
+| T3 · P1 | 32-row axis-2 model & `sum32.sv` *(done)*. Supplemental padded-64 & raw-exceptional matrix [reduction_batch.py](silicon/reduction_batch.py) *(done)*. Reverse-engineer width-48/64/1025 arithmetic, generalized reduction RTL & GGML `SUM_ROWS` offload design *(open)*. | Capture 240 + 189 cases grouped by qualified geometry, export Verilator vectors, run GGML latency/submission benchmarks. | Qualified native reduction paths. |
 | T4 · P1 | Descriptor inventory & paired/standalone contract *(done)*. H13 33-knot LUT engine [h13_lut.py](silicon/h13_lut.py) & `pe_sigmoid.sv` *(done)*. Derive compact RTL/models for SiLU, tanh, exact GELU, exp, erf, softplus & classify fused vs composed *(open)*. | `pe_relu.sv` *(done)*. Capture 6 ops × 2 modes × 65,536 × 2 fills + matched K=1/K=256 matmul controls, generate exhaustive Verilator LUT testbenches. | Qualified 6-op M1 execution paths. |
 | T5 · P1 | `pe_square.sv`, `ln_regional.sv`, Batch A affine (`pe_affine.sv`), `gpt2_gelu.sv`, stage specs [norm_probe.py](silicon/norm_probe.py) & [norm_stages.py](silicon/norm_stages.py) *(done)*. Separate variance vs `rsqrt`, resolve dense within-octet reduction, predict all 1,500 Whisper rows, native RMSNorm/softmax RTL *(open)*. | Batch A capture *(done)*. Import verified partial/full stage archives, run Verilator replay & fallback/offload benchmarks. | Stage-exposing paths / captures (dense search paused per checkpoint). |
 | T6 · P2 | Telemetry inventory & matched DMA/banking/tile matrix [timing_audit.py](silicon/timing_audit.py) *(done)*. Root-cause >64 MiB slowdown from counter traces *(open)*. | Collect matched counter/trace runs & compute `busy_overlap()`. | No ANE internal perf counters / tracepoints exposed. |
