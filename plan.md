@@ -4,8 +4,8 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** inspect activation descriptors and lookup constants
-(Phase A, step 5). Steps 1–4 passed offline tests; physical qualification
+**Resume here:** review supported timing sources and design targeted
+experiments (Phase A, step 6). Steps 1–5 passed offline tests; physical qualification
 remains separate.
 Continue the local work below while native width-64 execution is unavailable.
 
@@ -58,7 +58,7 @@ Continue the local work below while native width-64 execution is unavailable.
    [norm_probe.py](silicon/norm_probe.py). Validate individual stages and
    both fills, report missing stages and merge only compatible receipts.
    Never substitute simulated arrays for missing measurements.
-5. **T4: inspect activation descriptors.** Inventory M1/M2 references,
+5. **T4: inspect activation descriptors ([offline inventory](docs/freeane.md#h13-activation-descriptor-inventory)).** Inventory M1/M2 references,
    Apple and reconstructed streams, lookup constants, arithmetic registers,
    strides, BARs, intermediate writes, termination and qualification per mode.
    Account for 628-byte tasks and mixed-size chains.

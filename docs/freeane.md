@@ -1496,6 +1496,66 @@ for SiLU, tanh, GELU, exp, erf and softplus are respectively 15,066,
 16,378, 16,276, 83, 16,096 and 1,058. The M1 standalone ReLU and sigmoid
 controls use reviewed Asahi examples and must match their archived M1 tables.
 
+#### H13 activation descriptor inventory
+
+With `build/activation-packages/unary_*.anec` from the unary reconstruction
+and both `build/h13-50500212939-{15,26}.zip` compiler artifacts:
+
+```sh
+python3 -m silicon.activation_audit > build/activation-audit.json
+python3 -m pytest -q oracle/test_activation_audit.py
+```
+
+The offline audit pins the files by SHA-256. It reconstructs task words
+from Apple packet records, checks next pointers, sizes, termination,
+kernel constant bounds and destination configuration, and records selector
+order, task hashes and layouts. `arithmetic` lists `0xc800` through
+`0xc810` in address order; `reduction` lists `0x4800`, `0x8800`, `0x880c`.
+The 22 reports per OS include two controls and both rsqrt variants.
+They contain 45 tasks on macOS 15 and 44 on 26. The 12 reconstructed
+packages add one 628-byte task each, including two rsqrt controls.
+
+| Operation | First 128 constant bytes, SHA-256 prefix | Local standalone ANECs | Apple K=1 and K=256 |
+|---|---|---:|---|
+| SiLU | `0d48f9b9a9` | 4 | lookup candidate |
+| tanh | `f4a38468b2` | 2 | lookup candidate |
+| exact GELU | `34540958c4` | 2 | lookup candidate |
+| exp | `b7b6085a1e` | 2 | lookup candidate |
+| erf | `664f489823` | 0 | lookup candidate |
+| softplus | `b7b6085a1e` | 0 | additional tasks |
+| rsqrt | `182158a2cb` | 2 | standalone controls only |
+
+For the first five operations the entire 128-byte prefix digest agrees
+between standalone and matmul implementations across inspected shapes
+and OS versions. Local channel layouts have 64-byte row and plane strides.
+Apple matmul tensors are `[1,1,64,K]` with 64/512-byte rows. External
+bindings and internal selectors must be interpreted per stream: the local
+unary packages use BAR 5 to 4, whereas Apple standalone erf selects 4,
+5 and 1. A shared constant prefix does not establish equivalent rounding.
+
+**Softplus:** standalone C=64/512 uses 628, 628, 504 bytes. The first
+lookup shares exp's prefix and `0xc810=0x3dc5`. The second sets
+`0xc80c=0x3c00` (FP16 one) and reads 128 bytes at constant offset 2048.
+For matmul plus softplus that second lookup starts at 192 for K=1 and
+133120 for K=256. The reports do not supply the raw second table.
+Nonfinal Apple tasks set `0x17800=0xc0`; only the last sets `0x40000c1`
+with the external tensor span. No intermediate capture follows from this.
+
+**Rsqrt:** the complete constant sections match between epsilon zero and
+`1e-6` at each channel count. The pair `(0xc804, 0xc80c)` changes from
+`(0x121c0c, 0)` to `(0x121c08, 0x11)`. The latter matches the local
+packages; `0x0011` is FP16-rounded `1e-6`. The arithmetic precision of the
+actual epsilon addition remains unmeasured.
+
+**Qualification:** no listed local package has an admitted driver/package
+tuple. The audited set contains no matmul activation execution packages.
+Apple erf and softplus standalone reports are compiler evidence only.
+The six target operations still lack exhaustive standalone and physically
+fused M1 tables. The real-artifact regression skips when the local inputs
+are absent; synthetic chain corruption checks run independently.
+
+#### Activation acquisition
+
 For a future reviewed base M1 adapter:
 
 ```sh
