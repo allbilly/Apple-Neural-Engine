@@ -19,10 +19,12 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 - [x] **Offline I/O:** [all 760 callback ports matched](docs/freeane.md#batch-input-packing-and-stage-extraction);
   22,625 tiles passed synthetic dual-fill extraction across 318 graphs.
 - [ ] **Local qualification:** the [Apple width-64 envelope passed offline](docs/freeane-driver-scope.md#apple-width-64-offline-review).
-  The [standalone transaction guard passed host tests](docs/freeane-driver-scope.md#standalone-guard-host-tests).
-  Verify a hardware backend for immutable buffers, isolated DMA, event
-  identity and timeout recovery in `~/ane_driver`. Qualify each
-  execution path independently before verifying physical stage writes.
+  The [standalone transaction guard and detached private-buffer DMA backend passed host and ASan/UBSan tests](docs/freeane-driver-scope.md#standalone-guard-host-tests)
+  (`~/ane_driver` `44fe13a`, isolated `7.3.8+` compile only; running kernel
+  remains `7.1.13+`). Further driver expansion is frozen until physical
+  qualification on a matching kernel or an independent T8103 capture
+  unblocks T2. Qualify each execution path independently before verifying
+  physical stage writes.
 
 ## Batch B — T2/T3 native reductions
 

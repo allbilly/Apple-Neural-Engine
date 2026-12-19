@@ -91,6 +91,26 @@ semantics, reset evidence and resource retention across power and removal
 events before hardware admission. The event rule in the mock backend
 is a hypothesis. Keep the ANEC allowlist empty.
 
+Standalone `~/ane_driver` commit `44fe13a` adds the detached
+private-buffer DMA backend (`ane_private.c`, `ane_private.h`,
+`tests/private.c`). All host tests and AddressSanitizer /
+UndefinedBehaviorSanitizer runs passed against the pinned T2 HWX fixture:
+allocation, granule, shared-domain and payload-tamper rejections,
+distinct domains with unmapped guard pages, all seven reverse map
+rollbacks on `-ECANCELED`, permanent quarantine retention on partial map,
+short unmap or timeout, and pinned T2 staging. An isolated DKMS-staged
+`7.3.8+` build linked `ane_private_stage`, `ane_private_discard` and
+`ane_guard_validate` alongside the guard symbols without installing or
+loading a module. In-kernel `verify_private` intentionally returns
+`-EOPNOTSUPP`; the running kernel remains `7.1.13+` while
+`/home/asahi/linux` provides `7.3.8+`.
+
+**Driver scope freeze:** stop expanding `~/ane_driver` beyond the
+minimal T2 admission prerequisites above. Keep the ANEC allowlist empty
+and keep project priority on hardware oracle acquisition: either physical
+qualification on a matching kernel or an independently reviewed base-M1
+capture via [issue-2-base-m1.md](issue-2-base-m1.md).
+
 ## Earlier prototype
 
 An isolated prototype explored bounds checks, completion events, DMA
