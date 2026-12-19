@@ -67,10 +67,29 @@ def lookup_evidence(data, folder):
         for i in ids:
             regs = tasks[i]['registers']
             offset = regs[0x1f848]
+            require([regs[k] for k in (0x13800, 0x13804, 0x13808, 0x13814)] ==
+                    [0x8880, 0x8880, 0, 0] and tasks[i]['header'][8] == 0x05823000,
+                    'unexpected lookup source')
             require(regs[0xc804] == (0x121c10 if op == 'gelu' else 0x121c0c)
                     and regs[0x1f888] >= 128 and regs[0x17800] & 1
                     and digest(coeff[offset:offset+128]) == prefixes[op], 'unexpected lookup')
     return indices
+
+
+def conditional_pairs(region, op):
+    """Return unique inverse candidates, never an independently measured input."""
+    outputs, counts = np.unique(region, return_counts=True)
+    tables = reference(op)
+    valid = np.ones(len(outputs), dtype=bool)
+    candidate = None
+    for table in tables.values():
+        valid &= np.bincount(table, minlength=65536)[outputs] == 1
+        inverse = np.zeros(65536, '<u2')
+        inverse[table] = np.arange(65536, dtype='<u2')
+        if candidate is not None:
+            valid &= inverse[outputs] == candidate
+        candidate = inverse[outputs]
+    return np.column_stack((candidate[valid], outputs[valid], counts[valid]))
 
 
 def compact(data, constants):
@@ -211,6 +230,7 @@ if __name__ == '__main__':
     parser.add_argument('--compact', type=Path, help='save verified raw archive in compact form')
     parser.add_argument('--constants', type=Path, help='original constants.bin for compaction')
     parser.add_argument('--payloads', type=Path, help='check lookup prefixes with pinned gpt2.hwx')
+    parser.add_argument('--inverse', type=Path, help='export conditional M2 inverse candidates only')
     args = parser.parse_args()
     if args.capture:
         require(not args.path.exists(), 'existing archive')
@@ -220,6 +240,18 @@ if __name__ == '__main__':
             result = verify(z)
             if args.payloads:
                 result['lookup_tasks'] = lookup_evidence(z, args.payloads)
+            if args.inverse:
+                require(args.payloads, 'verify descriptors with --payloads before inverse analysis')
+                tables = {}
+                for op in ('gelu', 'exp'):
+                    item = result[op]
+                    start = item['start_word']
+                    pairs = conditional_pairs(z['scratch'][start:start+item['words']], op)
+                    item.update(conditional_pairs=len(pairs), occurrences=int(pairs[:, 2].sum()))
+                    tables[op] = pairs
+                with args.inverse.open('xb') as f:
+                    np.savez_compressed(f, source='M2 inverse hypothesis', measured_inputs=False,
+                                        **tables)
             print(json.dumps(result))
         elif args.compact:
             if not args.constants:

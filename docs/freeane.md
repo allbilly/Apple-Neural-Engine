@@ -1241,6 +1241,40 @@ PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_base_s
 python3 -B -m silicon.whisper_scratch build/base-repeat.npz --model base --capture ~/ane
 ```
 
+#### Whisper lookup inputs and independent product rounding
+
+All seven candidate tasks above have header word 8 `0x05823000`,
+`0x13800=0x13804=0x8880` and zero source offset and span at `0x13808`
+and `0x13814`. None identifies a mapped pre-lookup input. In tiny,
+task 1751 reads the block at offset zero before the two GELU tasks;
+task 1775 subsequently replaces that block. Exp task 1660 follows
+internal arithmetic; 1661 reads the exp result. Completed BAR 3 contents
+cannot independently pair those inputs and outputs.
+
+Add `--inverse build/base-inverse.npz` to the `--payloads` verification
+command above to export `[candidate input bits, output bits, occurrences]`.
+Only retain outputs having exactly one preimage in each archived M2 table
+and the same preimage in both. Tiny yields 9,076 GELU and 2,146 exp
+candidates; base yields 7,723 and 2,305 respectively. These are conditional
+on the M2 tables. They cannot test M1 agreement with those same tables.
+
+For a separate rounding test, select synthetic FP16 values near cancellation
+with the base encoder offsets. Keep exactly representable sums and multiply
+them by their original channel gains using the pinned `elementwise.py mul`
+program. The [64-product capture](../silicon/m1_whisper_products.npz)
+uses 16 channels, 33 negative products and 31 positive products. For
+example `82a0 * 3d28` yields `8363` versus direct `8362` (hex FP16).
+Both fills agreed on 64/64 extended-rounding predictions and 0/64 direct
+ties-away predictions. The command SHA-256 is
+`6c8a659129a5e9d2b4750accff52b5ede472d971d3673f93bd0710303ecf48bf`.
+This measures standalone PE multiplication with synthetic operands. It
+supports the tiny rounding hypothesis without establishing the behavior
+of a fused affine stage on additional subnormal cases.
+
+```sh
+python3 -m silicon.whisper_products silicon/m1_whisper_products.npz
+```
+
 #### GPT-2 scratch visibility
 
 `silicon.gpt2_scratch` checked the pinned ANEForge and Orion HWX and

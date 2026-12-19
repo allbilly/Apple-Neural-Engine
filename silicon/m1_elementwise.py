@@ -28,12 +28,15 @@ def square_model(bits):
         return np.where(np.isfinite(x), y, np.inf).astype('<f2').view('<u2')
 
 
-def capture(script, mode, rhs):
+def capture_fills(script, mode, lhs, rhs):
+    if any(a.dtype != X.dtype or a.shape != lhs.shape for a in (lhs, rhs)) or (
+            lhs.ndim != 1 or not len(lhs) or len(lhs) % 64):
+        raise ValueError('expected matching full 64-channel raw FP16 batches')
     if hashlib.sha256(script.read_bytes()).hexdigest() != SOURCE or mode not in ('mul', 'sq'):
         raise ValueError('unreviewed elementwise example')
     with patch('sys.argv', [str(script), mode]), contextlib.redirect_stdout(io.StringIO()):
         task = runpy.run_path(str(script))
-    if not np.array_equal(task['output'], task['expected']):
+    if task['ret'] or not np.array_equal(task['output'], task['expected']):
         raise RuntimeError('example failed')
     fd = os.open('/dev/accel/accel0', os.O_RDWR)
     try:
@@ -42,21 +45,27 @@ def capture(script, mode, rhs):
         cmd[:] = task['BTSP_BUF']
         results = []
         for fill in (0x55, 0xaa):
-            y = np.empty_like(X)
-            for i in range(0, len(X), 64):
-                for buf, values in ((left, X), (right, rhs)):
+            y = np.empty_like(lhs)
+            for i in range(0, len(lhs), 64):
+                for buf, values in ((left, lhs), (right, rhs)):
                     buf[:] = bytes(len(buf))
                     np.frombuffer(buf, '<u2', 2048)[::32] = values[i:i+64]
                 dest[:] = bytes([fill]) * len(dest)
                 if task['submit_task'](fd, 0x274, 1, 0x274, [boot, 0, 0, 0, out, a, b] + [0]*25, boot):
                     raise RuntimeError('submission failed')
+                if cmd[:] != task['BTSP_BUF']:
+                    raise RuntimeError('bootstrap changed')
                 y[i:i+64] = np.frombuffer(dest, '<u2', 2048)[::32]
             results.append(y)
         if not np.array_equal(*results):
             raise RuntimeError('destination fills disagree')
-        return results[0]
+        return np.stack(results), hashlib.sha256(cmd[:628]).hexdigest()
     finally:
         os.close(fd)
+
+
+def capture(script, mode, rhs):
+    return capture_fills(script, mode, X, rhs)[0][0]
 
 
 def compare(data):
