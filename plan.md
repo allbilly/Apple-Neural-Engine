@@ -4,9 +4,9 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** verify the existing GPT-2 LayerNorm fixture and request
-before a guarded dual-fill replay of the [nonzero-mean design](docs/freeane.md#controlled-gpt-2-layernorm-design).
-All 153 hypothesis pairs separate in each eight-row set offline.
+**Resume here:** use the [physical GPT-2 nonzero-mean capture](docs/freeane.md#nonzero-mean-gpt-2-layernorm-capture)
+to test reduction orders within and across the four 192-wide groups
+offline. The 18 frozen predictions all failed; the best matched 16/32.
 Keep GPT-2 and Whisper evidence separate. [Reciprocal placement](docs/freeane.md#whisper-reciprocal-placement)
 did not improve on 1,299/1,500 inferred centers.
 Require agreement on all 1,500 before accepting a mean model.

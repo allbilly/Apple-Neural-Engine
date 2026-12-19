@@ -30,9 +30,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   whole-chain softplus and composed `x*sigmoid(x)` separate from fused results.
 - [ ] [Import normalization traces](docs/freeane.md#importing-independent-base-m1-normalization-traces)
   for native mean, max, rsqrt, RMSNorm and softmax. [GPT-2 graph outputs](docs/freeane.md#measured-gpt-2-graph-outputs)
-  cover 32-way softmax and zero-mean LayerNorm. Test the
-  [nonzero-mean design](docs/freeane.md#controlled-gpt-2-layernorm-design)
-  with the original GPT-2 request. The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
+  cover 32-way softmax and zero-mean LayerNorm. The
+  [nonzero-mean capture](docs/freeane.md#nonzero-mean-gpt-2-layernorm-capture)
+  rejects all 18 frozen predictions. The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;
   [standalone multiplication](docs/freeane.md#whisper-lookup-inputs-and-independent-product-rounding)

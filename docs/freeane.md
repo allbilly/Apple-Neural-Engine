@@ -1544,12 +1544,53 @@ stride-four trees, three partial pairings, three reciprocal choices and
 eight scale placements. Each candidate predicts a unique zero within the
 65 probes per row if the center is FP16 and the scale is positive with
 no underflow to zero. All 153 model pairs differ on at least two rows
-within **each** eight-row set. For a future qualified replay require the
+within **each** eight-row set. For physical replay require the
 original fixture first, unchanged descriptors and matching dual fills.
 `readout` rejects nonfinite results, nonmonotonic probes and missing or
 ambiguous zeros. Near-zero values may be subnormal. A result outside the
 predicted signatures rejects the candidate set; do not select a nearest
-match. The readout has only been tested with synthetic outputs.
+match.
+
+##### Nonzero-mean GPT-2 LayerNorm capture
+
+The [physical M1 archive](../silicon/m1_layernorm_nonzero.npz) contains
+the frozen predictions, inputs and both full outputs. On the pinned
+`7.1.13+` setup the original fixture passed bitwise before the two
+probe submissions. The eight-task request, 32,768 command bytes,
+504-byte bootstrap and 16,384 bytes of `__TEXT,__const` matched their
+preflight values throughout. Fills `0x55` and `0xaa` agreed on all
+24,576 FP16 words (SHA-256
+`c216554b6060d26747bf2537d085267f0d8f4fcd05ab81482aa46e06969e5892`).
+
+```sh
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_nonzero.npz
+# Optional repeat on the pinned Asahi system with a fresh output path:
+~/ane/gpt2/.venv/bin/python -B -m silicon.layernorm_capture build/nonzero-repeat.npz --capture ~/ane
+```
+
+Zero-based zero channels for rows 0–7 were `31 34 34 33 34 32 32 34`;
+for 16–23 they were `33 34 33 34 33 33 32 33`. Sign mirrors repeated
+each sequence. Every probe range was strictly monotone with one zero.
+The corresponding positive centers range from `1.5−1/1024` to
+`1.5+2/1024` despite identical mathematical means.
+
+| Frozen hypotheses | Matching rows out of 32 |
+|---|---:|
+| `triples` | 16 |
+| `pair1`, `final_upper`, `prefix2`, `input`, `six_and_two` | 14 |
+| `stride4`, `adjacent`, `pairs` | 12 |
+| `prefix1` | 10 |
+| `four192`, `pair8`, `pair48`, `final_lower`, `prefix4` | 8 |
+| `wide`, `final_descriptor`, `prefix3` | 6 |
+
+All 18 predictions fail. As a post-capture check, subtract the center
+identified by each zero and round to FP16 ties away. Search ±8 FP16
+encodings around the reciprocal population standard deviation using
+only channels 65 and 66. The unique scales are `0x24d4` for rows 0–15
+and `0x24ee` for 16–31. Both direct and extended product rounding match
+all words, including the 22,432 outside the probe and calibration channels.
+The center and scale are inferred from final outputs. This does not
+expose a standalone mean or establish the Whisper reduction order.
 
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
