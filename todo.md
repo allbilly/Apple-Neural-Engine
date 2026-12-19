@@ -36,6 +36,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   rules out a single FP16 total before descriptor scaling. [Earlier scaling](docs/freeane.md#gpt-2-scaling-before-the-four-group-merge)
   reaches 24/32 zero positions on the first fixture. Both leaders fail
   [single-swap controls](docs/freeane.md#gpt-2-single-swap-capture).
+  [Seven comparisons](docs/freeane.md#joint-gpt-2-reduction-rejection)
+  reject all 101,400 tested configurations.
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;

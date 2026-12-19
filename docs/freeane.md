@@ -1708,6 +1708,38 @@ scale `0x24bb` times `±3/1024` gives `±908.25` subnormal steps. Hardware
 returns magnitude 909, consistent with rounding to 908.5 then 909.
 This concerns the normalized output with identity gain and zero bias.
 
+##### Joint GPT-2 reduction rejection
+
+`python3 -m silicon.layernorm_joint > build/layernorm-joint.json` verifies
+both dual-fill archives and checks 10,140 post-merge and 91,260 pre-merge
+scaling configurations. A swap within a direct commutative pair must leave
+the result unchanged under these models. This excludes 13,910 configurations
+before joint scoring. The replay also checks this invariance numerically.
+
+Of the remaining 87,490 configurations, 220 predict a change on all four
+witnesses. Only 14 predict all four signed center differences exactly
+(including the negative ladder on row 26). Those 14 match at most two of
+the four absolute witness centers and at most 29/64 positions across
+the two archives. Even the best absolute score among all structurally
+eligible configurations is 40/64. Counts include sign mirrors.
+
+The following short test also rejects the entire family directly, without
+structural pruning. Each row is compared with its own eight-row baseline.
+
+| Swap row | Baseline | Measured zero-channel shift | Configurations left |
+|---|---|---:|---:|
+| 4 | 0 | +1 | 4,863 |
+| 21 | 16 | +1 | 705 |
+| 22 | 16 | +1 | 210 |
+| 26 | 24 | +1 | 14 |
+| 3 | 0 | 0 | 13 |
+| 5 | 0 | 0 | 2 |
+| 6 | 0 | 0 | 0 |
+
+Given the four changed rows, no two unchanged rows suffice to reject
+all 14. This seven-comparison test is specific to the enumerated family.
+It does not identify the hardware grouping or measure a standalone mean.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads
