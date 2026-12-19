@@ -87,8 +87,9 @@ def test_callback_metadata(tmp_path, monkeypatch, complete):
     folder = tmp_path/'sample'
     pin = h13_bundle.export(folder, 'mil', b'', [('model.hwx', raw, desc)], tmp_path)
     monkeypatch.setattr(h13_loader, 'inspect', lambda h, data, status, count, tensors:
-                        dict(metadata=status))
-    report = h13_loader.audit(folder, pin, None)
+                        dict(metadata=status, buffers={}, ports=[]))
+    monkeypatch.setattr(h13_loader, 'validate', lambda *args: {})
+    report = h13_loader.audit(folder, pin, SimpleNamespace(parse_container=lambda data: {}))
     assert not report['qualified']
     image, = report['images']
     assert image['callback_keys'] == sorted(info)

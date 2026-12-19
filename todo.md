@@ -16,9 +16,10 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 
 ## Shared preparation for B–D
 
-- [ ] **Asahi, offline:** [318/318 decoded and structurally reviewed](docs/freeane.md#hosted-h13-compiler-comparison).
-  Obtain reviewed port metadata for the exported images, account for 286
-  padded layouts and 31 multi-output graphs, and verify actual stage bindings.
+- [ ] **Asahi, offline:** compare compiler callback metadata, if available,
+  with the [760 verified static port layouts](docs/freeane.md#offline-h13-surface-validation).
+  All 31 multi-output graphs require name-based reordering. Verify stage
+  writes independently after qualification.
 - [ ] **Local qualification:** review each exact program and execution path
   against [T2 safety requirements](plan.md#t2--first-native-width-64-result).
   Keep driver work in `~/ane_driver`. Prioritize the one-input width-64 sum.

@@ -828,6 +828,31 @@ Keep per-run hashes. The updated bridge records serializable callback
 fields separately. The auditor checks for `ErrorList` and `NetworkStatusList`
 before attempting to inspect port metadata from this source.
 
+#### Offline H13 surface validation
+
+After verifying the artifact digest, run:
+
+```sh
+python3 -m silicon.h13_loader "$extracted" --inventory --roundtrip > layout-review.json
+```
+
+[`h13_surfaces.py`](../silicon/h13_surfaces.py) reads the entry name,
+port label and duplicate symbol from each kind-3 tensor command. It checks
+the decoded FP16 shape against the MIL declaration, resolves the symbol's
+address and section to a unique BAR, and checks the allocation bounds and
+non-overlap of visible ports. For these graphs a row occupies
+`ceil(width * 2 / 64) * 64` bytes. Plane and batch strides use that pitch.
+The simulator checks raw logical bytes and untouched padding for each fill.
+
+Runs `50528843464` and `50529672788` gave identical layouts: 318 images,
+760 ports (318 inputs, 442 outputs), 627 padded ports and 1,520 simulated
+round trips per run. Every five-output graph (31/31) changed output order
+relative to MIL. For `D_layernorm_staged`, input `x` uses BAR 9; the MIL
+outputs `centered`, `squared`, `variance`, `epsilon_arg`, `rsqrt` use
+BARs 4, 7, 8, 5, 6 respectively. Pair outputs by symbol, never by list
+position. These are static bindings. They do not verify actual DMA writes,
+completion or compatibility with the single-output training loader.
+
 [H13 offline compiler comparison](../.github/workflows/h13-compiler.yml)
 runs on macOS arm64 when the workflow or comparison code changes on `main`,
 or on manual dispatch. It uses a [repository-local compiler bridge](../silicon/h13_bridge.mm) and

@@ -9,6 +9,7 @@ import struct
 from types import ModuleType
 
 from silicon.h13_bundle import digest, verify
+from silicon.h13_surfaces import exercise, validate
 
 READER = '122a3d28810ff76dbf33e4f9a219591fb8bfa5daeee0a9dbe39662bfec2cc22d'
 
@@ -64,7 +65,8 @@ def inspect(h, data, status, count, tensors=None):
         p = plistlib.loads(status)
         h.require(not p['ErrorList'], 'compiler errors')
         network, = p['NetworkStatusList']
-        if len(network['LiveOutputList']) != 1 or not network['LiveInputList']:
+        h.require(network['LiveInputList'] and network['LiveOutputList'], 'empty port list')
+        if len(network['LiveOutputList']) != 1:
             issues.append('training loader needs inputs and one output')
         for role in ('LiveInputList', 'LiveOutputList'):
             for item in network[role]:
@@ -98,9 +100,12 @@ def audit(folder, pin, h):
                 keys = sorted(plistlib.loads(callback.read_bytes()))
                 if not status.exists() and {'ErrorList', 'NetworkStatusList'} <= set(keys):
                     status = callback
-            result = inspect(h, (folder/f'{i}.hwx').read_bytes(),
+            data = (folder/f'{i}.hwx').read_bytes()
+            result = inspect(h, data,
                              status.read_bytes() if status.exists() else None, count,
                              desc['tensor_descriptors'])
+            result['layout'] = validate(data, h.parse_container(data), (folder/'model.mil').read_text(),
+                                        desc['tensor_descriptors'], result['buffers'], result['ports'])
             result['callback_keys'] = keys
             result['port_metadata'] = status.name if status.exists() else None
         except (ValueError, KeyError, IndexError, TypeError, struct.error, plistlib.InvalidFileException) as exc:
@@ -109,9 +114,9 @@ def audit(folder, pin, h):
     return report
 
 
-def batch(root, h):
+def batch(root, h, roundtrip=False):
     """Inventory an extracted artifact after independently checking the ZIP digest."""
-    results, issues, failures = {}, Counter(), {}
+    results, issues, failures, layouts = {}, Counter(), {}, Counter()
     for scope in ('', 'candidates', 'batch'):
         for path in sorted((root/scope).glob('*.json')):
             report = json.loads(path.read_bytes())
@@ -126,8 +131,18 @@ def batch(root, h):
             results[key] = result
             for image in result['images']:
                 issues.update(image['issues'])
+                if 'layout' in image:
+                    layout = image['layout']
+                    if roundtrip:
+                        exercise(layout)
+                        layouts['simulated_roundtrips'] += 2*len(layout['surfaces'])
+                    layouts['validated_images'] += 1
+                    layouts['ports'] += len(layout['surfaces'])
+                    layouts['reordered'] += layout['mil_order'] != layout['descriptor_order']
+                    layouts['padded_ports'] += sum(t['strides'][2] != t['shape'][3]*2
+                                                   for t in layout['surfaces'].values())
     h.require(results, 'no bundles')
-    return dict(decoded=len(results), issues=dict(issues), failed=failures,
+    return dict(decoded=len(results), issues=dict(issues), failed=failures, layouts=dict(layouts),
                 qualified=False, reports=results)
 
 
@@ -136,10 +151,13 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path)
     parser.add_argument('reviewed_sha256', nargs='?')
     parser.add_argument('--inventory', action='store_true')
+    parser.add_argument('--roundtrip', action='store_true')
     parser.add_argument('--reader', type=Path, default=Path.home()/'ane/gpt2/hwx.py')
     args = parser.parse_args()
     if args.inventory == bool(args.reviewed_sha256):
         parser.error('choose either --inventory or a reviewed manifest SHA-256')
     h = reader(args.reader)
-    result = batch(args.folder, h) if args.inventory else audit(args.folder, args.reviewed_sha256, h)
+    if args.roundtrip and not args.inventory:
+        parser.error('--roundtrip requires --inventory')
+    result = batch(args.folder, h, args.roundtrip) if args.inventory else audit(args.folder, args.reviewed_sha256, h)
     print(json.dumps(result, indent=2))

@@ -9,7 +9,9 @@ The [macOS workflow](.github/workflows/h13-compiler.yml) uploads `build/reports/
 The [reference](silicon/compare_h13.py), [candidate](silicon/h13_candidates.py)
 and [batch](silicon/h13_batch.py) probes retained 318 decoded Apple outputs.
 The [offline audit](docs/freeane.md#hosted-h13-compiler-comparison) found missing
-status plists, padded surfaces and multi-output graphs. A compiler report does
+status plists, padded surfaces and multi-output graphs. [Static layout checks](docs/freeane.md#offline-h13-surface-validation)
+agree on all 760 ports across both runs. Cross-check callback metadata next.
+A compiler report does
 not qualify an HWX for local replay. The [ANEC gate](silicon/anec_compat.py)
 covers standalone ANEC packages only.
 
