@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/h13-compiler.yml
       - silicon/compare_h13.py
+      - silicon/h13_candidates.py
       - silicon/audit_h13.py
 permissions:
   contents: read
@@ -64,6 +65,8 @@ jobs:
           fi
       - name: Compile identical MIL and compare with decoded H13 references
         run: python -m silicon.compare_h13 build/reference build/compiler/build/mil-hwxc build/ane-compile-hwx build/reports
+      - name: Probe activation, normalization and reduction boundaries offline
+        run: python -m silicon.h13_candidates build/reference build/compiler/build/mil-hwxc build/reports/candidates --apple build/ane-compile-hwx
       - uses: actions/upload-artifact@v4
         if: always()
         with:

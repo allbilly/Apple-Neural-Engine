@@ -224,6 +224,17 @@ independent placement traces for any claim about native reduction.
 
 ### Asahi baseline after driver rollback
 
+The separate [protected FreeANE run 50457494861](https://github.com/allbilly/freeane/actions/runs/50457494861)
+passed its reviewer check and `self-hosted, ARM64, freeane-asahi` hardware
+job. Its [archive](https://github.com/allbilly/freeane/actions/runs/50457494861/artifacts/17300726717)
+matched the GitHub digest `d022aff4cc200bcb1b312c1ac9d33c54dfcfea3462efbfe41f060ab22fecd82e`.
+`revisions.log` records FreeANE `ca5872efb55352b2a60ae516887151268f1f3468`
+and llama.cpp `7c36cef952d9fbb9c6041d88e5c613237d904ddc`. Nine CTests
+and 161 `MUL_MAT` cases per backend (linked and dynamic) passed. SmolLM2
+matched eight tokens with 1,704 submissions. macOS jobs built the software.
+This run used a different runtime revision from the local results below
+and did not run this repository's layer or decode RTL replay.
+
 The [base M1 report](../silicon/m1-asahi-paired.json) records the two
 pinned revisions, host, compiler, matrix hashes and sampled IDs. Both the
 linked and dynamic backends passed 7 F16 and 9 Q8_0 cases with 31 device
@@ -759,6 +770,13 @@ authorizes submission.
 
 #### Driver compatibility gate
 
+The standalone driver's `ane_drm_driver` initializer omits `.major`,
+`.minor` and `.patchlevel`, so C initializes them to zero. The version is
+metadata. Changing `.major` cannot establish ABI compatibility or qualify
+a package. The allowlist also requires the precise kernel, loaded module
+build ID and package digest. The existing elementwise examples use a
+separate, already tested submission path.
+
 Both standalone adapters call `silicon.anec_compat.require_compatible`
 on the open file descriptor before the first BO allocation. It checks
 the character device number against accel0, the platform driver and
@@ -1080,6 +1098,54 @@ fill disagreement fails. This adapter has no fused command. The host tests
 do not establish safe device execution or numerical parity.
 
 #### Numerical comparisons
+
+##### Measured M1 elementwise square
+
+On `apple,t8103`, Linux `7.1.13+`, module `1c5abd6718070306f325c2c1d5908556eb0d2334`,
+the [reviewed example](https://github.com/allbilly/ane/blob/ec00e48bb3312b5df4a63dfd2fa48a9a42334ac2/examples/elementwise.py)
+ran unchanged `mul` and `sq` descriptors. Each of the three sweeps used
+1,024 batches of 64 channels per destination fill (`55` and `aa` hex).
+Both fills agreed across all 65,536 FP16 encodings in each sweep.
+The [capture](../silicon/m1_elementwise.npz) stores one copy per pair.
+
+```sh
+python3 -m silicon.m1_elementwise silicon/m1_elementwise.npz
+make test-pe-square
+# Optional physical recapture on base M1 with ~/ane checked out:
+python3 -m silicon.m1_elementwise build/fresh-square.npz --capture
+```
+
+`x*x` and `(x+0)²` agreed bit for bit. Against a single ties-to-even
+FP16 conversion, 798 finite inputs rounded one encoding higher and
+all 2,046 NaN inputs returned positive infinity. Rounding the magnitude
+to 11 significant bits with ties upward, then rounding subnormals again
+to the FP16 grid, reproduces every result. The independent integer
+[RTL](../rtl/m1/pe_square.sv) matches the full table. This model applies
+to these square operations only.
+
+`silicon.norm_probe` reports `simulated_with_m1_square` by substituting
+only this table into the half-buffer RMSNorm model. On 32 seeded rows
+per width, 46, 170 and 997 square words changed at widths 192, 768 and
+4096. Only width 4096 changed the rounded mean square (2 of 32 rows)
+and final RMSNorm (8,192 of 131,072 words). This is a simulation of how
+square rounding propagates, pending native normalization measurements.
+
+Multiplying `x` by the saved M1 sigmoid output on the ANE differed from
+host FP16 multiplication on 16,170 inputs and from M2 standalone SiLU on
+36,118. This measures a composed operation with a stored intermediate.
+Standalone and fused M1 SiLU still need independent captures.
+
+##### Additional H13 compiler probes
+
+`silicon.h13_candidates` generates 28 offline graphs: erf, softplus,
+square and rsqrt (epsilon 0 and 1e-6) at 64 and 512 channels, plus sum,
+mean and max at widths 48, 63, 65, 1023, 1024 and 1025. Compiler `87e8db1`
+rejected all 28 for missing schedules. Reconstruction `6f46c6a` decoded
+both squares and both epsilon 1e-6 rsqrt controls. A nonzero epsilon
+changes the operation. The hosted H13 workflow collects Apple diagnostics
+and decoded descriptors under `candidates/`; it never submits them.
+
+##### Activation controls
 
 ```sh
 python3 -m silicon.activation_probe offline

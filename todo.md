@@ -1,94 +1,57 @@
 # FreeANE on base M1: remaining work
 
-See [build instructions and results](docs/freeane.md). Use existing drivers
-for validated workloads. Keep experimental ANEC submissions disabled until
-[qualified](docs/freeane.md#driver-compatibility-gate). Kernel development
-is [out of scope](docs/freeane-driver-scope.md).
+Use Asahi for physical captures and hosted macOS for offline compilation.
+The [protected FreeANE runner and local Asahi results](docs/freeane.md#asahi-baseline-after-driver-rollback)
+are verified. Keep [experimental submissions disabled](docs/freeane.md#driver-compatibility-gate)
+until independently qualified. Driver development belongs in `ane_driver`.
 
-The [hosted compiler comparison](docs/freeane.md#hosted-h13-compiler-comparison)
-passed. P1 still needs measured results from a physical base M1 on either OS.
+## P0 — Verify the next published revision
 
-## P0 — Integration CI and hardware validation
+Integration pins: `allbilly/freeane` `2fb695284a5e3935ee5d0cda830c4332d1551bc6`
+and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 
-- [ ] Verify [integration CI](.github/workflows/freeane.yml) on a `main` push or dispatch with
-  `hardware` and `fpga` off and `paired=none`. Verify dependency checkout, x86 runtime replay,
-  GGML F16/Q8_0 and positive RTL submissions. Record the run URL and SHA.
-  - `runtime` (allbilly/freeane): `2fb695284a5e3935ee5d0cda830c4332d1551bc6`
-  - `llama` (allbilly/llama.cpp): `7c36cef952d9fbb9c6041d88e5c613237d904ddc`
-- [ ] Configure required reviewers for this repo's `hardware` environment.
-  Register an isolated `self-hosted, ARM64, freeane-asahi` runner with
-  `accel0`, `~/ane.lock` and both [models](docs/freeane.md#asahi-hardware).
-  On an approved `main` dispatch verify `test-hw`, `test-models`, `test-layer`,
-  `test-decode` and the uploaded checkpoint hashes. Keep PRs off the runner.
-- [ ] Post the [capture request](docs/issue-2-base-m1.md) to
-  [issue #2](https://github.com/123-code/Apple-Neural-Engine/issues/2)
-  and link the comment here.
+- [ ] Check the [x86 integration run](.github/workflows/freeane.yml) after
+  pushing `main`. Record its URL, three resolved SHAs, RTL/oracle replay,
+  F16 and Q8_0 results and positive RTL submissions.
+- [ ] Review the [hosted Apple compiler reports](.github/workflows/h13-compiler.yml)
+  for the [28 additional H13 graphs](docs/freeane.md#additional-h13-compiler-probes).
+  Separate rejected graphs from decoded tasks. Inspect surfaces, strides,
+  constants and BARs of successful candidates before hardware review.
+- [ ] Verify layer and decode checkpoint artifacts in protected CI. Reuse
+  the existing `freeane-asahi` runner where authorized. This repository's
+  workflow needs access to it and a reviewed `hardware` environment;
+  the [FreeANE run](https://github.com/allbilly/freeane/actions/runs/50457494861)
+  covers runtime and GGML, not these RTL checks.
 
-### Physical base M1: macOS and Asahi
+## P1 — Native numerical evidence
 
-The [Asahi comparison](docs/freeane.md#asahi-baseline-after-driver-rollback)
-passed at both P0 pins. Use the same base M1 on macOS if possible.
+- [ ] Obtain a [width-64 native sum capture](docs/freeane.md#independent-width-64-sum-traces)
+  from a qualified T8103 path. Require one input, placement and completion
+  evidence, reviewed descriptor and package hashes, and both destination fills.
+  Check 64 ones and `[4096] + [1]*63` (4156 vs 4160). An alternative source
+  is the [issue #2 capture request](docs/issue-2-base-m1.md).
+- [ ] Once qualified, measure the two cancellation orders and width 1025,
+  then sweep grouping, axes, signs, rounding and overflow. Require bit-exact
+  native replay before enabling GGML `SUM_ROWS`; compare latency and
+  submissions with projection-based sums.
+- [ ] [Capture standalone and fused activations](docs/freeane.md#exhaustive-fp16-activation-probes)
+  over all 65,536 inputs for SiLU, tanh, GELU, exp, erf and softplus.
+  The measured `x*sigmoid(x)` control cannot establish fusion.
+- [ ] [Import normalization traces](docs/freeane.md#importing-independent-base-m1-normalization-traces)
+  for native mean, max, rsqrt, RMSNorm and softmax. Compare intermediate
+  words against the [measured square](docs/freeane.md#measured-m1-elementwise-square),
+  check fallback correctness and benchmark before offloading.
 
-- [ ] On a physical M1 Mac, check out the two P0
-  revisions in clean directories. Record chip, OS build, compiler, commits
-  and model SHA-256. On native arm64 macOS install Command Line Tools and
-  follow [FreeANE CI](https://github.com/allbilly/freeane/blob/2fb695284a5e3935ee5d0cda830c4332d1551bc6/docs/ci.md).
-  Run `bash scripts/ci_build.sh`, then
-  `ctest --test-dir .ci/build -R '^hardware$' --no-tests=error --output-on-failure`.
-  For automation use the [protected paired runs](docs/freeane.md#reproducing-the-physical-m1-comparison).
-- [ ] Run `bash scripts/ci_llamacpp.sh /path/to/llama.cpp` from FreeANE on
-  macOS. Keep Metal disabled. Require linked and dynamic GGML backends
-  to pass `MUL_MAT` with positive ANE submissions. Compare F16 and Q8_0 on
-  shared [supported shapes](https://github.com/allbilly/llama.cpp/blob/7c36cef952d9fbb9c6041d88e5c613237d904ddc/docs/backend/FreeANE.md#macos-experimental).
-  Record skipped shapes, fallback and compilation failures separately.
-- [ ] Compare the macOS A/B/A outputs and eight greedy SmolLM2 token IDs
-  with `python3 -m silicon.paired_m1 --compare silicon/m1-asahi-paired.json macos/paired.json`.
-  Archive `.ci/results/`, placement evidence and timings. Link the Mac report here.
+## P2 — Independent measurements
 
-## P1 — Native reduction and activations
+- [ ] Obtain internal counters or traces separating DMA overlap, SRAM
+  banking and tile stalls. [Driver timings](docs/freeane.md#base-m1-profiling-results)
+  measure wall time through completion only.
+- [ ] Optional physical macOS cross-check: run the [paired comparison](docs/freeane.md#reproducing-the-physical-m1-comparison)
+  at the P0 pins. Archive the host details, linked/dynamic GGML cases,
+  A/B/A results, eight token IDs, placement and timings alongside Asahi.
 
-- [ ] Obtain a physical M1 capture from a qualified Asahi setup, macOS or
-  the issue author. The [local driver gate](docs/freeane.md#driver-compatibility-gate)
-  rejects all current candidates. Require reviewed driver and package identities,
-  bounds, bindings and completion evidence before any experimental submission.
-- [ ] [Import a native H13 width-64 sum](docs/freeane.md#independent-width-64-sum-traces)
-  for 64 ones and `[4096] + [1]*63`. Require one input, ANE placement,
-  descriptor, reviewed hashes and raw outputs for both destination fills.
-  Use the second row to test paper MAC (4156) versus wide sum (4160).
-  Record the measured bits even if neither prediction matches.
-- [ ] Validate H13 layouts, strides, axes and descriptor fields. Capture the
-  exact issue #2 cases (`[4096] + [1]*1024` and both cancellation orders),
-  then sweep group boundaries, signs, rounding and overflow.
-- [ ] Require bit-exact native replay against `rtl/m1/` and the oracle before
-  enabling GGML `SUM_ROWS`. Compare correctness, submissions and latency
-  with the experimental projection implementation.
-- [ ] Obtain H13 erf and softplus commands. [Validate standalone and fused
-  activations](docs/freeane.md#exhaustive-fp16-activation-probes) independently
-  for SiLU, tanh, GELU, exp, erf and softplus across all 65,536 FP16 inputs.
-- [ ] [Import native RMSNorm and softmax traces](docs/freeane.md#importing-independent-base-m1-normalization-traces)
-  for mean, max, square and reciprocal square root. Check intermediates,
-  fallback correctness and end-to-end benefit before offloading.
+## FPGA — tracked on `feat/fpga`
 
-## P2 — Timing and scheduling
-
-- [ ] Obtain counters or traces that distinguish DMA overlap, SRAM banking
-  and tile stalls before modeling them in RTL. The [driver measurements](docs/freeane.md#base-m1-profiling-results)
-  only resolve submission stages. Keep estimates separate from verified cycles.
-
-## P3 — FPGA-accelerated RTL verification
-
-- [ ] Provision Vivado, hw_server, DLC10 and the XC7K480T YPCB on an isolated
-  `freeane-ypcb` runner. Run the approved `main` FPGA smoke workflow.
-  Archive timing, utilization and bitstream provenance; require VIO pass=1,
-  done=1 and test index=9.
-- [ ] On `feat/fpga`, run `make -C fpga freeane-bulk`. Check BRAM inference,
-  timing closure and [physical JTAG-to-AXI replay](docs/freeane.md#jtag-to-axi-replay).
-  Record RTL revision, bitstream and vector hashes, and vector count.
-- [ ] [Benchmark identical matrix tiles](docs/freeane.md#paired-jtag-benchmark)
-  on Verilator and YPCB. Compare JTAG transfer with resident vectors; allow
-  vector changes without resynthesis. Require exact outputs. Report cold and
-  warm P50/P95 and throughput including packing, transfer, readback and
-  checking. Report synthesis and routing separately.
-- [ ] Replay the private [SmolLM2 layer image](docs/freeane.md#smollm2-layer-replay)
-  on the approved board. Use measured end-to-end speedup to decide whether
-  to add large replays to protected CI. Keep Verilator for PRs.
+Keep physical implementation and the [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification)
+on that branch. Continue Verilator regression tests on `main`.

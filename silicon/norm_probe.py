@@ -30,7 +30,7 @@ def inputs():
         yield f'edge{width}', x
 
 
-def trace(x, rounded):
+def trace(x, rounded, square_table=None):
     """Reduce the last axis; stage values are widened after optional FP16 storage."""
     stages = {}
 
@@ -41,7 +41,8 @@ def trace(x, rounded):
 
     with np.errstate(all='ignore'):
         h = put('input', x.astype('d'))
-        square = put('square', h*h)
+        square = put('square', h*h if square_table is None else
+                     square_table[x.view('<u2')].view('<f2'))
         put('rsqrt', 1/np.sqrt(h))
         if h.ndim == 2:
             put('reduce_mean', h.mean(-1, keepdims=True))
@@ -95,6 +96,23 @@ def difference(bits, other):
     return result
 
 
+def square_effect():
+    """Isolate one measured stage; all downstream operations remain simulated."""
+    with np.load(Path(__file__).with_name('m1_elementwise.npz'), allow_pickle=False) as saved:
+        table = saved['sq']
+        if (table.dtype != '<u2' or table.shape != (65536,) or
+                not np.array_equal(saved['x'], np.arange(65536, dtype='<u2')) or
+                not np.array_equal(table, saved['mul'])):
+            raise ValueError('invalid M1 square controls')
+    rows = {}
+    for name, x in inputs():
+        baseline = trace(x, True)
+        measured = trace(x, True, square_table=table)
+        for stage in ('square', 'mean_square', 'epsilon_added', 'scale', 'rmsnorm'):
+            rows[f'{name}/{stage}'] = difference(baseline[stage], measured[stage])
+    return rows
+
+
 def compare(data):
     rows = {}
     for key, bits in data.items():
@@ -103,7 +121,8 @@ def compare(data):
             continue
         other = data[f'half/{case}/{stage}']
         rows[f'{case}/{stage}'] = difference(bits, other)
-    return dict(source='offline', epsilon=1e-6, stages=rows)
+    return dict(source='offline', epsilon=1e-6, stages=rows,
+                simulated_with_m1_square=square_effect())
 
 
 def unique_fields(pairs):

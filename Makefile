@@ -21,9 +21,15 @@ build/profile.so: silicon/profile_runtime.py $(FREEANE)/src/freeane.cpp $(wildca
 	mkdir -p build
 	python3 silicon/profile_runtime.py $(FREEANE) $@
 
-.PHONY: test-reduction-rtl
-test-reduction-rtl:
+.PHONY: test-reduction-rtl test-pe-square
+test-reduction-rtl: test-pe-square
 	$(MAKE) -C sim/reduction
+
+test-pe-square:
+	mkdir -p build
+	python3 -c "import numpy as np; y=np.load('silicon/m1_elementwise.npz')['sq']; assert y.shape==(65536,); np.savetxt('build/pe_square.hex', y, fmt='%04x')"
+	verilator --binary --timing -j $(JOBS) --Mdir build/pe-square --top-module pe_square_tb sim/pe_square_tb.sv rtl/m1/pe_square.sv
+	build/pe-square/Vpe_square_tb
 
 .PHONY: test-axi
 test-axi:

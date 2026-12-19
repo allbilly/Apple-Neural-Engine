@@ -1,0 +1,95 @@
+"""Compile additional P1 MIL graphs offline; never open an ANE device."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+
+
+def graphs(corpus):
+    def mil(case):
+        return json.loads((corpus / (case + '.json')).read_text())['mil']
+
+    for channels in (64, 512):
+        yield f'rsqrt_eps1e6_c{channels}', mil(f'unary_rsqrt_c{channels}')
+        base = mil(f'unary_exp_c{channels}')
+        if base.count('exp(x = x)') != 1:
+            raise ValueError('unexpected unary MIL')
+        for op, expr in [('erf', 'erf(x = x)'), ('softplus', 'softplus(x = x)'),
+                         ('square', 'mul(x = x, y = x)'), ('rsqrt', 'rsqrt(x = x, epsilon = fp32(0.0))')]:
+            yield f'{op}_c{channels}', base.replace('exp(x = x)', expr)
+    for op in ('sum', 'mean', 'max'):
+        base = mil(f'reduce_probe_{op}_ax3_1x1x1x64')
+        if base.count('[1, 1, 1, 64]') != 1:
+            raise ValueError('unexpected reduction MIL')
+        for width in (48, 63, 65, 1023, 1024, 1025):
+            yield f'{op}_w{width}', base.replace('[1, 1, 1, 64]', f'[1, 1, 1, {width}]')
+
+
+def compile_case(mil, tool, apple, parse, target='H13G'):
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root/'model.mil').write_text(mil)
+        (root/'weights.bin').write_bytes(b'')
+        out = root/'out'
+        cmd = [tool, root, out, 'h13'] if apple else [
+            tool, '--mil', root/'model.mil', '--model-root', root, '--target', target, '--output', out]
+        if not apple and target == 'H13':
+            cmd.extend(['--format', 'hwx'])
+        run = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+        result = dict(exit_code=run.returncode, log=(run.stdout + run.stderr)[-2000:])
+        if run.returncode:
+            if (apple and run.returncode == 1) or (
+                    not apple and run.returncode == 65 and 'unsupported-target' not in run.stderr):
+                result['status'] = 'rejected'
+            else:
+                result['status'] = 'error'
+            return result
+        image, = out.rglob('*.hwx')
+        raw = image.read_bytes()
+        if struct.unpack_from('<I', raw, 8)[0] != 4:
+            raise ValueError('not H13 subtype 4')
+        decoded = parse(raw, 'h13')
+        if decoded['task_decode_errors'] or not decoded['task_descriptors']:
+            raise ValueError('missing or undecodable tasks')
+        result.update(status='decoded', hwx_sha256=sha256(raw).hexdigest(), descriptor=decoded)
+        return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('reference', 'compiler', 'reports'):
+        parser.add_argument(name, type=Path)
+    parser.add_argument('--apple', type=Path)
+    parser.add_argument('--target', choices=['H13G', 'H13'], default='H13G')
+    args = parser.parse_args()
+    research = args.reference/'research'
+    sys.path.insert(0, str(research.resolve()))
+    from mint_oracles import parse_hwx
+    args.reports.mkdir(parents=True, exist_ok=True)
+    errors = []
+    for name, mil in graphs(research/'oracles/h13'):
+        report = dict(mil=mil, hardware_execution=False, mil_sha256=sha256(mil.encode()).hexdigest())
+        for backend, tool in [('local', args.compiler), ('apple', args.apple)]:
+            if not tool:
+                continue
+            try:
+                result = compile_case(mil, tool.resolve(), backend == 'apple', parse_hwx, args.target)
+                if result['status'] == 'error' or (
+                        backend == 'apple' and name.startswith('rsqrt_eps') and result['status'] != 'decoded'):
+                    errors.append((name, backend))
+            except (ValueError, KeyError, OSError, struct.error, subprocess.TimeoutExpired) as exc:
+                result = dict(status='error', error=str(exc))
+                errors.append((name, backend))
+            report[backend] = result
+            print(name, backend, result['status'])
+        (args.reports/f'{name}.json').write_text(json.dumps(report, indent=2)+'\n')
+    if errors:
+        raise RuntimeError(errors)
+
+
+if __name__ == '__main__':
+    main()
