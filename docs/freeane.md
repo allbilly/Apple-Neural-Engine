@@ -1628,6 +1628,41 @@ This excludes storing one FP16 total followed by any of those three
 fixed multipliers under the tested rounding rules. Scaling partials
 or retaining additional precision through scaling remains possible.
 
+##### GPT-2 scaling before the four-group merge
+
+`python3 -m silicon.layernorm_scaling` applies the reciprocal once per
+operand immediately before combining the four groups. It tests the same
+10,140 orders with the FP32 descriptor reciprocal and its two neighboring
+FP16 controls, each with FP16 ties-away, FP32 nearest-even or binary64
+products. All 91,260 configurations ran on rows 0 and 6 first, then on
+all 32 positions with an assertion that both predictions stayed unchanged.
+
+| Best matches out of 32 | Scale raw inputs | Scale eight-input partials | Scale group totals |
+|---|---:|---:|---:|
+| Descriptor `0x3aaaaaab` | 20 | 24 | 20 |
+| Lower `0x1555` | 20 | 20 | 20 |
+| Upper `0x1556` | 24 | 20 | 20 |
+
+Only 791 configurations matched both priority rows, 24,876 matched
+one and 65,593 matched neither. The best matching both scored 20/32,
+with seven matches on the first eight permutations but three on the
+second eight. Restricting to the descriptor reciprocal left 253 matching
+both and a maximum of 18/32.
+
+Two configurations reached 24/32, six per eight-row set including sign
+mirrors. Both correctly predicted channel 32 on row 6. On row 0, where
+the measured zero is at 31, they predicted 32 and 34 respectively:
+
+* Contiguous groups, upper reciprocal, FP16 products before any addition,
+  `(0+1)+(2+3)` at 12 bits, stride 2, twelve 12-bit accumulators.
+* Interleaved groups, stride 8, FP32 descriptor products after the
+  eight-input tree, reverse serial group merge at 11 bits with the last
+  addition at 24 bits, then one 12-bit accumulator.
+
+An independent scalar implementation reproduces the two prediction
+vectors. These are exploratory fits on 16 permutations and their mirrors.
+Neither reproduces the capture or establishes reciprocal placement.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

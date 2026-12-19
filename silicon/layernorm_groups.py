@@ -57,19 +57,19 @@ def finish(p):
             yield f'lanes{lanes}_{bits}', acc.sum(-1)
 
 
-def candidates(x):
-    """Only the input participates in prediction; the descriptor supplies 1/768."""
+def candidates(x, combine=four):
+    """Emit totals, or means if combine applies the reciprocal at the merge."""
     for layout, groups in [('contiguous', x.reshape(-1, 4, 192)),
                            ('interleaved', x.reshape(-1, 192, 4).transpose(0, 2, 1))]:
         for stride in (1, 2, 4, 8, 24):
             p = eight(groups, stride)
             for inner, sums in finish(p):
-                for outer, total in four(sums):
+                for outer, total in combine(sums):
                     yield (layout, 'last', stride, inner, outer), total
-            for outer, merged in four(p):
+            for outer, merged in combine(p):
                 for inner, total in finish(merged):
                     yield (layout, 'middle', stride, inner, outer), total
-        for outer, merged in four(groups):
+        for outer, merged in combine(groups):
             for stride in (1, 2, 4, 8, 24):
                 for inner, total in finish(eight(merged, stride)):
                     yield (layout, 'first', stride, inner, outer), total
