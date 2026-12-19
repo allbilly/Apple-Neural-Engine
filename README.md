@@ -116,6 +116,7 @@ make -C fpga ypcb-m1-read
 
 ## ANE Research References
 
+* [allbilly/beefface](https://github.com/allbilly/beefface) — HWX/Zin binary layout, compiler opcodes, and [M5 Pro reduction precision probes](https://github.com/allbilly/beefface/blob/main/docs/ACCUMULATOR_PRECISION.md). The probes test range and significand precision separately; their results are specific to the H17 reduction path.
 * [sbryngelson/ane-guide](https://github.com/sbryngelson/ane-guide) — MAC rounding experiments, accumulator precision, and a catalog of hardware performance counters.
 * [allbilly/AArch64-Explore-ANE](https://github.com/allbilly/AArch64-Explore-ANE/blob/main/vol7_ANE.md) — Volume 7 interprets Apple’s patents on the planar engine and its reduction trees. We [tested grouping hypotheses from both references](docs/freeane.md#within-octet-overlap-and-external-grouping-hypotheses) against M1 LayerNorm captures.
 * [joshuaswarren/ane-linux-experiments](https://github.com/joshuaswarren/ane-linux-experiments) — Linux ANE experiments, Parakeet encoder descriptors, and composed SiLU and softmax implementations. See our [descriptor checks and numerical comparison](docs/freeane.md#linux-ane-experiments-composed-controls).
