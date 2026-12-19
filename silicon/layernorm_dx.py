@@ -11,6 +11,10 @@ from silicon.sum32 import MODULE, REV, replay_module
 from silicon.whisper_center import half
 
 NAME = 'layernorm_32_768_backward_dx'
+MOVE_PLAN = '073d5db32020111ea3024cb38edaea847eb6fe38d851a7008ca81aeb0c8212d4'
+MOVE_OUTPUT = 'c4a7770cae237e7de868b9e18b2ace529572d31f7d0bd1a4062467f9963fdb11'
+VAR_PLAN = '8e9be4883527fcfbd09e70d72cd9446000ac233738449d425a444ca6a95c471b'
+VAR_OUTPUT = 'd75e34b138ab554393d50216f1e8ccc6334716e7b80b003b45e387f5ffeccecc'
 FORWARD_PLAN = '9f6355d2d8e76970e2c8ab9bcb107c50486310f0c89e7f6e1cef22b3d2b9ce78'
 FORWARD_OUTPUT = 'd546e6081fa0dbac5363dd23fdbe9d6041c350709e3451f3854f1cc4725db844'
 PLAN = '4584dcc5713c079a152f1f21379085d0bfee9ba1a7b4a566c47e39252c2f1d56'
@@ -44,9 +48,56 @@ def fingerprint(d):
     return sha256(b''.join(v.tobytes() for v in d.values())).hexdigest()
 
 
-def capture(path, root):
-    d = design()
-    require(not path.exists() and fingerprint(d) == PLAN, 'existing file or changed plan')
+def variance():
+    with np.load(Path(__file__).with_name('m1_layernorm_dx.npz')) as data:
+        verify(data)
+        idx = [1, 3, 14, 15]
+        base = data['x'].reshape(32, 768)[idx, 0].astype('d')
+        prior = data['outputs'][0].reshape(32, 768)[idx, 0]
+    patterns = np.array([[128]*8, [256, 256, 0, 0, 0, 0, 0, 0],
+                         [147, 194, 44, 121, 124, 168, 99, 43],
+                         [4, 57, 23, 84, 91, 54, 28, 329],
+                         [59, 209, 8, 171, 147, 44, 28, 174]])/128
+    blocks = [np.tile(p, 24) for p in patterns]
+    blocks.extend(np.repeat(p, 24) for p in patterns[2:])
+    a = (base[:, None, None]*np.array(blocks)).reshape(32, 192)
+    x = (a[:, :, None]*[1, 1, -1, -1]).reshape(32, 768)
+    g = np.tile([1, -1, 1, -1], (32, 192))
+    v = (x*x).mean(1)
+    require(np.array_equal(v, np.repeat(base**2, 8)) and np.all(x.astype('<f2') == x), 'variance')
+    s = half(x*x)
+    rounded = s.mean(1)
+    eps = 168*2**-24
+    def inv(t):
+        return half(1/np.sqrt(t+eps))
+    models = dict(invariant=np.repeat(prior, 8), wide=inv(v), square=inv(rounded))
+    for size in (32, 192):
+        acc = np.zeros((32, 768//size))
+        for term in s.reshape(32, -1, size).transpose(2, 0, 1):
+            acc = half(acc+term)
+        models[f'serial{size}'] = inv(acc.sum(1)/768)
+    predicted = np.stack(list(models.values()))[:, :, None]*g
+    return dict(x=x.astype('<f2').reshape(SHAPE), gain=np.ones(GAIN, '<f2'),
+                grad=g.astype('<f2').reshape(SHAPE), names=np.array(list(models)),
+                predicted=predicted.astype('<f2'))
+
+
+def relocated():
+    d = variance()
+    with np.load(Path(__file__).with_name('m1_layernorm_variance.npz')) as source:
+        verify(source, equal=True)
+        y = source['outputs'][0].reshape(4, 8, 768)
+    d['x'] = np.roll(d['x'].reshape(4, 8, 768), 3, axis=1).reshape(SHAPE)
+    d['names'] = np.array(['placement', 'row'])
+    d['predicted'] = np.stack([np.roll(y, 3, axis=1), y]).reshape(2, 32, 768)
+    return d
+
+
+def capture(path, root, equal=False, move=False):
+    d, plan = (variance(), VAR_PLAN) if equal else (design(), PLAN)
+    if move:
+        d, plan = relocated(), MOVE_PLAN
+    require(not path.exists() and fingerprint(d) == plan, 'existing file or changed plan')
     a = replay_module(root)
     folder = a.ROOT/'aneforge/kernels'/NAME
     for file, digest in [('hwx/model.hwx', HWX), ('fixture.npz', FIXTURE)]:
@@ -91,9 +142,11 @@ def capture(path, root):
         np.savez_compressed(stream, **META, **d, outputs=np.stack(pair))
 
 
-def verify(data):
-    d = design()
-    require(fingerprint(d) == PLAN, 'changed plan')
+def verify(data, equal=False, move=False):
+    d, plan, digest = (variance(), VAR_PLAN, VAR_OUTPUT) if equal else (design(), PLAN, OUTPUT)
+    if move:
+        d, plan, digest = relocated(), MOVE_PLAN, MOVE_OUTPUT
+    require(fingerprint(d) == plan, 'changed plan')
     for key, value in {**META, **d}.items():
         expected, actual = np.asarray(value), data[key]
         require(actual.shape == expected.shape and actual.dtype == expected.dtype and
@@ -101,7 +154,13 @@ def verify(data):
     pair = data['outputs']
     require(pair.shape == (2, *SHAPE) and pair.dtype == '<f2' and
             pair[0].tobytes() == pair[1].tobytes() and
-            sha256(pair[0].tobytes()).hexdigest() == OUTPUT, 'output or dual fill')
+            sha256(pair[0].tobytes()).hexdigest() == digest, 'output or dual fill')
+    if equal or move:
+        s = (pair[0]*d['grad']).reshape(32, 768)
+        require(np.all(s == s[:, :1]) and np.isfinite(s).all() and np.all(s > 0), 'scale consistency')
+        errors = (d['predicted'] != pair[0].reshape(32, 768)).sum((1, 2))
+        return dict(words=s.size, scale_bits=s[:, 0].view('<u2').reshape(4, 8).tolist(),
+                    errors=dict(zip(d['names'].tolist(), errors.tolist())))
     scales = (pair[0]*d['grad']).reshape(2, 16, 768)
     require(np.all(scales == scales[:1, :, :1]) and np.isfinite(scales).all()
             and np.all(scales > 0), 'scale consistency')
@@ -135,3 +194,6 @@ def compare(d, pair):
 if __name__ == '__main__':
     with np.load(Path(__file__).with_name('m1_layernorm_dx.npz')) as data:
         print(verify(data))
+    for name in ('variance', 'relocated'):
+        with np.load(Path(__file__).with_name(f'm1_layernorm_{name}.npz')) as data:
+            print(name, verify(data, equal=name == 'variance', move=name == 'relocated'))

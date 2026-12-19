@@ -3139,6 +3139,30 @@ The deviation therefore also occurs without gradient corrections.
 Neither graph exposes the rsqrt input, and zero input cannot distinguish
 forward scales.
 
+#### Equal-variance gradient controls
+
+`python3 -m silicon.layernorm_dx` verifies the [distribution sweep](../silicon/m1_layernorm_variance.npz)
+and [row relocation](../silicon/m1_layernorm_relocated.npz). Both passed
+fixture, command, input and dual-fill checks (49,152 output words).
+Each group of eight zero-mean rows has identical mathematical RMS:
+`2^-13`, `2^-11`, 1 or 8. Keep the gradient signs fixed. For three
+irregular distributions compare cycling eight quartet magnitudes 24
+times with repeating each quartet 24 times before moving to the next.
+
+The frozen constant-scale prediction from the earlier gradient capture
+missed rows 20 and 28. Wide arithmetic, FP16 squares and serial FP16
+32- and 192-element blocks missed 24, 25, 25 and 23 rows respectively.
+For magnitudes `[59,209,8,171,147,44,28,174] * RMS/128`, cycling gave
+`0x3bfe` and `0x2ffe` at RMS 1 and 8; clustering gave `0x3bff` and
+`0x2fff`. Moving all rows by three within each group transferred every
+word exactly under a second frozen prediction. Fixed row effects missed
+3,072 words. Plan hashes are `VAR_PLAN` and `MOVE_PLAN` in the verifier.
+
+Identical multisets produce different scales. A deterministic rsqrt
+approximation applied to exact variance plus fixed epsilon cannot alone
+explain this. The graph still hides centering, variance reduction and
+gradient corrections, so the responsible operation remains unresolved.
+
 #### Importing independent base M1 normalization traces
 
 ```sh

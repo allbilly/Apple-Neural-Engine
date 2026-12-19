@@ -12,9 +12,9 @@ qualified execution or new captures before extending to other geometries.
 The [softmax gradient readout](docs/freeane.md#softmax-gradient-axis-3-readout)
 matched 384 inferred width-32 axis-3 sums. The [LayerNorm gradient](docs/freeane.md#layernorm-gradient-scale-readout)
 isolated 16 effective scales that [predicted every matched forward word](docs/freeane.md#matched-forward-and-backward-scales).
-Next compare equal mathematical variances from different input distributions
-to test sensitivity to variance accumulation before attributing the
-shared deviations to reciprocal-root arithmetic.
+[Equal-variance controls](docs/freeane.md#equal-variance-gradient-controls)
+show channel-order sensitivity at RMS 1 and 8. Next test whether the
+forward graph reproduces this permutation effect without gradient corrections.
 
 T5 checkpoint: [nested FP16 trees](docs/freeane.md#nested-fp16-segment-trees)
 match six overlap archives but at most 52/64 dense GPT-2 centers.

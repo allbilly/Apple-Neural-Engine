@@ -40,3 +40,23 @@ def test_matched_forward():
     data['outputs'][1].flat[0] = -0.
     with pytest.raises(ValueError, match='dual fill'):
         verify_forward(data, matched=True)
+
+
+def test_equal_variance():
+    root = Path(__file__).parents[1]/'silicon'
+    with np.load(root/'m1_layernorm_variance.npz') as data:
+        report = verify(data, equal=True)
+        x = data['x'].astype('d').reshape(4, 8, 768)
+        assert np.all(x.mean(2) == 0)
+        assert np.all(x.var(2) == np.array([2**-26, 2**-22, 1, 64])[:, None])
+        assert np.array_equal(np.sort(x[:, 2:5]), np.sort(x[:, 5:8]))
+        assert len(np.unique(data['predicted'], axis=0)) == 5
+    assert report['errors'] == dict(invariant=1536, wide=18432, square=19200,
+                                    serial32=19200, serial192=17664)
+    bits = np.array(report['scale_bits'])
+    assert np.flatnonzero(bits != bits[:, :1]).tolist() == [20, 28]
+    assert np.all(bits[2:, 4] == bits[2:, 7]-1)
+    with np.load(root/'m1_layernorm_relocated.npz') as data:
+        moved = verify(data, move=True)
+        assert moved['errors'] == dict(placement=0, row=3072)
+        assert np.array_equal(moved['scale_bits'], np.roll(bits, 3, axis=1))
