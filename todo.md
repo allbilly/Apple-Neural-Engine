@@ -18,10 +18,10 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 
 - [x] **Offline I/O:** [all 760 callback ports matched](docs/freeane.md#batch-input-packing-and-stage-extraction);
   22,625 tiles passed synthetic dual-fill extraction across 318 graphs.
-- [ ] **Local qualification:** review each exact program and execution path
-  against [T2 safety requirements](plan.md#t2--first-native-width-64-result).
-  Keep driver work in `~/ane_driver`. Prioritize the one-input width-64 sum.
-  Verify actual stage writes independently after qualification.
+- [ ] **Local qualification:** the [Apple width-64 envelope passed offline](docs/freeane-driver-scope.md#apple-width-64-offline-review).
+  Establish immutable request buffers, per-job DMA containment, job-specific
+  completion and safe timeout recovery in `~/ane_driver`. Qualify each
+  execution path independently before verifying physical stage writes.
 
 ## Batch B — T2/T3 native reductions
 

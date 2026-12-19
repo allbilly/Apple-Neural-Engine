@@ -22,7 +22,51 @@ Two questions arose during hardware validation:
    covered add and matvec. They did not establish that these new commands
    would execute safely or produce correct results.
 
-## Where the investigation stopped
+## Apple width-64 offline review
+
+The [reviewer](../silicon/h13_sum64_review.py) pins the Apple sum from
+[run 50530535184](freeane.md#batch-input-packing-and-stage-extraction),
+the local parser and six source files from standalone `~/ane_driver`
+revision `167f90a`. This review applies to source, not a loaded binary.
+After verifying and extracting that artifact, run:
+
+```sh
+export H13_REVIEW_ROOT="$extracted"
+python3 -m silicon.h13_sum64_review "$H13_REVIEW_ROOT/bundles/reduce_probe_sum_ax3_1x1x1x64"
+.venv/bin/python -m pytest -q oracle/test_h13_sum64_review.py
+```
+
+The HWX SHA-256 is `9f8d514c00bc8040e97e4bd75487318a98c067a66a6e38001728ff2708ab288f`.
+The single 504-byte descriptor terminates with no next pointer. The pinned
+Asahi parser and the packet decoder agree on every register. The Apple
+header selects input BAR 4 and output BAR 5. The 128-byte read and
+64-byte destination row agree with the callback and fit separate 16 KiB
+segments. Only two output bytes represent the sum. The existing compact
+training loader rejects that stride. The Linux ANEC package has different
+selectors and cannot stand in for this image.
+
+The training loader's BAR relocation leaves this task unchanged. Its
+bootstrap changes only the NID byte to `0x40`. The 32 KiB command image
+includes a zero 16 KiB constant section at offset 512, separately copied
+to BAR 2. With no coefficients, the loader requests 32,769 command bytes.
+On this 16 KiB page system GEM rounds to 49,152 bytes, leaving synthesized
+BAR 1 at offset 32,768 inside the allocation. The host test compiles the
+actual `ane_check_sizes` predicate: this envelope passes; a 32 KiB command
+allocation, a 503-byte bootstrap or a 503-byte task each fail.
+
+**Admission remains closed.** The following checks require separate evidence:
+
+| Reviewed standalone source | Remaining requirement |
+|---|---|
+| `ane_submit.h:6–19`, `ane_drv.c:251–287` check the request envelope and look up buffer handles. | Bind the reviewed command, bootstrap, constants and distinct buffers to the executing job; prevent mutation during execution. |
+| `ane_drv.c:57–137,201–214` maps BO pages read/write in a device domain and unmaps at object destruction. | Demonstrate per-job DMA containment and fault handling. Port sizes alone cannot prove confinement. |
+| `ane_tm.c:156–219` polls idle for up to one second and drains IRQ records without validating their identity. | Match a terminal event to the submitted job and distinguish stale events and faults. |
+| `ane_tm.c:211–231`, `ane_drv.c:293–305` clear queue status and release request references after the wait, including timeout. | Demonstrate quiescence or reset before releasing DMA mappings or accepting another job, including failed recovery. |
+
+The host checks do not open a device, build a kernel module, establish
+hardware placement or modify any qualification allowlist.
+
+## Earlier prototype
 
 An isolated prototype explored bounds checks, completion events, DMA
 mapping lifetime and power-state checks. Its tests used simulated registers
