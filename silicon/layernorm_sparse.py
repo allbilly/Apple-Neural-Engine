@@ -8,6 +8,7 @@ import numpy as np
 from silicon.gpt2_scratch import require
 from silicon.layernorm_design import vectors
 from silicon.layernorm_irregular import design as irregular
+from silicon.layernorm_pairs import design as pairs, regions
 from silicon.whisper_center import half
 
 PLAN = 'db7193b9caeb102790b40c0f8e3e518543e657af7c0c4d6515aef8380a97bd0a'
@@ -250,7 +251,15 @@ AFFINE_OUTPUT = 'aaf01f8b9f0d82e6ef59c77136e3044ca470afd175c7996427b2ff7c70c93f6
 IRREGULAR = '8e59eadb7870c868e5c42cfff5f3e19ab79939aee6e676eecf25f317e40d2e47'
 IRREGULAR_OUTPUT = 'e8641e5373515919734895200d6b12115a3e658faa9ca44f789377b94a786d05'
 
+PAIRS = 'd89c162f560b4fa2746e6c2410ce1b7f1de2386c49a2bae1af4c26c386abdca6'
+PAIRS_OUTPUT = '221da2c606c277bc57cf76c38b76fd6733c653c64bb9a3ab908da889a2249331'
+
+REGIONS = '9058ddd1550bd19d3270d77232af32c2a08e47959d930a743c2734d373656c7e'
+REGIONS_OUTPUT = '0824481bbe2d53da8e925116a5812cd724ae0cae7293314df4939bd3cd911f3b'
+
 PROBES = {
+    'regions': (regions, REGIONS, REGIONS_OUTPUT),
+    'pairs': (pairs, PAIRS, PAIRS_OUTPUT),
     'irregular': (irregular, IRREGULAR, IRREGULAR_OUTPUT),
     'multiple_bias': (lambda: multiple(True), AFFINE, AFFINE_OUTPUT),
     'multiple': (multiple, MULTIPLE, MULTIPLE_OUTPUT),

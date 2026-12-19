@@ -53,6 +53,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   reject all 48 grouped merges that fit four earlier captures.
   [Exhaustive binary assignments](docs/freeane.md#exhaustive-binary-octet-assignments)
   rule out fixed two-lane grouping for the 16 surviving arithmetic variants.
+  [Paired residual probes](docs/freeane.md#paired-residual-rounding-probes)
+  reject the tested individual and grouped serial rules. No regional
+  order tested so far fits all seven sparse captures.
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;

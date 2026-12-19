@@ -2193,6 +2193,61 @@ total errors. Those three rows alone leave 20 of the 1,960 combinations.
 The rejection applies to fixed binary assignments under these arithmetic
 and normalization assumptions.
 
+##### Paired residual rounding probes
+
+```sh
+python3 -m silicon.layernorm_pairs > build/layernorm-pairs.json
+```
+
+Both guarded T8103 captures passed the original fixture bitwise,
+preserved the request and mapped payloads, and agreed across fills
+on all 49,152 output words. Each archive includes its predictions
+frozen before submission. All small quantities below are in units of
+`2^-24`. The readout uses the output at the 48-unit input because
+the blank outputs cannot distinguish centers of zero and one unit.
+With the input-derived gain these centers predict 15 and 14 output
+units respectively. A 15 also admits a center of −1 under the model.
+
+**[Paired sweep](../silicon/m1_layernorm_pairs.npz).** Put +64 and
+−64 at local octet indices 0 and 22. Place two 48-unit operands at
+`j, j+1` for `j = 3…18`, plus 320 units at 23. Mirror all indices
+about the midpoint for rows 16–31. At +64 the 24-bit spacing is 128
+units. Adding 48 twice separately loses both, while adding 96 once
+adds 128. After cancellation, the 320-unit offset puts these two
+totals on opposite sides of the 384-unit center rounding threshold.
+
+All 49 frozen predictions were distinct. Test an exact sum or exact
+consecutive blocks of 1, 2, 3, 4, 6 or 8 octets with every starting
+offset, then forward or reverse 24-bit serial addition with ties away.
+Both 48-unit channels returned 15 on rows 0–4 and 16–19, and 14
+elsewhere. Individual forward and reverse rounding missed 30 and 34
+words respectively. The best frozen score still missed 18 words.
+
+**[Region sweep](../silicon/m1_layernorm_regions.npz).** Move a single
+48-unit probe across indices `0,6,7,8,15,16,17,23`. Change the offset to
+352 units. Each triple lists the indices of +64, −64 and the offset.
+
+| Triple | Probe indices returning 15 (all others return 14) |
+|---|---|
+| 3, 21, 12 | none |
+| 10, 2, 22 | 8, 15 |
+| 13, 21, 3 | none |
+| 20, 2, 11 | 16, 17, 23 |
+
+The 17 frozen controls included a wide sum, rules based on sharing a
+region with either large operand, and serial accumulation within
+regions followed by a wide merge. None matched; the minimum was 10
+wrong words. Sharing an eight-octet region with +64 alone does not
+explain the first and third sweeps.
+
+After capture, test all eight serial direction choices within three
+eight-octet regions and all three first pairings of the region totals.
+Round each addition to 24 significant bits, ties away. Two orders fit
+both new captures: first region forward, last reverse, middle either
+way, merging `(0+1)+2`. Both fail the irregular, multiple and
+multiple_bias captures, including 1,576 errors each on multiple_bias.
+The seven-archive comparison rejects all 24 exploratory orders.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads
