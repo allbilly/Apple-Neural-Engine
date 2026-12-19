@@ -17,12 +17,14 @@ module top #(
 );
     // ponytail: POR counter only (FF init values, as in tiny-gpu). No button reset.
     /* verilator lint_off PROCASSINIT */
+    /* verilator lint_off SYNCASYNCNET */
     logic [3:0] por = 4'd0;
     logic [1:0] rx_s = 2'b11;
     /* verilator lint_on PROCASSINIT */
     logic       rst;
     assign rst = ~&por;
     always_ff @(posedge clk) if (rst) por <= por + 4'd1;
+    /* verilator lint_on SYNCASYNCNET */
 
     // ---------------- UART RX: 2-FF sync, sample mid-bit ----------------
     logic [15:0] rcnt;
