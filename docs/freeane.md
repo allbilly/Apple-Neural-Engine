@@ -1374,6 +1374,39 @@ This is a within-fixture reconstruction. The remaining channels share
 the fitted row parameters, and the archive was previously inspected.
 Predicting both scalars from residual inputs alone remains open.
 
+##### Whisper small mean hypotheses
+
+`python3 -m silicon.whisper_mean` scores 18 reduction orders with five
+scaling rules each. Predictions use only blocks 4 and 5. Block 1 supplies
+the calibration channels for the inferred targets after prediction.
+The following exploratory results reuse the same 1,500 rows. The 79
+cancellation rows contain both a value ≤ −256 and a value ≥ 256.
+
+| Grouping | Exact centers | Cancellation matches |
+|---|---:|---:|
+| Wide sum | 316 | 17 |
+| Serial FP16 in groups of 16 | 1,160 | 10 |
+| Measured axis-2 rule on 24 independent 32-channel chunks | 1,185 | 24 |
+| Contiguous eight-channel tree | 1,091 | 17 |
+| Eight-channel tree, pair partials 8 apart | 1,285 | 13 |
+| Eight-channel tree, pair partials 48 apart | 1,285 | 17 |
+
+The eight-channel tree uses the measured `(3+3)+2` order, rounding
+each addition to FP16 with ties away. For pair distance `d`, split
+each successive `2d` partials into halves and add corresponding elements
+with the same rounding. Accumulate the remaining partials in binary64.
+The table uses FP32 multiplication by descriptor `0x3aaaaaab` followed
+by FP16 ties-away storage. Dividing in binary64 by 768 produced identical
+words for all 18 orders. The other controls round the total to FP16 before
+scaling or use the neighboring FP16 reciprocals `0x1555` and `0x1556`.
+
+The two leaders disagree on 123 rows. Even a wide sum times `0x1556`
+matches 1,278 centers, so overall agreement alone gives little evidence
+for either pairing. The best cancellation score was 24/79. Rows 405,
+449, 675, 907, 1285, 1391 and 1468 (zero-based) fail every combination.
+Six of these seven have large cancellation. No tested rule establishes
+the width-768 mean or transfers the axis-2 result to other geometries.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

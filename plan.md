@@ -4,9 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** predict the [inferred Whisper small row parameters](docs/freeane.md#whisper-small-centering-and-scaling)
-from residual inputs alone. Compare reduction grouping and mean scaling
-against the 1,500 fitted centers before modeling variance and rsqrt.
+**Resume here:** use the seven [Whisper mean counterexamples](docs/freeane.md#whisper-small-mean-hypotheses)
+to test alternative partial accumulation orders and precision. All 90
+grouping/scaling combinations failed these rows. Require agreement on
+all 1,500 inferred centers before accepting a mean model.
 The fitted replay matched all 1,056,000 words outside calibration.
 [Block 0](docs/freeane.md#residual-rounding-and-block-0-reuse) holds the
 final output. Only ties-away survived five nearest FP16 residual rules.

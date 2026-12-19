@@ -44,15 +44,20 @@ def fit_rows(x, calibration):
     return centers[rows, ci, None], gains[rows, gi, None]
 
 
+def residual(data):
+    """Unpack the two archived operands without consulting block 1."""
+    blocks = data['scratch'].reshape(6, 96, 1500, 8)
+    def operand(i):
+        return blocks[i].transpose(1, 0, 2).reshape(1500, 768).view('<f2').astype('d')
+    return half(operand(4)+operand(5))
+
+
 def reconstruct(data):
     require(verify(data)['output_words'] == 1152000, 'expected small archive')
     blocks = data['scratch'].reshape(6, 96, 1500, 8)
 
-    def unpack(i):
-        return blocks[i].transpose(1, 0, 2).reshape(1500, 768)
-
-    x = half(unpack(4).view('<f2').astype('d') + unpack(5).view('<f2').astype('d'))
-    target = unpack(1)
+    x = residual(data)
+    target = blocks[1].transpose(1, 0, 2).reshape(1500, 768)
     # Independent baseline: exact row moments of the rounded residual,
     # FP16 center and reciprocal standard deviation, descriptor epsilon.
     epsilon = float(np.array(0x00a8, '<u2').view('<f2'))
