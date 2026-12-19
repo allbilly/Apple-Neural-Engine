@@ -1,11 +1,5 @@
 name: FreeANE integration
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  schedule:
-    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       runtime:
@@ -77,9 +71,7 @@ jobs:
           grep -Fx "build/freeane $RUNTIME" revisions.txt
           grep -Fx "build/llama.cpp $LLAMA" revisions.txt
           grep -Fx ". $GITHUB_SHA" revisions.txt
-          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
-            make test-runtime FREEANE=build/freeane 2>&1 | tee runtime.log
-          fi
+          make test-runtime FREEANE=build/freeane 2>&1 | tee runtime.log
           bash silicon/build_ggml.sh build/freeane build/llama.cpp RTL build/ggml 2>&1 | tee ggml.log
       - uses: actions/upload-artifact@v4
         if: always()

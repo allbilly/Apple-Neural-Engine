@@ -29,9 +29,8 @@ from `test-m1` and compares against `benchmark-bulk`. These checks run
 in simulation. The reduction replay tests the experimental paper MAC.
 Neither establishes physical FPGA performance or native ANE reduction.
 
-Both workflows run on PRs to main and nightly at 03:17 UTC. The integration
-workflow runs bounded F16 and Q8_0 GGML checks on PRs and adds full
-runtime replay on pushes to `main`, schedule or dispatch. The integration
+Run these checks on Asahi. Both hosted Linux workflows are manual only.
+Dispatching integration runs F16 and Q8_0 GGML checks and full runtime replay. The integration
 artifact records the three resolved checkout SHAs. The first hosted [CI run 50454898928](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50454898928)
 passed all simulation steps on x86 `ubuntu-24.04` at
 `c6cc424962b9d695a573fee8393f21b64941055b`. See [the plan](../todo.md) for integration workflow dependency pins.
@@ -699,7 +698,10 @@ No native H13 reduction measurement or validated descriptor is available.
 runs on macOS arm64 when the workflow or comparison code changes on `main`,
 or on manual dispatch. It uses a digest-checked Apple compiler bridge and
 the pinned `mint_oracles` decoder. Inspect the environment, link log and
-three JSON reports in `h13-compiler-<SHA>`. The probe rejects an emitted
+three reference reports plus `candidates/` in `h13-compiler-<OS>-<SHA>`
+for `macos-15` and `macos-26`. Either matmul control failing to decode
+fails that job; inspect individual activation rejections even on success.
+The probe rejects an emitted
 subtype other than 4, reports descriptor differences and never loads HWX
 on a device. Compare task bytes and individual fields even if container
 hashes differ.

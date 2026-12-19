@@ -55,3 +55,18 @@ def test_split_matmul(monkeypatch):
                                      lambda raw, target: dict(task_decode_errors=0,
                                                               task_descriptors=[raw[0]]))
     assert [i['descriptor']['task_descriptors'] for i in result['images'].values()] == [[0], [1]]
+
+
+def test_rejected_control_retains_following_reports(monkeypatch, tmp_path):
+    monkeypatch.setitem(candidates.sys.modules, 'mint_oracles', SimpleNamespace(parse_hwx=None))
+    monkeypatch.setattr(candidates.sys, 'argv',
+                        ['probe', '.', 'local', str(tmp_path), '--apple', 'bridge'])
+    monkeypatch.setattr(candidates, 'graphs', lambda _: [
+        ('matmul_k1_control', candidates.matmul_graph(1, None)),
+        ('matmul_k1_exp', candidates.matmul_graph(1, 'exp'))])
+    monkeypatch.setattr(candidates, 'compile_case',
+                        lambda *args: dict(status='rejected', log='unsupported'))
+    with pytest.raises(RuntimeError) as error:
+        candidates.main()
+    assert error.value.args[0] == [('matmul_k1_control', 'apple')]
+    assert (tmp_path/'matmul_k1_exp.json').is_file()

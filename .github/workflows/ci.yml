@@ -1,12 +1,7 @@
 name: CI
 
 on:
-  schedule:
-    - cron: '17 3 * * *'
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -133,7 +133,8 @@ def main():
             try:
                 result = compile_case(mil, tool.resolve(), backend == 'apple', parse_hwx, args.target)
                 if 'Invalid file blob properties' in result['log'] or result['status'] == 'error' or (
-                        backend == 'apple' and name.startswith('rsqrt_eps') and result['status'] != 'decoded'):
+                        backend == 'apple' and result['status'] != 'decoded'
+                        and (name.startswith('rsqrt_eps') or name.endswith('_control'))):
                     errors.append((name, backend))
             except (ValueError, KeyError, OSError, struct.error, subprocess.TimeoutExpired) as exc:
                 result = dict(status='error', error=str(exc))

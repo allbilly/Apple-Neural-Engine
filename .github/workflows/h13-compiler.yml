@@ -12,7 +12,11 @@ permissions:
   contents: read
 jobs:
   compile:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -52,6 +56,7 @@ jobs:
       - name: Build MIL compiler
         run: make -C build/compiler -j3 build/mil-hwxc
       - name: Build the offline Apple compiler bridge
+        id: bridge
         shell: bash
         run: |
           curl -fsSL https://raw.githubusercontent.com/joshuaswarren/ane-linux-experiments/a15bb23a87e0e4129f110c7c7d75948b999f593f/tools/ane-compile-hwx.mm -o build/bridge.mm
@@ -66,9 +71,10 @@ jobs:
       - name: Compile identical MIL and compare with decoded H13 references
         run: python -m silicon.compare_h13 build/reference build/compiler/build/mil-hwxc build/ane-compile-hwx build/reports
       - name: Probe matmul activation chains, standalone operations and reductions offline
+        if: ${{ !cancelled() && steps.bridge.outcome == 'success' }}
         run: python -m silicon.h13_candidates build/reference build/compiler/build/mil-hwxc build/reports/candidates --apple build/ane-compile-hwx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: h13-compiler-${{ github.sha }}
+          name: h13-compiler-${{ matrix.os }}-${{ github.sha }}
           path: build/reports/
