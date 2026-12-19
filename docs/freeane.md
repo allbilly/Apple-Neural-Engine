@@ -52,7 +52,8 @@ stale generated source lists can survive an incremental CMake build.
 
 The integration workflow takes two immutable commits that include the
 corresponding runtime and GGML changes. They must be accessible to the
-runner. Only reviewed main-branch dispatches with an approved `hardware`
+runner. Physical testing runs locally on Asahi. For optional automation,
+only reviewed main-branch dispatches with an approved `hardware`
 environment may execute on the `freeane-asahi` runner. Provision the
 dependencies above, the driver and local models on that runner.
 
@@ -185,7 +186,11 @@ nonzero and preserves the offending dump and diagnostic in the report.
 
 ### Reproducing the physical M1 comparison
 
-For automated runs dispatch [FreeANE integration](../.github/workflows/freeane.yml)
+This optional cross-check requires a physical M1 Mac. The saved Asahi
+report is sufficient for the Linux side. No hardware runner is required
+for a local comparison.
+
+For optional automated runs dispatch [FreeANE integration](../.github/workflows/freeane.yml)
 on `main` twice at the same commit, choosing `freeane-asahi` and
 `freeane-macos` for `paired`. Leave `hardware` and `fpga` unchecked.
 The default `none` skips this job. Each runner needs exclusive use of the
@@ -235,31 +240,15 @@ matched eight tokens with 1,704 submissions. macOS jobs built the software.
 This run used a different runtime revision from the local results below
 and did not run this repository's layer or decode RTL replay.
 
-#### Reusing the protected Asahi runner
+#### Local M1 replay
 
-FreeANE's [reusable hardware workflow](https://github.com/allbilly/freeane/blob/e7c442eb69bdcde29879351ac820e61cc5bbd1a9/.github/workflows/hardware.yml)
-checks the caller's repository and default branch. A direct call from
-`Apple-Neural-Engine` skips its approval check and dependent job.
-Keep the runner registered with `allbilly/freeane`. After publishing
-`df72b02` and the FreeANE workflow, dispatch **Protected Asahi RTL replay**
-in `allbilly/freeane` on `main`. The workflow uses the same `hardware`
-environment and `freeane-asahi` concurrency group. It checks three fixed
-revisions before approval and again after checkout. No new runner or
-cross-repository write token is needed for these public repositories.
-
-The runner needs the two local models and the tools used by `test-layer`
-and `test-decode`. The default tool environment is
-`~/Apple-Neural-Engine/.venv`; set repository variable `ASAHI_RTL_VENV`
-to override it with a trusted absolute path outside the Actions workspace.
-The `asahi-checkpoints-*` artifact contains only layer and decode reports.
-Check each `verified_reference_sha256` against the matching pinned JSON.
-
-Local rehearsal of FreeANE workflow `4770f5d` on the physical T8103 used
+The [local Asahi tests](#asahi-hardware) on the physical T8103 used
 isolated checkouts of RTL `df72b02`, runtime `2fb6952` and llama.cpp
 `7c36cef95`, with Verilator 5.046. Both SmolLM2 F16 and Qwen3.5 Q8_0
 matched the oracle on all eight greedy tokens (1,680 and 1,200 hardware
-submissions respectively). The workflow shell steps passed through both
-reference checks. GitHub approval and artifact upload remain untested.
+submissions respectively). Both reports matched every field in their
+pinned references. To repeat the checks after building both GGML backends,
+run `make test-models test-layer test-decode` from this repository.
 
 | SmolLM2 replay | Exact outputs | Tiles | Exact checkpoints | Remaining hardware submissions |
 |---|---:|---:|---:|---:|
@@ -450,7 +439,7 @@ still applies to experimental commands.
 
 ### SmolLM2 layer replay
 
-On the protected M1 host, provision `pyyaml` and `tqdm` in the Python
+On the local M1 host, provision `pyyaml` and `tqdm` in the Python
 environment for llama.cpp's `gguf-py` reader, build the shared HW backend
 as above, then run `make test-layer`. This captures the 32-token prefill
 for one greedy sample. For layer 0 it requires exactly one successful HW

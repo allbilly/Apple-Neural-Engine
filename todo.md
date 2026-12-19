@@ -1,27 +1,23 @@
 # FreeANE on base M1: remaining work
 
-Use Asahi for physical captures and hosted macOS for offline compilation.
-The [protected FreeANE runner and local Asahi results](docs/freeane.md#asahi-baseline-after-driver-rollback)
-are verified. Keep [experimental submissions disabled](docs/freeane.md#driver-compatibility-gate)
-until independently qualified. Driver development belongs in `ane_driver`.
+Run hardware tests locally on Asahi. [Model, layer and decode replay](docs/freeane.md#local-m1-replay)
+passed. Hosted macOS supplies offline compiler results. Keep
+[experimental submissions disabled](docs/freeane.md#driver-compatibility-gate)
+until independently qualified. Treat FreeANE and llama.cpp as dependencies.
 
-## P0 — Verify the next published revision
+## P0 — Review compiler output and regression CI after publication
 
 Integration pins: `allbilly/freeane` `2fb695284a5e3935ee5d0cda830c4332d1551bc6`
 and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 
-- [ ] Check the [x86 integration run](.github/workflows/freeane.yml) after
-  pushing `main`. Record its URL, three resolved SHAs, RTL/oracle replay,
-  F16 and Q8_0 results and positive RTL submissions.
 - [ ] Review the [hosted Apple compiler reports](.github/workflows/h13-compiler.yml)
   for the [42 additional H13 graphs](docs/freeane.md#additional-h13-compiler-probes).
   Compare all 12 matmul activation chains against their identity controls.
   Separate rejected graphs from decoded tasks. Inspect surfaces, strides,
   constants and BARs of successful candidates before hardware review.
-- [ ] Dispatch [Protected Asahi RTL replay](docs/freeane.md#reusing-the-protected-asahi-runner)
-  from `allbilly/freeane` on `main`. The complete local replay passed.
-  Record the approved run and compare the uploaded `asahi-checkpoints-*`
-  reference hashes with the local rehearsal.
+- [ ] Check this repository's [x86 integration run](.github/workflows/freeane.yml)
+  on `main`. Record the run URL, three resolved SHAs, RTL/oracle replay,
+  F16 and Q8_0 results and positive RTL submissions.
 
 ## P1 — Native numerical evidence
 
@@ -42,14 +38,11 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   words against the [measured square](docs/freeane.md#measured-m1-elementwise-square),
   check fallback correctness and benchmark before offloading.
 
-## P2 — Independent measurements
+## P2 — Internal timing
 
 - [ ] Obtain internal counters or traces separating DMA overlap, SRAM
   banking and tile stalls. [Driver timings](docs/freeane.md#base-m1-profiling-results)
   measure wall time through completion only.
-- [ ] Optional physical macOS cross-check: run the [paired comparison](docs/freeane.md#reproducing-the-physical-m1-comparison)
-  at the P0 pins. Archive the host details, linked/dynamic GGML cases,
-  A/B/A results, eight token IDs, placement and timings alongside Asahi.
 
 ## FPGA — tracked on `feat/fpga`
 
