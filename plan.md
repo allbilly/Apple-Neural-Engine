@@ -4,9 +4,17 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** Prepare [oracle batches](#oracle-batches) before further
-model fitting. Start locally with the affine batch below. T2 takes priority
-when a qualified width-64 path or independent capture becomes available.
+**Resume here:** All locally unblocked Phase 1 design and RTL work is complete:
+Batch A ([affine arithmetic](docs/freeane.md#layernorm-affine-arithmetic-batch-a),
+`rtl/m1/pe_affine.sv`, 49,152/49,152 exact), standalone ReLU
+(`rtl/m1/pe_relu.sv`, 65,536/65,536 exact), regional LayerNorm reduction
+(`rtl/m1/ln_regional.sv`, 256/256 rows exact), and the unified
+[H13 33-knot LUT engine](docs/freeane.md#h13-33-knot-lut-engine-sigmoid-and-gpt-2-tanh-gelu)
+(`rtl/m1/pe_sigmoid.sv`, 65,536/65,536 exact; `rtl/m1/gpt2_gelu.sv`,
+98,304/98,304 exact). All remaining oracle batches (B, C, D, E) wait on
+qualified execution paths, stage-exposing captures, or internal telemetry.
+T2 takes priority when a qualified width-64 path or independent capture
+becomes available.
 T3 [raw-word replay](docs/freeane.md#raw-exponent-31-and-signed-zero-probes)
 is complete for the two validated axis-2 programs. Check for independently
 qualified execution or new captures before extending to other geometries.
@@ -69,7 +77,7 @@ it does not authorize a new shape, descriptor or execution path.
 
 | Batch | Prepare together | When to collect |
 |---|---|---|
-| T5 · affine | Reuse archived GPT-2 unit-gain, zero-bias forward outputs as controls. Pack channel gains and biases to distinguish direct vs extended subnormal rounding and rounded product plus bias vs single rounding. Include both signs, midpoint neighbors, cancellation and identity channels. Reserve a second input layout. | Next local batch on validated `32×768` forward. Check that candidate predictions actually differ before replay. Scope findings to this graph; Whisper needs independent confirmation. |
+| T5 · affine | Captured on validated `32×768` forward ([discovery and holdout](docs/freeane.md#layernorm-affine-arithmetic-batch-a)). Scope findings to this graph; Whisper needs independent confirmation. | Complete (`49,152/49,152` words exact in Python and `rtl/m1/pe_affine.sv`). |
 | T2 · admission | Two rows, both fills. Prepare the 1,096-row follow-up offline. | Only after independent qualification. Stop after four submissions for review before expansion. |
 | T3 · reductions | [Generator](silicon/reduction.py): 240 cases, 139 shapes, 141 axis/shape pairs. Add explicit width-64 zero-padded versions of both width-48 orders and raw exceptional cases separately; preserve the existing corpus. | Per qualified geometry. Prioritize 48, padded 64 and 1025. |
 | T4 · lookup tables | [Generator](silicon/activation_probe.py): six operations × two modes × 65,536 encodings × two fills. Include matched matmul controls. | Collect each available mode independently. Classify chains separately; never fill a missing fused table from composition. |
@@ -88,6 +96,20 @@ it does not authorize a new shape, descriptor or execution path.
 4. Schedule another capture only for a new observable, a missing coverage
    class or a specific disagreement between surviving models. Do not wait
    for blocked batches to analyze completed ones.
+
+### Phase 1 vs Phase 2 split across remaining work
+
+Split all remaining plan and TODO work into **Phase 1 (difficult / design-heavy)**
+and **Phase 2 (mechanical / repetitive)**:
+
+| Area | Phase 1 — Difficult / design-heavy | Phase 2 — Mechanical / repetitive | Blocker |
+|---|---|---|---|
+| T2 · P1 | Offline qualification audit & 2-row admission protocol *(done)*. Driver/ABI qualification in `~/ane_driver` or independent T8103 capture review *(open)*. | Run 4-submission admission, then 1,096-row capture, archive & verify receipts. | No qualified T8103 path yet. |
+| T3 · P1 | 32-row axis-2 model & `sum32.sv` *(done)*. Supplemental padded-64 & raw-exceptional matrix [reduction_batch.py](silicon/reduction_batch.py) *(done)*. Reverse-engineer width-48/64/1025 arithmetic, generalized reduction RTL & GGML `SUM_ROWS` offload design *(open)*. | Capture 240 + 189 cases per qualified geometry, export Verilator vectors, run GGML latency/submission benchmarks. | Qualified native reduction paths. |
+| T4 · P1 | Descriptor inventory & paired/standalone contract *(done)*. H13 33-knot LUT engine [h13_lut.py](silicon/h13_lut.py) & `pe_sigmoid.sv` *(done)*. Derive compact RTL/models for SiLU, tanh, exact GELU, exp, erf, softplus & classify fused vs composed *(open)*. | `pe_relu.sv` *(done)*. Capture 6 ops × 2 modes × 65,536 × 2 fills + matched K=1/K=256 matmul controls, generate exhaustive Verilator LUT testbenches. | Qualified 6-op M1 execution paths. |
+| T5 · P1 | `pe_square.sv`, `ln_regional.sv`, Batch A affine (`pe_affine.sv`), `gpt2_gelu.sv`, stage specs [norm_probe.py](silicon/norm_probe.py) & [norm_stages.py](silicon/norm_stages.py) *(done)*. Separate variance vs `rsqrt`, resolve dense within-octet reduction, predict all 1,500 Whisper rows, native RMSNorm/softmax RTL *(open)*. | Batch A capture *(done)*. Import verified partial/full stage archives, run Verilator replay & fallback/offload benchmarks. | Stage-exposing paths / captures (dense search paused per checkpoint). |
+| T6 · P2 | Telemetry inventory & matched DMA/banking/tile matrix [timing_audit.py](silicon/timing_audit.py) *(done)*. Root-cause >64 MiB slowdown from counter traces *(open)*. | Collect matched counter/trace runs & compute `busy_overlap()`. | No ANE internal perf counters / tracepoints exposed. |
+| Phase C | Freeze RTL domains & GGML integration contracts per solved op *(done for 7 primitives; rest open)*. | Streaming/bubble/reset Verilator harnesses, GGML regressions, `pytest -q oracle/`, doc updates & close `todo.md` items. | Depends on T2–T6. |
 
 ## Phase A — completed preparation
 

@@ -1,8 +1,13 @@
 # FreeANE on base M1: remaining work
 
-Use the [oracle batches](plan.md#oracle-batches) for execution order and
-coverage. Next local batch: GPT-2 affine subnormal and bias rounding with
-held-out inputs. Keep the four-submission T2 admission check separate.
+Use the [oracle batches](plan.md#oracle-batches) and the
+[Phase 1 vs Phase 2 split](plan.md#phase-1-vs-phase-2-split-across-remaining-work)
+for execution order and coverage. Locally unblocked Phase 1 work is complete:
+Batch A GPT-2 affine (`49,152/49,152` exact in `rtl/m1/pe_affine.sv`),
+standalone ReLU (`65,536/65,536` in `rtl/m1/pe_relu.sv`), LayerNorm regional
+tree (`256/256` in `rtl/m1/ln_regional.sv`), and the H13 33-knot LUT engine
+(`rtl/m1/pe_sigmoid.sv` `65,536/65,536`, `rtl/m1/gpt2_gelu.sv` `98,304/98,304`).
+Keep the four-submission T2 admission check separate.
 
 Run hardware tests locally on Asahi. [Model, layer and decode replay](docs/freeane.md#local-m1-replay)
 passed. Hosted macOS supplies offline compiler results. Keep

@@ -3198,6 +3198,99 @@ Centers of ±RMS/2048 each missed 18,496 words. No observable center
 shift is needed. The witnesses cannot exclude offsets lost to rounding
 or directly identify the variance or rsqrt implementation.
 
+#### LayerNorm affine arithmetic (Batch A)
+
+Both frozen `32×768` affine layouts ran on the validated
+`layernorm_32_768_forward` program with full fixture, request, payload,
+input-preservation and dual-fill (`0x55`, `0xaa`) guards:
+
+```sh
+/home/asahi/ane/gpt2/.venv/bin/python -B -m silicon.layernorm_capture \
+  silicon/m1_layernorm_affine_discovery.npz --capture /home/asahi/ane --affine discovery
+/home/asahi/ane/gpt2/.venv/bin/python -B -m silicon.layernorm_capture \
+  silicon/m1_layernorm_affine_holdout.npz --capture /home/asahi/ane --affine holdout
+```
+
+| Split | Family | Plan SHA-256 | Output SHA-256 | Identity errors | `staged_extended_away` | `staged_extended_away_poszero` |
+|---|---|---|---|---:|---:|---:|
+| Discovery | `gpt2_ln_matched` | `3be46bafc887b6a7c934fb29af8940c2fc97efa92a2128dca8bea97aba419f21` | `0ec386ea302d4db596317ecff3bebb622009993c0c6018b3a6925b201be78535` | 0 / 3,072 | 19 / 24,576 | 0 / 24,576 (retrospective) |
+| Holdout | `gpt2_ln_equal_variance` | `81df99b2a401c3490bbda71d2a899335927d9377d97e3c53d32bd4dd6bc79d38` | `0bbf360fecb12d7253e6372cf286958e2007eb081270826c1d30541994e31e9a` | 0 / 3,072 | 4 / 24,576 | 0 / 24,576 (prospective) |
+
+Discovery separated all 10 pre-frozen models (`min_pair_differences = 668`).
+`staged_extended_away` had zero errors in every non-signed-zero block
+(`subnormal_gain`, `unrounded_folded`, `fusion_bias`, `stress`, and both
+identity controls) and 19 errors in `cancellation_sz`, all `0x8000`
+(`-0.0`) observed as `0x0000` (`+0.0`). Canonicalizing `-0.0 -> +0.0`
+matched all 24,576 discovery words and then prospectively matched all
+24,576 unseen holdout words (pre-frozen `staged_extended_away` had 4
+`-0.0 -> +0.0` differences; all other 9 models missed 382–3,560 words).
+Scope applies to `layernorm_32_768_forward`; Whisper needs independent
+confirmation.
+
+```text
+p = round_fp16_ties_away(round_11bit_ties_away(z_fp16 * gain))
+y = round_fp16_ties_away(p + bias)
+y = +0.0 if y == -0.0
+```
+
+#### Additional verified base-M1 RTL modules
+
+```sh
+make test-pe-affine test-pe-relu test-ln-regional test-pe-sigmoid test-gpt2-gelu
+```
+
+- [`rtl/m1/pe_affine.sv`](../rtl/m1/pe_affine.sv) — exact integer affine
+  datapath implementing the measured rule above; Verilator matches
+  `24,576/24,576` discovery and `24,576/24,576` holdout hardware words.
+- [`rtl/m1/pe_relu.sv`](../rtl/m1/pe_relu.sv) — measured standalone ReLU
+  (`x[15]` -> `0x0000`, `exp==31` -> `0x7c00`, else `x`); Verilator
+  matches `65,536/65,536` encodings from `silicon/m1_activations.npz`.
+- [`rtl/m1/ln_regional.sv`](../rtl/m1/ln_regional.sv) — exact integer
+  24-bit ties-away Tree 108578 plus exact `/768` ties-away packing;
+  Verilator matches `256/256` sparse/regional rows (representing
+  `0/196,608` archive output mismatches).
+
+#### H13 33-knot LUT engine: sigmoid and GPT-2 tanh-GELU
+
+Inspecting the reviewed base-M1 descriptor payloads in
+`~/ane/examples/sigmoid.py` and the `__KERN_0` segments of
+`gelu_32_3072_forward` and `softmax_12_32_forward` exposes a shared
+42-halfword H13 nonlinear LUT layout: clamp bounds `(x_lo, x_hi)`, clamp
+outputs `(y_lo, y_hi)`, 33 FP16 knots, linear tail slopes and intercepts
+`(s_lo, b_lo, s_hi, b_hi)`, and step exponent `shift`.
+
+Exact measured hardware arithmetic ([`silicon/h13_lut.py`](../silicon/h13_lut.py)):
+
+1. Exponent 31 (`±inf`, `±NaN`) maps to `y_lo` (negative) or `y_hi` (positive).
+2. `x <= x_lo` maps to `y_lo`; `x >= x_hi` maps to `y_hi`.
+3. Linear tails compute `round_fp16_ties_away(round_11bit_ties_away(x * slope) + intercept)`.
+4. Interior intervals index outward from zero (`u = |x| * 2^shift`,
+   `seg = floor(u)`, `frac = u - seg`), compute
+   `dy = round_fp16_ties_away(k1 - k0)`,
+   `delta = round_11bit_ties_away(frac * dy)` **without** subnormal
+   truncation before addition, and finish with
+   `y = round_fp16_ties_away(k0 + delta)`.
+
+Verified bit-exact results in Python and Verilator:
+
+- **Standalone M1 Sigmoid** ([`rtl/m1/pe_sigmoid.sv`](../rtl/m1/pe_sigmoid.sv)):
+  `65,536/65,536` exact against `silicon/m1_activations.npz['sigmoid']`,
+  including `x = -8.0` (`0xc800 -> 0x0d80`, left linear tail) and
+  `x = -7.50390625` (`0xc781 -> 0x1083`, unclamped 11-bit `delta` witness).
+- **GPT-2 tanh-GELU** ([`rtl/m1/gpt2_gelu.sv`](../rtl/m1/gpt2_gelu.sv)):
+  `98,304/98,304` exact against `silicon/m1_gpt2_epilogues.npz`
+  (`gelu_32_3072_forward`) using the exact 6-task HWX register order:
+  `t2 = x*x`, `t4 = (t2 * 0x29b9) * x`, `t6 = (x + t4) * 0x3a62`,
+  `t7 = tanh_lut(t6)` (odd-symmetric `[0, 4]` 33-knot LUT, `shift=3`),
+  `t8 = t7 + 1`, `t10 = (x * 0.5) * t8` (`-0.0 -> +0.0`).
+- **GPT-2 softmax `exp2` observation**: `softmax_12_32_forward` uses the
+  same 33-knot LUT on `[0, 1]` (`2^f`, `shift=5`) after scaling shifted
+  logits by `log2(e) = 0x3dc5`. Combining `h13_exp2` with `sum32` and
+  exact `1/sum` matches `348/384` rows (`11,172/12,288` words) bit-exact;
+  the remaining 36 rows (3 unique rows across 12 offsets) match `0/32`
+  errors when `inv_sum` shifts by `+1` ULP, isolating the remaining
+  difference to the built-in `PE=0x1000` reciprocal.
+
 #### Importing independent base M1 normalization traces
 
 ```sh
