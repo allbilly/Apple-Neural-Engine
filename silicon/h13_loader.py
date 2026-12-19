@@ -90,11 +90,19 @@ def audit(folder, pin, h):
     report.update(qualified=False, images=[])
     for i, count in enumerate(report['tasks_per_image']):
         status = folder/f'{i}.status.plist'
+        callback = folder/f'{i}.callback.plist'
         try:
             desc = json.loads((folder/f'{i}.json').read_bytes())
+            keys = []
+            if callback.exists():
+                keys = sorted(plistlib.loads(callback.read_bytes()))
+                if not status.exists() and {'ErrorList', 'NetworkStatusList'} <= set(keys):
+                    status = callback
             result = inspect(h, (folder/f'{i}.hwx').read_bytes(),
                              status.read_bytes() if status.exists() else None, count,
                              desc['tensor_descriptors'])
+            result['callback_keys'] = keys
+            result['port_metadata'] = status.name if status.exists() else None
         except (ValueError, KeyError, IndexError, TypeError, struct.error, plistlib.InvalidFileException) as exc:
             result = dict(issues=[f'loader rejected: {exc}'])
         report['images'].append(result)

@@ -1,4 +1,5 @@
 from collections import Counter
+import plistlib
 import struct
 from types import SimpleNamespace
 
@@ -71,3 +72,27 @@ def test_pinned_reader_and_compiler_status(tmp_path):
     (folder/'0.status.plist').unlink()
     with pytest.raises(ValueError, match='inventory'):
         h13_bundle.verify(folder, pin)
+
+
+@pytest.mark.parametrize('complete', [False, True])
+def test_callback_metadata(tmp_path, monkeypatch, complete):
+    raw = struct.pack('<III', 0, 0, 4)
+    callback = tmp_path/'model.hwx.callback.plist'
+    info = dict(ErrorList=[])
+    if complete:
+        info['NetworkStatusList'] = [{}]
+    callback.write_bytes(plistlib.dumps(info))
+    desc = dict(hwx_sha256=h13_bundle.digest(raw), task_descriptors=[{}],
+                task_decode_errors=0, tensor_descriptors=[])
+    folder = tmp_path/'sample'
+    pin = h13_bundle.export(folder, 'mil', b'', [('model.hwx', raw, desc)], tmp_path)
+    monkeypatch.setattr(h13_loader, 'inspect', lambda h, data, status, count, tensors:
+                        dict(metadata=status))
+    report = h13_loader.audit(folder, pin, None)
+    assert not report['qualified']
+    image, = report['images']
+    assert image['callback_keys'] == sorted(info)
+    assert image['metadata'] == (callback.read_bytes() if complete else None)
+    (folder/'0.callback.plist').write_bytes(b'changed')
+    with pytest.raises(ValueError, match='file hash'):
+        h13_loader.audit(folder, pin, None)

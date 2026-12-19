@@ -14,6 +14,7 @@ on:
       - silicon/h13_candidates.py
       - silicon/h13_bundle.py
       - silicon/h13_batch.py
+      - silicon/h13_bridge.mm
       - silicon/audit_h13.py
 permissions:
   contents: read
@@ -66,11 +67,10 @@ jobs:
         id: bridge
         shell: bash
         run: |
-          curl -fsSL https://raw.githubusercontent.com/joshuaswarren/ane-linux-experiments/a15bb23a87e0e4129f110c7c7d75948b999f593f/tools/ane-compile-hwx.mm -o build/bridge.mm
-          echo '55c6ae904e65c115066e980dcf92d4072f33dbc9acef71c151f30c5c69b610e8  build/bridge.mm' | shasum -a 256 -c -
+          shasum -a 256 silicon/h13_bridge.mm >> build/reports/environment.txt
           if ! xcrun clang++ -std=c++17 -fblocks -framework Foundation \
               -F/System/Library/PrivateFrameworks -framework ANECompiler \
-              build/bridge.mm -o build/ane-compile-hwx 2>build/reports/link.log; then
+              silicon/h13_bridge.mm -o build/ane-compile-hwx 2>build/reports/link.log; then
             cat build/reports/link.log
             echo "::error::Could not link the private Apple compiler on this runner"
             exit 1

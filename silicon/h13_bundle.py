@@ -24,9 +24,10 @@ def export(folder, mil, weights, images, output=None):
         files[f'{index}.hwx'] = raw
         files[f'{index}.json'] = encoded(decoded)
         if output is not None:
-            status = output/(source+'.status.plist')
-            if status.is_file():
-                files[f'{index}.status.plist'] = status.read_bytes()
+            for kind in ('status', 'callback'):
+                status = output/(source+f'.{kind}.plist')
+                if status.is_file():
+                    files[f'{index}.{kind}.plist'] = status.read_bytes()
     manifest = encoded(dict(schema=SCHEMA, case=folder.name, hardware_execution=False,
                             sources=sources, files={k: digest(v) for k, v in files.items()}))
     folder.mkdir(parents=True, exist_ok=False)
@@ -53,8 +54,9 @@ def verify(folder, reviewed_sha256):
     names = {'model.mil', 'weights.bin'}
     for i in range(len(m['sources'])):
         names.update((f'{i}.hwx', f'{i}.json'))
-        if f'{i}.status.plist' in m['files']:
-            names.add(f'{i}.status.plist')
+        for kind in ('status', 'callback'):
+            if f'{i}.{kind}.plist' in m['files']:
+                names.add(f'{i}.{kind}.plist')
     if names != set(m['files']) or names | {'manifest.json'} != {p.name for p in folder.iterdir()}:
         raise ValueError('bundle inventory')
     files = {name: (folder/name).read_bytes() for name in names}

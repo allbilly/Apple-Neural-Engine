@@ -820,9 +820,17 @@ and a 64-byte output stride. Keep the opposite Linux ANEC bindings separate.
 `D_inverse_c64` and `D_inverse_c512` both use a 628-byte task with register
 `0x8800 = 0`; neither directly tests GPT-2's `0x1000` reduction epilogue.
 
+[Run 50529672788](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50529672788)
+at `9e67bce` (ZIP SHA-256 `1d18e48642d0b918956fecb2e8c4c6bfb9cf268a647e11f2ff852e40447c5bed`)
+again had zero status plists. All 318 `__TEXT` segments and parsed loader
+structures matched the previous run, although every full HWX hash changed.
+Keep per-run hashes. The updated bridge records serializable callback
+fields separately. The auditor checks for `ErrorList` and `NetworkStatusList`
+before attempting to inspect port metadata from this source.
+
 [H13 offline compiler comparison](../.github/workflows/h13-compiler.yml)
 runs on macOS arm64 when the workflow or comparison code changes on `main`,
-or on manual dispatch. It uses a digest-checked Apple compiler bridge and
+or on manual dispatch. It uses a [repository-local compiler bridge](../silicon/h13_bridge.mm) and
 the pinned `mint_oracles` decoder. Inspect the environment, link log and
 three reference reports plus `candidates/` in `h13-compiler-<OS>-<SHA>`
 for `macos-26` (manual `compare_legacy` also runs `macos-15`).
