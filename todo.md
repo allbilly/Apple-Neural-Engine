@@ -1,6 +1,8 @@
 # FreeANE on base M1: remaining work
 
-See [plan.md](plan.md) for execution order, evidence requirements and blockers.
+Use the [oracle batches](plan.md#oracle-batches) for execution order and
+coverage. Next local batch: GPT-2 affine subnormal and bias rounding with
+held-out inputs. Keep the four-submission T2 admission check separate.
 
 Run hardware tests locally on Asahi. [Model, layer and decode replay](docs/freeane.md#local-m1-replay)
 passed. Hosted macOS supplies offline compiler results. Keep

@@ -4,8 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** T2 remains first when a qualified width-64 path or
-independent capture becomes available. T3 [raw-word replay](docs/freeane.md#raw-exponent-31-and-signed-zero-probes)
+**Resume here:** Prepare [oracle batches](#oracle-batches) before further
+model fitting. Start locally with the affine batch below. T2 takes priority
+when a qualified width-64 path or independent capture becomes available.
+T3 [raw-word replay](docs/freeane.md#raw-exponent-31-and-signed-zero-probes)
 is complete for the two validated axis-2 programs. Check for independently
 qualified execution or new captures before extending to other geometries.
 
@@ -59,7 +61,35 @@ an unresolved normalization stage. Keep Whisper evidence separate.
 | T5 · P1 | How do RMSNorm and softmax round and perform? | Whole-graph controls exist. Primitive and intermediate evidence remains incomplete. Depends on relevant T3 and T4 results. |
 | T6 · P2 | What causes DMA overlap, SRAM conflicts and tile stalls? | Independent of T2–T5. The slowdown above 64 MiB is reproducible; its cause remains unknown. |
 
-## Phase A — local work in order
+## Oracle batches
+
+Design independent cases together. Group acquisition by qualified program,
+geometry and observable outputs. A batch is a collection of unchanged requests;
+it does not authorize a new shape, descriptor or execution path.
+
+| Batch | Prepare together | When to collect |
+|---|---|---|
+| T5 · affine | Reuse archived GPT-2 unit-gain, zero-bias forward outputs as controls. Pack channel gains and biases to distinguish direct vs extended subnormal rounding and rounded product plus bias vs single rounding. Include both signs, midpoint neighbors, cancellation and identity channels. Reserve a second input layout. | Next local batch on validated `32×768` forward. Check that candidate predictions actually differ before replay. Scope findings to this graph; Whisper needs independent confirmation. |
+| T2 · admission | Two rows, both fills. Prepare the 1,096-row follow-up offline. | Only after independent qualification. Stop after four submissions for review before expansion. |
+| T3 · reductions | [Generator](silicon/reduction.py): 240 cases, 139 shapes, 141 axis/shape pairs. Add explicit width-64 zero-padded versions of both width-48 orders and raw exceptional cases separately; preserve the existing corpus. | Per qualified geometry. Prioritize 48, padded 64 and 1025. |
+| T4 · lookup tables | [Generator](silicon/activation_probe.py): six operations × two modes × 65,536 encodings × two fills. Include matched matmul controls. | Collect each available mode independently. Classify chains separately; never fill a missing fused table from composition. |
+| T5 · stages | [Generator](silicon/norm_probe.py): 16 inputs and 182 output arrays per fill. Separately request centered values, squared deviations, variance, epsilon-adjusted argument and rsqrt output for the existing order-sensitive LayerNorm pairs. | Import verified subsets as available. The existing RMSNorm corpus does not expose LayerNorm internals. |
+| T6 · timing | Prepare matched traffic, pitch and tile comparisons independently of numerical fitting. | Only with independent telemetry. |
+
+1. Inventory verified archives first. Freeze case IDs, input bytes, controls,
+   candidate predictions and a discovery/holdout split by **input family**.
+   Keep permutations, sign variants and both fills of a case together.
+2. Collect missing eligible cases with the existing guards. Save raw words,
+   provenance and both fills per case. Stop on safety or integrity failures;
+   preserve stable numerical surprises. Resume only from verified receipts.
+3. Analyze discovery data offline across the batch. Keep holdout outputs
+   unseen until predictions are frozen. Label fits to viewed data retrospective.
+   Run the relevant Python and RTL comparisons across all compatible archives.
+4. Schedule another capture only for a new observable, a missing coverage
+   class or a specific disagreement between surviving models. Do not wait
+   for blocked batches to analyze completed ones.
+
+## Phase A — completed preparation
 
 1. **T2: minimal capture (implemented, simulation only).** Separate mode in
    [anec_reduction.py](silicon/anec_reduction.py) and matching receipt validation.
