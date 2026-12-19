@@ -4,9 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** review supported timing sources and design targeted
-experiments (Phase A, step 6). Steps 1–5 passed offline tests; physical qualification
-remains separate.
+**Resume here:** review the Whisper scratch candidate in T5 for an exact
+validated replay and baseline fixture before any dual-fill submission.
+Phase A tooling and timing review are complete. T2 remains the highest
+hardware priority once a qualified width-64 path is available.
 Continue the local work below while native width-64 execution is unavailable.
 
 ## Scope and evidence
@@ -62,7 +63,7 @@ Continue the local work below while native width-64 execution is unavailable.
    Apple and reconstructed streams, lookup constants, arithmetic registers,
    strides, BARs, intermediate writes, termination and qualification per mode.
    Account for 628-byte tasks and mixed-size chains.
-6. **T6: review telemetry and design targeted tests.** Check supported
+6. **T6: review telemetry and design targeted tests ([completed review](docs/freeane.md#internal-timing-evidence-and-experiment-design)).** Check supported
    counters, task timestamps, tracepoints, existing driver profiling and
    published register research. Document what each source can establish.
 7. Run affected local tests and negative cases. Record unresolved questions

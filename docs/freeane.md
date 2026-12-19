@@ -351,6 +351,52 @@ submission counts on HW and ORACLE. The first prepared projection from
 each HW run is replayed through both simulators. Model weights and
 activations stay in a temporary private directory.
 
+### Internal timing evidence and experiment design
+
+`python3 -m silicon.timing_audit` reads sysfs and the archived timing CSV,
+then emits proposed shapes and required measurements. It opens no accelerator.
+On the baseline `7.1.13+` module (`1c5abd6718070306f325c2c1d5908556eb0d2334`)
+the profiling parameters were absent. Linux perf listed the two Apple CPU
+PMUs and breakpoint, kprobe, software, tracepoint and uprobe sources.
+No ANE PMU was listed. Tracefs `available_events` was permission-denied;
+the set of kernel tracepoints remains unknown.
+
+The standalone profiling source (`~/ane_driver/ane_tm.c` at `167f90a`)
+uses host `ktime_get_ns()` around enqueue, push, idle polling, IRQ drain and
+release. `tasks` copies the requested descriptor count. Both IRQ queues
+are drained after polling; `TM_IRQ_TMST` is read and discarded.
+`~/omarchy-ane` at `3da7be74`, `ane/src/ane_tm.c`, retains the last
+raw tick only, with unknown units. Neither interface provides a calibrated
+per-task timeline. No module swap or register access was performed.
+
+The [linear CSV](../silicon/m1_driver_timing.csv) has 1,000 successful
+four-task submissions. Drained `(irq0,irq1)` counts were `(3,5)` 996 times,
+`(2,4)` twice and `(3,4)` twice. Both last-submission records in
+[`pr3905-asahi-tiny-profiled-20261008.json`](https://github.com/allbilly/ane/blob/388a6e689c13ac64e3b7ce9c60b2bb941270c252/whisper/results/pr3905-asahi-tiny-profiled-20261008.json)
+also report `(3,5)` for **1,779 tasks**. These counts cannot identify task
+boundaries. That receipt explicitly lacks ANE clock and execution duration.
+
+#### Proposed matched experiments
+
+Use the pinned FreeANE `2fb6952` four-task linear path, M=32, one prepared
+submission per observation. Shapes below are `(N,K)`. Figures are logical
+FP16 surface sizes, excluding constants, scratch and repeated transfers.
+Verify actual descriptors, runtime revision, exact outputs and device
+placement before collecting data. Use the same bounded input pattern,
+alternate forward/reverse order, retain per-submit IDs and control clock,
+temperature and other clients. Reject dropped events or ambiguous clock
+wraps. Do not start these experiments until their required evidence exists.
+
+| Question | Matched controls | Required observation and decision |
+|---|---|---|
+| DMA overlap | `(3072,2048)`, `(1536,4096)`, `(4096,1536)` all use 12 MiB weights and 201,326,592 MACs. Input plus output changes from 320 to 352 KiB; the last two reverse direction mix. | Collect transfer byte counts and synchronized DMA/compute busy intervals for the same submission. `busy_overlap` unions each engine's half-open intervals before intersection. Simultaneous ticks above clock uncertainty establish overlap. Zero only supports serialization over completely observed intervals. |
+| SRAM banking | `(2048,2048)`, `(2016,2080)`, `(2080,2016)` keep input plus output at 256 KiB. The perturbed pair has identical work, 1/4096 below baseline. | Establish internal pitches and bank mapping independently. Compare conflict cycles per access at matched transfer volume and scheduling. Require the predicted conflict change to repeat on another pitch pair. External row alignment or a latency difference alone is inconclusive. |
+| Tile stalls | `(4064,1536)`, `(4096,1536)`, `(4128,1536)` have equal work increments. 4096 is a candidate boundary only. | First verify an actual tile transition. Capture ready, start and finish per tile and dependency or stall reasons. Compare ready-to-start gaps with the adjacent increments, separating DMA waits and compute occupancy. Recenter on a verified boundary if the schedule does not change. |
+
+The interval helper is tested with synthetic ticks only. Existing timing
+data supports none of these internal attributions. Keep T6 open until
+independent telemetry is available; avoid repeating the 64 MiB sweep.
+
 ### Driver submission and completion timing
 
 `make driver-timing` requires a profiling-enabled Asahi module. The
