@@ -3061,6 +3061,29 @@ python3 -m silicon.gpt2_epilogues silicon/m1_gpt2_epilogues.npz
 ~/ane/gpt2/.venv/bin/python -B -m silicon.gpt2_epilogues build/fresh-graphs.npz --capture ~/ane
 ```
 
+#### Softmax gradient axis-3 readout
+
+`python3 -m silicon.softmax_readout` verifies the [dual-fill T8103 capture](../silicon/m1_softmax_readout.npz).
+The validated `softmax_12_32_backward` program has three tasks and no
+external scratch. Its MIL computes `t0 * (t1 - sum(t0*t1, axis=3)) / 8`.
+Use synthetic `t0 = 8` and `t1 = x/8` with at least one zero in each
+32-element row. Negating the output at that lane gives an indirect
+numerical readout of the sum. Its zero sign is ambiguous.
+
+Before replay, freeze five sum predictions for 32 counting controls,
+32 impulses, 96 rotated cancellation triples and 224 seeded rows.
+Plan SHA-256: `222f81e90eb03de392cce5b466155c28cda3122a6ef9bd8975321831d212d1c2`.
+The fixture passed, commands and input bytes remained unchanged, output
+padding retained its fill, and both fills agreed on 12,288 words.
+The axis-2 model matched 384/384 inferred sums. Wide, forward serial,
+reverse serial and balanced pairwise sums missed 214, 221, 221 and 156
+rows respectively. A subsequent reconstruction rounding `t1 - predicted_sum`
+to FP16 ties away matched every output bit, including zero signs.
+
+This tests transfer to a 32-way axis-3 reduction inside a two-input
+gradient graph. It neither exposes the intermediate buffer directly
+nor qualifies standalone width-64 sum or forward softmax stages.
+
 #### Importing independent base M1 normalization traces
 
 ```sh

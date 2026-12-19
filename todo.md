@@ -21,7 +21,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   to the original width-48 cancellation orders and width 1025 once qualified.
   Check whether the measured eight-row grouping, rounding and overflow
   recovery and [exponent-31 behavior](docs/freeane.md#raw-exponent-31-and-signed-zero-probes)
-  generalize across shapes and axes. Require bit-exact
+  generalize across shapes and axes. The [softmax gradient readout](docs/freeane.md#softmax-gradient-axis-3-readout)
+  supports transfer to 384 inferred axis-3 sums at width 32. Require bit-exact
   native replay before enabling GGML `SUM_ROWS`; compare latency and
   submissions with projection-based sums.
 - [ ] [Capture standalone and fused activations](docs/freeane.md#exhaustive-fp16-activation-probes)

@@ -9,6 +9,11 @@ independent capture becomes available. T3 [raw-word replay](docs/freeane.md#raw-
 is complete for the two validated axis-2 programs. Check for independently
 qualified execution or new captures before extending to other geometries.
 
+The [softmax gradient readout](docs/freeane.md#softmax-gradient-axis-3-readout)
+matched 384 inferred width-32 axis-3 sums. Next assess whether the
+validated LayerNorm gradient can isolate a reciprocal scale using
+zero-centered inputs and paired upstream gradients.
+
 T5 checkpoint: [nested FP16 trees](docs/freeane.md#nested-fp16-segment-trees)
 match six overlap archives but at most 52/64 dense GPT-2 centers.
 Pause broad searches. Resume with a discriminating measurement tied to
