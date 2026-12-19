@@ -2860,6 +2860,55 @@ absolute RMSNorm and softmax differences were 0.00407 and 0.0000748.
 These offline experiments do not authorize fused offload. Fused execution,
 native reduction and FPGA timing remain unverified.
 
+### Linux ANE experiments: composed controls
+
+The [Parakeet receipt](https://github.com/joshuaswarren/ane-linux-experiments/blob/dc901d0346aefc5e65218d8d75205088fd451d84/receipts/2026-09-22-m1-host-feeder-levers/receipt.md#addendum-3-full-encoder-hwx-decoded-b-c--c-o-byte-source)
+points to `encoder-v10-tasks.ndjson` and `encoder-v10-softmax-ln-windows.json`.
+All 35 register maps agree with the 13,701-task stream on descriptor
+length. Task 335 reads and writes 375 rows of 2,048 bytes each. Tasks
+545 and 548 read 2,256,000 bytes each. None of the 35 maps contains
+the GPT-2 reduction reciprocal `0x3aaaaaab` at `0x880c`. These are
+descriptor records without intermediate tensor values. The receipt's
+operation labels alone cannot establish the reduction order.
+
+The [runtime](https://github.com/joshuaswarren/ane-linux-experiments/blob/dc901d0346aefc5e65218d8d75205088fd451d84/tools/softmax-runtime.py)
+and both encoder files have identical Git blobs at the local `a15bb23`
+and upstream `dc901d0` revisions. Reproduce the software comparison
+with the local checkout's `FakeElementwise` backend:
+
+```sh
+.venv/bin/python -B - <<'PY'
+import runpy
+from pathlib import Path
+import numpy as np
+
+d = runpy.run_path(str(Path.home()/'ane-linux-experiments/tools/test_softmax_runtime.py'))
+m, backend = d['MODULE'], d['FakeElementwise']
+f = backend()
+x = np.arange(65536, dtype='u2').view('f2')
+x = x[np.isfinite(x)]
+y = m.Activations(f).silu(x)
+z = x.astype('d')
+ref = (z*np.exp(-np.logaddexp(0, -z))).astype('f2')
+i = abs(y.astype('d')-ref).argmax()
+print(len(x), len(f.modes)*64//len(x), np.count_nonzero(y.view('H') != ref.view('H')))
+print(float(x[i]), float(y[i]), float(ref[i]))
+f = backend()
+scores = np.full(128, -64, 'f2')
+scores[0] = 0
+print(float(m.Softmax128(f)(scores)[0]), len(f.modes))
+PY
+```
+
+SiLU takes 74 elementwise calls per 64 lanes. Of 63,488 finite FP16
+patterns, 34,990 differ bitwise from the FP64 reference rounded to
+FP16. Clamping the exponential argument at −16 leaves a small positive
+sigmoid tail that multiplication by −65,504 amplifies to about −0.02342
+instead of −0. Softmax takes 129 calls for one 128-element row and
+returns 0.99951171875 for the leading probability here. These are
+NumPy FP16 results; neither test measures native M1 activation accuracy
+or device latency.
+
 ### Offline RMSNorm and softmax traces
 
 ```sh
