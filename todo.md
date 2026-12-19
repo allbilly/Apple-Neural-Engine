@@ -6,7 +6,8 @@ as the reference for each operation. See [build and replay instructions](docs/fr
 ## Execution order and blockers
 
 1. **P0: dispatch integration CI.** Confirm both dependency pins are readable
-   and record the hosted run URL and revision.
+   and record the hosted run URL and revision. Run the [macOS comparison](#base-m1-macos-and-asahi)
+   independently when a base M1 is available under macOS.
 2. **P1: obtain one native base-M1 sum trace.** First target a width-64
    one-input sum with known outputs, verified placement and both fills.
    Request the original probe and raw results, or use an existing M1 setup
@@ -71,6 +72,45 @@ requires environment approval.
 - [ ] Post the [base M1 findings](docs/issue-2-base-m1.md) to
   [upstream issue #2](https://github.com/123-code/Apple-Neural-Engine/issues/2).
   Record the comment URL here.
+
+### Base M1: macOS and Asahi
+
+- [x] Check existing evidence. [FreeANE run 50457494861](https://github.com/allbilly/freeane/actions/runs/50457494861)
+  passed the macOS 15 build and llama.cpp jobs at `ca5872efb`. Its hardware
+  job ran on `freeane-asahi`. The macOS hardware check remains open.
+- [ ] Use the same base M1 on both OSes if possible. Check out the two P0
+  revisions in clean directories. Record chip, OS build, compiler, commits
+  and model SHA-256. On native arm64 macOS install Command Line Tools and
+  follow [FreeANE CI](https://github.com/allbilly/freeane/blob/2fb695284a5e3935ee5d0cda830c4332d1551bc6/docs/ci.md).
+  Run `bash scripts/ci_build.sh`, then
+  `ctest --test-dir .ci/build -R '^hardware$' --no-tests=error --output-on-failure`.
+  For automation use
+  FreeANE's approved `freeane-macos` runner and verify the resolved SHAs.
+- [ ] Run `bash scripts/ci_llamacpp.sh /path/to/llama.cpp` from FreeANE on
+  both hosts. Keep Metal disabled. Require linked and dynamic GGML backends
+  to pass `MUL_MAT` with positive ANE submissions. Compare F16 and Q8_0 on
+  shared [supported shapes](https://github.com/allbilly/llama.cpp/blob/7c36cef952d9fbb9c6041d88e5c613237d904ddc/docs/backend/FreeANE.md#macos-experimental).
+  Record skipped shapes, fallback and compilation failures separately.
+- [ ] Replay identical inputs and weights, including a same-shape weight
+  change. Compare the public API's output bits against Asahi and the oracle
+  (raw probes are Linux/simulator only at this pin); report
+  mismatch counts and first differing words. Compare eight greedy SmolLM2
+  token IDs against CPU and across OSes with one prompt. Save `.ci/results/`,
+  input hashes, placement evidence and per-OS timings. Link both reports here.
+
+Prior M1 comparisons to reuse:
+
+- [mlx-ane-sd](https://github.com/allbilly/mlx-ane-sd/blob/0d6fba6/artifacts/m1-full-ane/README.md)
+  records macOS MIL and Asahi export checks against goldens. Keep executable
+  provenance separate: macOS rejected direct loading of the exports.
+- [Whisper](https://github.com/allbilly/ane/blob/ec00e48/whisper/docs/benchmark-asahi.md)
+  used byte-identical weights but offloaded different operations. Record
+  which layers ran on each device before comparing latency.
+- [Qwen3.5](https://github.com/allbilly/ane/blob/ec00e48/qwen35/macos-full-model.md)
+  reports different trace hashes. Verify input bytes before claiming parity.
+- [MIL compiler verification](https://github.com/allbilly/mil-hwx-compiler/blob/87e8db1/docs/VERIFICATION.md)
+  compares H13 descriptors across hosts. P1 still requires measured outputs
+  and placement evidence for the native reduction.
 
 ## P1 — Native reduction and activations
 
