@@ -4,10 +4,9 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** design controlled channel swaps in the qualified GPT-2
-geometry to distinguish contiguous and interleaved groups independently
-of the fitted rows. [Scaling before the merge](docs/freeane.md#gpt-2-scaling-before-the-four-group-merge)
-reached 24/32. Both leaders match row 6 but miss row 0. A single FP16
+**Resume here:** use the four [single-swap witnesses](docs/freeane.md#gpt-2-single-swap-capture)
+to prune candidate pairings and test remaining reduction orders jointly
+on both GPT-2 archives. Both previous 24/32 leaders failed. A single FP16
 total followed by descriptor scaling cannot produce channel 34.
 Keep GPT-2 and Whisper evidence separate. [Reciprocal placement](docs/freeane.md#whisper-reciprocal-placement)
 did not improve on 1,299/1,500 inferred centers.

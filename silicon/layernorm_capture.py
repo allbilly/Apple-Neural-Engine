@@ -24,15 +24,25 @@ META = dict(revision=REV, module=MODULE, hwx=GRAPHS[NAME], text=TEXT, bootstrap=
             constants=CONSTANTS, fixture=FIXTURE, baseline=BASELINE)
 
 
-def capture(path, root):
+def probe(swaps):
+    if swaps:
+        from silicon import layernorm_swaps
+        data = layernorm_swaps.design()
+        require(layernorm_swaps.fingerprint(data) == layernorm_swaps.PLAN, 'swap plan changed')
+    else:
+        data = design()
+        require(report(data)['input_sha256'] == INPUT, 'probe changed')
+    require(np.all(data['gain'] == 1) and np.all(data['bias'] == 0), 'affine changed')
+    return data
+
+
+def capture(path, root, swaps=False):
     require(not path.exists(), 'existing capture')
     a = replay_module(root)
     folder = a.ROOT/'aneforge/kernels'/NAME
     checked(folder/'hwx/model.hwx', GRAPHS[NAME])
     checked(folder/'fixture.npz', FIXTURE)
-    data = design()
-    require(report(data)['input_sha256'] == INPUT and np.all(data['gain'] == 1)
-            and np.all(data['bias'] == 0), 'probe changed')
+    data = probe(swaps)
     with (Path.home()/'ane.lock').open('a') as lock, np.load(folder/'fixture.npz') as fixture:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with closing(a.Backend()) as backend:
@@ -95,16 +105,22 @@ def cross_check(x, y, measured):
                 remaining_words=target[:, COUNT+2:].size)
 
 
-def verify(data):
+def verify(data, swaps=False):
     require(all(str(data[key]) == value for key, value in META.items())
             and np.array_equal(data['fills'], [85, 170]), 'provenance')
-    expected = design()
+    expected = probe(swaps)
     for key, value in expected.items():
         require(data[key].dtype == value.dtype and data[key].shape == value.shape
                 and data[key].tobytes() == value.tobytes(), key)
     pair = data['outputs']
     measured = readout(pair)
     digest = sha256(pair[0].tobytes()).hexdigest()
+    if swaps:
+        from silicon.layernorm_swaps import analyze, OUTPUT as swap_output
+        require(digest == swap_output, 'unexpected swap output')
+        return dict(output_sha256=digest, words=pair[0].size, measured=measured.tolist(),
+                    reconstruction=cross_check(expected['x'], pair[0], measured),
+                    **analyze(expected, measured, pair[0]))
     require(digest == OUTPUT, 'unexpected hardware output')
     scores = dict(zip(expected['names'].tolist(),
                       (expected['zero_channels'] == measured).sum(1).tolist()))
@@ -118,8 +134,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path)
     parser.add_argument('--capture', type=Path)
+    parser.add_argument('--swaps', action='store_true', help='use the pinned single-swap design')
     args = parser.parse_args()
     if args.capture:
-        capture(args.path, args.capture.resolve())
+        capture(args.path, args.capture.resolve(), args.swaps)
     with np.load(args.path) as data:
-        print(json.dumps(verify(data)))
+        print(json.dumps(verify(data, args.swaps)))

@@ -1663,6 +1663,51 @@ An independent scalar implementation reproduces the two prediction
 vectors. These are exploratory fits on 16 permutations and their mirrors.
 Neither reproduces the capture or establishes reciprocal placement.
 
+##### GPT-2 single-swap capture
+
+`python3 -m silicon.layernorm_swaps` regenerates the frozen input and
+prediction plan (`5c2d770dcaff3e1c084c06795d33819b51c8091cab3657be1d40da3917007052`).
+Seeds 501–504 each supply a fresh baseline, three swaps between channels
+192 apart, three 32 apart and one control swap. The first set exchanges
+operands of a commutative pair in the contiguous leader; the second
+does so in the interleaved leader. Each swap was selected to change
+the other leader's predicted center. Neither predicts a control shift.
+The first 65 channels, row mean and variance are unchanged within a set.
+
+The [physical archive](../silicon/m1_layernorm_swaps.npz) passed the
+original fixture, command, request, bootstrap and constant checks. Both
+fills agreed on all 24,576 words (output SHA-256
+`81409032540a029fff9718f1d6eaae7a9f76d8748f0ce5b081d81ca965fe7c23`).
+Verify offline with:
+
+```sh
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_swaps.npz --swaps
+```
+
+Four swaps moved the zero channel by one position. After undoing the
+swap on output, all other 24 rows matched their baselines bitwise,
+including all four controls. Row and channel indices start at zero.
+
+| Row | Channels exchanged | Zero channel | Changed words | Leader predicting invariance |
+|---|---|---|---:|---|
+| 4 | 99, 131 | 33 → 34 | 96 | Interleaved |
+| 21 | 100, 132 | 30 → 31 | 95 | Interleaved |
+| 22 | 106, 138 | 30 → 31 | 95 | Interleaved |
+| 26 | 420, 612 | 33 → 34 | 104 | Contiguous |
+
+The contiguous leader matched 8/32 positions and 17/28 signed shifts;
+the interleaved leader matched 9/32 and 13/28. Both specific models
+fail. These witnesses exclude direct commutative pairing of each listed
+pair before any position-dependent processing, assuming identical row
+execution. They do not rule out either memory layout in general.
+
+With centers inferred from zeros and scales fitted to channels 65 and
+66, the extended product model matches every word. Direct rounding misses
+16 words in rows 16–23. These repeat two signed products: the inferred
+scale `0x24bb` times `±3/1024` gives `±908.25` subnormal steps. Hardware
+returns magnitude 909, consistent with rounding to 908.5 then 909.
+This concerns the normalized output with identity gain and zero bias.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

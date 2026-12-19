@@ -34,7 +34,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   [nonzero-mean capture](docs/freeane.md#nonzero-mean-gpt-2-layernorm-capture)
   rejects all 18 frozen predictions. The [four-group study](docs/freeane.md#gpt-2-four-group-reduction-orders)
   rules out a single FP16 total before descriptor scaling. [Earlier scaling](docs/freeane.md#gpt-2-scaling-before-the-four-group-merge)
-  reaches 24/32 zero positions.
+  reaches 24/32 zero positions on the first fixture. Both leaders fail
+  [single-swap controls](docs/freeane.md#gpt-2-single-swap-capture).
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;
