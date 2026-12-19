@@ -6,6 +6,7 @@ import struct
 import pytest
 
 from silicon.audit_h13 import PACKETS, audit, decode, surface, sweep
+from silicon.compare_h13 import compare, probe
 from silicon.reconstruct_h13 import check_task, mutations, direct_layout
 
 
@@ -89,13 +90,18 @@ def test_surfaces():
     assert surface([1, 1, 1, 1], 2)['total_bytes'] == 64
 
 
-def test_packet_checks():
+def example_task():
     task = dict(header_words=['02000000'] + ['0']*7 + ['25024', '0'],
                 blocks={}, records=[], size_bytes=504)
     for addr, n in PACKETS:
         task['records'].append(dict(address=hex(addr), count=n, header=hex((n-1) << 26 | addr)))
         block = task['blocks'].setdefault(hex(addr & ~0x7ff), {'words': {}})
         block['words'].update({hex(addr+4*i): '0' for i in range(n)})
+    return task
+
+
+def test_packet_checks():
+    task = example_task()
     blob, regs, banks = decode(task, 0, 1)
     assert len(blob) == 504 and len(regs) == 108 and banks == [4, 5]
     task['header_words'][7] = '200'
@@ -105,6 +111,40 @@ def test_packet_checks():
     task['records'][0]['count'] += 1
     with pytest.raises(ValueError, match='packet'):
         decode(task, 0, 1)
+
+
+def test_h13_comparison():
+    ref = dict(task_descriptors=[example_task()], hwx_sha256='a'*64, program_descriptor={},
+               constant_section={'sha256': 'b'*64}, tensor_descriptors=[surface([1]*4, 2)])
+    actual = dict(json.loads(json.dumps(ref)), program_count=1, task_decode_errors=0)
+    assert compare(ref, actual)['task_identical']
+    actual['hwx_sha256'] = 'c'*64
+    actual['task_descriptors'][0]['header_words'][8] = '24025'
+    diff = compare(ref, actual)
+    assert not diff['bars_match'] and not diff['task_identical'] and not diff['hwx_identical']
+    assert not diff['register_changes'] and diff['surfaces_match']
+    actual['task_descriptors'][0]['blocks']['0x8800']['words']['0x880c'] = '3f800000'
+    actual['tensor_descriptors'][0]['strides'][2] = 2
+    diff = compare(ref, actual)
+    assert diff['register_changes'] == {'0x880c': [0, 0x3f800000]}
+    assert not diff['surfaces_match']
+
+
+def test_compiler_rejects_non_h13_output(monkeypatch):
+    import subprocess
+
+    def fake_run(args, **kwargs):
+        if args[0] == 'apple':
+            assert args[3] == 'h13'
+            args[2].mkdir()
+            (args[2]/'model.hwx').write_bytes(struct.pack('<III', 0xbeefface, 128, 7))
+        return subprocess.CompletedProcess(args, 0, '', '')
+
+    monkeypatch.setattr(subprocess, 'run', fake_run)
+    report = {}
+    with pytest.raises(ValueError, match='did not emit H13'):
+        probe({'mil': 'fixture'}, 'local', 'apple', None, report)
+    assert report['apple']['subtype'] == 7 and 'comparison' not in report
 
 
 def test_incomplete_sweep(tmp_path):

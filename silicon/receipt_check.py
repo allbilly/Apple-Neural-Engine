@@ -106,7 +106,7 @@ def inspect(exe, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', type=Path, default=Path.home()/'omarchy-ane')
-    parser.add_argument('--kmod', type=Path, default=Path.home()/'ane/kmod')
+    parser.add_argument('--kmod', type=Path, default=Path.home()/'ane_driver')
     args = parser.parse_args()
     root = args.runtime
     logs = root/'receipts'/RECEIPT/'out'

@@ -1,0 +1,71 @@
+name: H13 offline compiler comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/h13-compiler.yml
+      - silicon/compare_h13.py
+      - silicon/audit_h13.py
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: allbilly/mil-hwx-compiler
+          ref: 87e8db19b2b6ebdc8e9505095142c387d08e9c21
+          path: build/compiler
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: joshuaswarren/mil-hwx-compiler
+          ref: 6f46c6a4d1af617cb190de38f14e444a66f2448f
+          path: build/reference
+          sparse-checkout: research
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Record compiler environment
+        shell: bash
+        run: |
+          mkdir -p build/reports
+          {
+            echo "$ImageOS $ImageVersion $GITHUB_SHA"
+            uname -m
+            sw_vers
+            xcrun --show-sdk-version
+            xcrun clang++ --version
+            git -C build/compiler rev-parse HEAD
+            git -C build/reference rev-parse HEAD
+            defaults read /System/Library/PrivateFrameworks/ANECompiler.framework/Resources/Info CFBundleVersion || echo 'ANECompiler version unavailable'
+          } | tee build/reports/environment.txt
+          test "$(uname -m)" = arm64
+      - name: Build MIL compiler
+        run: make -C build/compiler -j3 build/mil-hwxc
+      - name: Build the offline Apple compiler bridge
+        shell: bash
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/joshuaswarren/ane-linux-experiments/a15bb23a87e0e4129f110c7c7d75948b999f593f/tools/ane-compile-hwx.mm -o build/bridge.mm
+          echo '55c6ae904e65c115066e980dcf92d4072f33dbc9acef71c151f30c5c69b610e8  build/bridge.mm' | shasum -a 256 -c -
+          if ! xcrun clang++ -std=c++17 -fblocks -framework Foundation \
+              -F/System/Library/PrivateFrameworks -framework ANECompiler \
+              build/bridge.mm -o build/ane-compile-hwx 2>build/reports/link.log; then
+            cat build/reports/link.log
+            echo "::error::Could not link the private Apple compiler on this runner"
+            exit 1
+          fi
+      - name: Compile identical MIL and compare with decoded H13 references
+        run: python -m silicon.compare_h13 build/reference build/compiler/build/mil-hwxc build/ane-compile-hwx build/reports
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: h13-compiler-${{ github.sha }}
+          path: build/reports/

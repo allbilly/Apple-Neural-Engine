@@ -250,7 +250,8 @@ Live FreeANE stage measurements still require the profiling module.
 
 #### Profiling module preflight
 
-On 2026-12-19 the October 7 `~/ane/kmod/ane.ko` had build ID
+The October 7 module is preserved at `~/ane_driver/previous-7.1.13+/ane.ko`
+after extracting `~/ane/kmod` into `~/ane_driver`. Its build ID was
 `126b615316a0a85be5e7f94dd1b6052bec0f03b1` and SHA-256
 `ea582d707f6dc353fab8caa17e9469e2b02322d4dc3dc41768797952c5105dfb`.
 The module file and `ane_tm.c` hashes matched the
@@ -263,6 +264,10 @@ The host ran `7.1.13+`, but `/lib/modules/7.1.13+/build` pointed to
 `include/config/kernel.release` and module `vermagic` before rebuilding.
 The two kernels used different `task_struct` stack-canary offsets (2424
 versus 2176 bytes). Do not overwrite the October binary using that tree.
+`make -C ~/ane_driver check-kernel` rejects this mismatch. The separate
+`KVER=7.3.4-401.asahi.fc44.aarch64+16k` build produced both modules for
+Fedora development headers only. The 10 smoke cases, 7,488 scaled outputs
+and 3,072 raw FP16 outputs passed on the existing loaded `7.1.13+` driver.
 
 An isolated reconstruction using Linux `ce9f2eba72c0` and the saved
 `7.1.13+` configuration matched the executable instruction bytes, but
@@ -488,6 +493,22 @@ these finite inputs in FP64 and rounds once to FP16. For issue #2 their
 predictions are `5116/4/4` and `5120/16/16`. These are hypotheses.
 No native H13 reduction measurement or validated descriptor is available.
 
+#### Hosted H13 compiler comparison
+
+[H13 offline compiler comparison](../.github/workflows/h13-compiler.yml)
+runs on macOS arm64 when the workflow or comparison code changes on `main`,
+or on manual dispatch. It uses a digest-checked Apple compiler bridge and
+the pinned `mint_oracles` decoder. Inspect the environment, link log and
+three JSON reports in `h13-compiler-<SHA>`. The probe rejects an emitted
+subtype other than 4, reports descriptor differences and never loads HWX
+on a device. Compare task bytes and individual fields even if container
+hashes differ.
+
+On Asahi, `allbilly/mil-hwx-compiler` at `87e8db1` reported
+`h13g.legalize.unsupported-graph` for all three reductions. The workflow
+records this as missing local coverage and still tests Apple's compiler.
+The reconstruction below uses a different compiler revision.
+
 #### H13 compiler probe audit
 
 ```sh
@@ -574,7 +595,7 @@ placement or numerical behavior. The report retains `hardware_approved=false`.
 
 With both package directories exported, run
 `python3 -m silicon.receipt_check > build/h13-receipts.json`. This requires
-the local `~/ane/kmod` headers and `~/omarchy-ane` Git history. Only
+the local `~/ane_driver` headers and `~/omarchy-ane` Git history. Only
 `DRM_IOCTL_VERSION` reaches the device. The checker builds the loader from
 `9765e6b4e773eaf7a96c8bac09fd37c5f022e79f`, the revision named by
 `receipts/2026-12-17-jwm1-m1-pipeline-crossover`. All 32 T8103 logs show

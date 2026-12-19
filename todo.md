@@ -26,16 +26,12 @@ independently. P1 needs measured results from a physical base M1 on either OS.
 
 ### Hosted macOS: compiler references
 
-- [ ] Add a compile-only GitHub Actions job on macOS arm64. Build a pinned
-  `allbilly/mil-hwx-compiler` and check whether Apple's `ANECompiler.framework`
-  can compile the same width-64 FP16 sum MIL offline with an explicit H13
-  target. Record runner image, SDK, compiler versions and actual target.
-  Report unavailable APIs or unsupported targets explicitly. Do not submit jobs
-  to an ANE or accept a different chip's output as an H13 reference.
-- [ ] If H13 works, repeat for mean and max. Save MIL and HWX hashes and
-  compare decoded tasks, strides, BAR bindings and register values with the
-  [H13 references](docs/freeane.md#h13-compiler-probe-audit). Record any
-  differences separately from physical numerical results.
+- [ ] Publish and verify the [offline macOS job](.github/workflows/h13-compiler.yml).
+  Record the run URL, runner and SDK versions, and whether Apple's private
+  compiler emits H13 subtype 4 for width-64 sum, mean and max.
+- [ ] Review the [compiler reports](docs/freeane.md#hosted-h13-compiler-comparison)
+  for task, stride, BAR and register differences. Track missing local compiler
+  schedules separately from Apple target availability.
 
 ### Physical base M1: macOS and Asahi
 
@@ -62,11 +58,10 @@ See [prior cross-platform measurements](docs/freeane.md#macos-and-asahi-comparis
 
 ## P1 — Native reduction and activations
 
-- [ ] Check whether an existing Asahi runtime can safely execute the exact
-  H13 sum package. Require reviewed driver and package identities, buffer
-  bounds, bindings and completion evidence before any local submission.
-  Profiling does not qualify new commands. If blocked, obtain a physical
-  macOS M1 trace or independent capture with `opt_probe.py` and vectors.
+- [ ] Obtain a physical M1 capture from a qualified Asahi setup, macOS or
+  the issue author. The [local driver gate](docs/freeane.md#driver-compatibility-gate)
+  rejects all current candidates. Require reviewed driver and package identities,
+  bounds, bindings and completion evidence before any experimental submission.
 - [ ] [Import a native H13 width-64 sum](docs/freeane.md#independent-width-64-sum-traces)
   for 64 ones and `[4096] + [1]*63`. Require one input, ANE placement,
   descriptor, reviewed hashes and raw outputs for both destination fills.
@@ -87,10 +82,10 @@ See [prior cross-platform measurements](docs/freeane.md#macos-and-asahi-comparis
 
 ## P2 — Timing and scheduling
 
-- [ ] Preserve the October 7 `~/ane/kmod/ane.ko`. Check its [provenance and
-  kernel compatibility](docs/freeane.md#profiling-module-preflight) before
-  testing. For a replacement build, recover matching kernel build artifacts
-  and compare against the original in a separate directory.
+- [ ] Recover matching `7.1.13+` build artifacts for a replacement build,
+  or select an existing compatible profiling module after the
+  [preflight](docs/freeane.md#profiling-module-preflight). Keep the October
+  binary intact. The Fedora 7.3.4 build cannot run on this kernel.
 - [ ] With administrator approval, exclusive access and a rollback plan,
   temporarily test a compatible profiling module with `profile_submit=1`
   and `poll_sleep_us=1`. Confirm loaded build ID, run `make test-hw` on
