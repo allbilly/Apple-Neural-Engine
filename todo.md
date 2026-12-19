@@ -44,6 +44,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   [Sparse anchor rotation](docs/freeane.md#sparse-anchor-rotation-and-group-exchange)
   confirmed a group 3 lane effect on aligned rows. [Boundary crossings](docs/freeane.md#sparse-octet-boundary-crossing)
   show relative alignment matters; the merge remains unresolved.
+  [Three distinct octets](docs/freeane.md#three-distinct-local-octets)
+  reject serial ties-away merges through 19 significant bits under the
+  tested reconstruction.
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;

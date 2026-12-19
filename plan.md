@@ -4,11 +4,11 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** test three distinct local octet indices and vary their
-order to see whether a separated residual survives before the large
-operands cancel. The [one-operand crossing](docs/freeane.md#sparse-octet-boundary-crossing)
-matched isolation on 32/32 signs; the aligned control still requires
-the group 3 lane effect.
+**Resume here:** design multiple small residuals in distinct octets to
+separate 20-bit serial accumulation from wider merges while keeping the
+combined response above the output rounding threshold. [Single residuals](docs/freeane.md#three-distinct-local-octets)
+survived every ordering down to one output step. Both serial directions
+at 20 bits matched the wide sum on these probes.
 The [alternative trees](docs/freeane.md#alternative-gpt-2-octet-trees)
 all failed original rows 0 or 4 or the seven swap comparisons. A single FP16
 total followed by descriptor scaling cannot produce channel 34.

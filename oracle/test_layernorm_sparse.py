@@ -1,4 +1,5 @@
 from pathlib import Path
+from itertools import permutations
 
 import numpy as np
 import pytest
@@ -6,6 +7,37 @@ import pytest
 from silicon.layernorm_capture import verify
 from silicon.layernorm_sparse import folded
 from silicon.whisper_center import half, scale
+
+
+@pytest.mark.parametrize('kind', ['distinct', 'precision'])
+def test_three_occupied_octets(kind):
+    path = Path(__file__).resolve().parents[1]/'silicon'/f'm1_layernorm_{kind}.npz'
+    with np.load(path) as data:
+        result = verify(data, sparse=kind)
+        x = data['x'].reshape(32, 768)
+        channels = data['channels']
+        assert np.all(channels//192 == [1, 2, 3])
+        assert np.all(channels % 8 == [7, 0, 0])
+        octets = channels % 192 // 8
+        assert np.all(np.diff(np.sort(octets, axis=1).astype(int), axis=1) > 0)
+        operands = x[np.arange(32)[:, None], channels]
+        assert np.all(operands[:, :2] == [64, -64])
+    assert result['mismatches']['wide']['words'] == 0
+    if kind == 'distinct':
+        for group in octets[:30].reshape(5, 6, 3):
+            assert set(map(tuple, group)) == set(permutations(group[0]))
+        assert result['scores'] == dict(wide=32, forward=12, reverse=10, adjacent=10,
+                                        butterfly=10, lanes2=10, lanes3=23, lanes4=20,
+                                        lanes6=27, lanes8=28, lanes12=28)
+        assert result['blank_bits'] == [0x8068]*32
+    else:
+        assert np.all(operands[:, 2].reshape(4, 8) == np.exp2(np.arange(-6, -14, -1)))
+        assert result['blank_bits'] == [0x8000+n for n in [104, 52, 26, 13, 6, 3, 2, 1]]*4
+        for direction, row in [('forward', 15), ('reverse', 31)]:
+            errors = result['mismatches']
+            assert all(errors[f'{direction}_{b}']['words'] for b in range(12, 19))
+            assert errors[f'{direction}_19'] == dict(words=765, rows=[row])
+            assert errors[f'{direction}_20']['words'] == 0
 
 
 @pytest.mark.parametrize('kind,archive', [('stride', 'sparse'), ('folded', 'folded')])

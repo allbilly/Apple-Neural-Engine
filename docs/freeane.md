@@ -1915,6 +1915,51 @@ deviation from the input population variance plus epsilon, and extended
 product rounding reproduces all 24,576 output words without a fitted
 gain. The center and gain remain inferred.
 
+##### Three distinct local octets
+
+```sh
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_distinct.npz --sparse distinct
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_precision.npz --sparse precision
+```
+
+Both guarded M1 captures passed the original fixture bitwise and retained
+the request and mapped payloads. Both destination fills agreed over all
+49,152 output words. Place +64, −64 and a positive residual at channels
+`199 + 8p`, `384 + 8n` and `576 + 8r` respectively. Each occupies a
+different local octet. The group and lane of each operand stay fixed.
+
+The [order sweep](../silicon/m1_layernorm_distinct.npz) uses all six
+permutations of each of `(0,1,2)`, `(1,2,3)`, `(3,4,8)`, `(7,8,16)`
+and `(0,12,23)`, followed by `(21,22,23)` and `(17,22,23)`.
+The residual `1/64` survived in all 32 rows: every zero-input channel
+returned `0x8068`. The frozen sign predictions scored as follows.
+
+| Merge of the 24 local octet totals | Matches / 32 |
+|---|---:|
+| Wide sum | 32 |
+| FP16 serial forward / reverse | 12 / 10 |
+| FP16 adjacent pairs / paired halves | 10 / 10 |
+| FP16 interleaved accumulators, then wide sum (2, 3, 4, 6, 8, 12 lanes) | 10, 23, 20, 27, 28, 28 |
+
+The [precision sweep](../silicon/m1_layernorm_precision.npz) uses
+`(p,n,r)` = `(0,1,2)`, `(1,2,0)`, `(2,1,0)` and `(1,0,2)`.
+Each set sweeps the residual from `2^-6` through `2^-13`. In every set
+the zero-input channels returned negative subnormals of magnitude
+104, 52, 26, 13, 6, 3, 2 and 1 FP16 subnormal steps. Both serial
+directions at 19 or 20 significant bits and the wide sum matched all
+32 frozen signs. At 18 bits each direction matched 30/32.
+
+Post-capture reconstruction uses the same input-derived gain and
+extended product rule as the crossing experiment. At 19 bits, adding
+`2^-13` to +64 is a tie. Rounding away leaves `2^-12` after cancellation.
+The predicted response is two steps instead of one on all 765 blank
+channels of row 15 (forward) or 31 (reverse). Only 20 bits among the
+tested 12–20 bit ties-away serial models reproduces every output word
+in both directions. The wide sum also reproduces all 49,152 words.
+This constrains those models given the assumed output arithmetic.
+It does not identify a physical accumulator width or distinguish a
+wider serial accumulator from an exact tree on these inputs.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

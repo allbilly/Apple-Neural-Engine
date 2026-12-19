@@ -1,5 +1,6 @@
 """Locate cancellation boundaries using the 384-byte group and 1536-byte row strides."""
 from hashlib import sha256
+from itertools import permutations
 import json
 
 import numpy as np
@@ -125,10 +126,77 @@ def crossing():
                 predictions=np.array(list(predictions.values()), 'i1'))
 
 
+TRIPLES = [(0, 1, 2), (1, 2, 3), (3, 4, 8), (7, 8, 16), (0, 12, 23)]
+
+
+def distinct():
+    """Permute octet indices only. Columns are +64, -64 and residual."""
+    x, gain, bias = vectors()
+    rows = x.reshape(32, 768)
+    rows.fill(0)
+    indices = [p for triple in TRIPLES for p in permutations(triple)]
+    indices.extend([(21, 22, 23), (17, 22, 23)])
+    channels = (np.array(indices)*8 + [199, 384, 576]).astype('<u2')
+    rows[np.arange(32)[:, None], channels] = [64, -64, 1/64]
+    terms = np.zeros((32, 24))
+    terms[np.arange(32)[:, None], indices] = [64, -64, 1/64]
+    predictions = {'wide': terms.sum(1)}
+    for name, seq in [('forward', terms), ('reverse', terms[:, ::-1])]:
+        acc = np.zeros(32)
+        for term in seq.T:
+            acc = half(acc+term)
+        predictions[name] = acc
+    for name, seq in [('adjacent', terms), ('butterfly', terms)]:
+        while seq.shape[1] > 1:
+            if seq.shape[1] % 2:
+                seq = np.pad(seq, ((0, 0), (0, 1)))
+            if name == 'adjacent':
+                seq = half(seq[:, ::2]+seq[:, 1::2])
+            else:
+                a, b = np.split(seq, 2, axis=1)
+                seq = half(a+b)
+        predictions[name] = seq[:, 0]
+    for lanes in (2, 3, 4, 6, 8, 12):
+        acc = np.zeros((32, lanes))
+        for chunk in np.split(terms, 24//lanes, axis=1):
+            acc = half(acc+chunk)
+        predictions[f'lanes{lanes}'] = acc.sum(1)
+    return dict(x=x, gain=gain, bias=bias, channels=channels, names=np.array(list(predictions)),
+                predictions=np.sign(list(predictions.values())).astype('i1'))
+
+
 CROSSING = '362527279baf9d9f37c92978ffcec541c48f976d7eaca78f5b69e08b96dbc1bb'
 CROSSING_OUTPUT = '971976dc7c8440166cf8f1ba793b9f537e87c4c872916174bbfc332a72a9ac9b'
 
+def precision():
+    """Compare cancellation first vs last, in both directions, with identical magnitudes."""
+    from silicon.whisper_accum import rounded
+    x, gain, bias = vectors()
+    rows = x.reshape(32, 768)
+    rows.fill(0)
+    indices = np.repeat([(0, 1, 2), (1, 2, 0), (2, 1, 0), (1, 0, 2)], 8, axis=0)
+    channels = (indices*8 + [199, 384, 576]).astype('<u2')
+    operands = np.tile([64., -64., 0.], (32, 1))
+    operands[:, 2] = np.tile(np.exp2(np.arange(-6, -14, -1)), 4)
+    rows[np.arange(32)[:, None], channels] = operands
+    terms = np.zeros((32, 3))
+    terms[np.arange(32)[:, None], indices] = operands
+    predictions = {'wide': terms.sum(1)}
+    for bits in range(12, 21):
+        for name, seq in [('forward', terms), ('reverse', terms[:, ::-1])]:
+            predictions[f'{name}_{bits}'] = rounded(rounded(seq[:, 0]+seq[:, 1], bits)+seq[:, 2], bits)
+    return dict(x=x, gain=gain, bias=bias, channels=channels, names=np.array(list(predictions)),
+                predictions=np.sign(list(predictions.values())).astype('i1'))
+
+
+DISTINCT = '91d2b92eaa6f270ce9bb395322d459c461e739a1ea437780c1e2539112fd1c26'
+DISTINCT_OUTPUT = '8cd051166a0563d6a619a4fb5e3b8621b55952d2e0ff4bc1396611b48453bd89'
+PRECISION = '4d25b9526125f7c35e2528f85f2aa156e165b430fbf4b5f2810f14529b9e784f'
+PRECISION_OUTPUT = 'ee9c574fa7572b6148ea0e3fa5a82e900150fb8a39878820c7d1878d6dc33860'
+
 PROBES = {
+    'precision': (precision, PRECISION, PRECISION_OUTPUT),
+    'distinct': (distinct, DISTINCT, DISTINCT_OUTPUT),
     'crossing': (crossing, CROSSING, CROSSING_OUTPUT),
     'stride': (design, PLAN, OUTPUT),
     'folded': (followup, FOLLOW, FOLLOW_OUTPUT),
@@ -141,6 +209,28 @@ def fingerprint(data):
     return sha256(b''.join(v.tobytes() for v in data.values())).hexdigest()
 
 
+def reconstruction(x, y):
+    """Post-capture magnitude comparison using an input-derived gain."""
+    from silicon.whisper_accum import rounded
+    from silicon.whisper_center import scale
+    rows = x.astype('d')
+    gain = half(1/np.sqrt(rows.var(1, keepdims=True)+1e-5))
+    terms = rows.reshape(32, 4, 24, 8).sum((1, 3))
+    require(np.all(np.count_nonzero(terms, axis=1) == 3), 'expected three occupied octets')
+    ordered = terms[terms != 0].reshape(32, 3)
+
+    def errors(total):
+        center = half(total[:, None]/768)
+        mismatch = scale(half(rows-center), gain) != y.view('<u2')
+        return dict(words=int(mismatch.sum()), rows=np.flatnonzero(mismatch.any(1)).tolist())
+
+    result = {'wide': errors(terms.sum(1))}
+    for bits in range(12, 21):
+        for name, (a, b, c) in [('forward', ordered.T), ('reverse', ordered.T[::-1])]:
+            result[f'{name}_{bits}'] = errors(rounded(rounded(a+b, bits)+c, bits))
+    return result
+
+
 def analyze(data, pair):
     require(pair.shape == (2, 1, 1, 32, 768) and pair.dtype == '<f2' and
             pair[0].tobytes() == pair[1].tobytes() and np.isfinite(pair).all(), 'dual-fill')
@@ -151,7 +241,10 @@ def analyze(data, pair):
             np.all(y[x == -64] < -19), 'invalid sparse response')
     signs = -np.sign(blank[:, 0]).astype(int)
     scores = dict(zip(data['names'].tolist(), (data['predictions'] == signs).sum(1).tolist()))
-    return dict(signs=signs.tolist(), blank_bits=blank[:, 0].view('<u2').tolist(), scores=scores)
+    result = dict(signs=signs.tolist(), blank_bits=blank[:, 0].view('<u2').tolist(), scores=scores)
+    if fingerprint(data) in (DISTINCT, PRECISION):
+        result['mismatches'] = reconstruction(x, y)
+    return result
 
 
 if __name__ == '__main__':
