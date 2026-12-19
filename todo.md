@@ -19,8 +19,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   Separate rejected graphs from decoded tasks. Inspect surfaces, strides,
   constants and BARs of successful candidates before hardware review.
 - [ ] Dispatch [Protected Asahi RTL replay](docs/freeane.md#reusing-the-protected-asahi-runner)
-  from `allbilly/freeane` on `main`. Record the approved run and verify
-  layer and decode checkpoint hashes in the `asahi-checkpoints-*` artifact.
+  from `allbilly/freeane` on `main`. The complete local replay passed.
+  Record the approved run and compare the uploaded `asahi-checkpoints-*`
+  reference hashes with the local rehearsal.
 
 ## P1 — Native numerical evidence
 

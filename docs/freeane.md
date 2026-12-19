@@ -254,6 +254,23 @@ to override it with a trusted absolute path outside the Actions workspace.
 The `asahi-checkpoints-*` artifact contains only layer and decode reports.
 Check each `verified_reference_sha256` against the matching pinned JSON.
 
+Local rehearsal of FreeANE workflow `4770f5d` on the physical T8103 used
+isolated checkouts of RTL `df72b02`, runtime `2fb6952` and llama.cpp
+`7c36cef95`, with Verilator 5.046. Both SmolLM2 F16 and Qwen3.5 Q8_0
+matched the oracle on all eight greedy tokens (1,680 and 1,200 hardware
+submissions respectively). The workflow shell steps passed through both
+reference checks. GitHub approval and artifact upload remain untested.
+
+| SmolLM2 replay | Exact outputs | Tiles | Exact checkpoints | Remaining hardware submissions |
+|---|---:|---:|---:|---:|
+| Layer 0 | 165,888 | 162 | 20 | 203 |
+| Eight-step decode | 5,952,192 | 38,880 | 4,816 | 0 |
+
+Verified SHA-256 of the pinned references:
+
+- `smollm2-layer0.json`: `a187f4b542acea0c6a9b9115827867101fd577509edec3e413702cf2f316450f`
+- `smollm2-decode.json`: `2e859794968bd377342562c8d197c6861cafb70ee0acbf537e0763887bd7d787`
+
 The [base M1 report](../silicon/m1-asahi-paired.json) records the two
 pinned revisions, host, compiler, matrix hashes and sampled IDs. Both the
 linked and dynamic backends passed 7 F16 and 9 Q8_0 cases with 31 device
