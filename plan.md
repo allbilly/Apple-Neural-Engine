@@ -4,10 +4,11 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** use the seven [Whisper mean counterexamples](docs/freeane.md#whisper-small-mean-hypotheses)
-to test alternative partial accumulation orders and precision. All 90
-grouping/scaling combinations failed these rows. Require agreement on
-all 1,500 inferred centers before accepting a mean model.
+**Resume here:** vary rounding inside the three-input sums of the
+Whisper reduction tree, including a single rounding after all three
+operands. The [partial accumulation study](docs/freeane.md#whisper-partial-accumulation-and-precision)
+kept those nodes fixed. No tested configuration matched more than three
+of seven counterexamples. Require agreement on all 1,500 inferred centers.
 The fitted replay matched all 1,056,000 words outside calibration.
 [Block 0](docs/freeane.md#residual-rounding-and-block-0-reuse) holds the
 final output. Only ties-away survived five nearest FP16 residual rules.

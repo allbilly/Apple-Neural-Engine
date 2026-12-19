@@ -1407,6 +1407,41 @@ for either pairing. The best cancellation score was 24/79. Rows 405,
 Six of these seven have large cancellation. No tested rule establishes
 the width-768 mean or transfers the axis-2 result to other geometries.
 
+##### Whisper partial accumulation and precision
+
+`python3 -m silicon.whisper_accum` tests the seven counterexamples above
+against two families of accumulation rules. Predictions use residual
+blocks 4 and 5. The targets are inferred FP16 centers from the same
+archive. The seven rows were selected for previous failures, so they
+serve as counterexamples, not an independent validation set.
+
+* **Serial accumulation:** form 96 eight-channel partials at strides
+  1, 2, 4, 8, 16 or 32. Assign them to 1, 2, 3, 4, 6, 8, 12, 16, 24
+  or 32 accumulators in contiguous groups or round-robin order. Test
+  both traversal directions. Round each addition to 11, 12, 13, 14,
+  15, 16, 18, 20 or 24 significant bits with ties away. Sum the lanes
+  in binary64, divide by 768 and round to FP16. All 2,052 configurations
+  were scored on all rows, counting the single-lane layout only once.
+* **Lane permutations:** enumerate 2,520 assignments to the `(3+3)+2`
+  tree after removing commutative duplicates. Test strides 1, 2, 4 and
+  8 and either no extra merge or an FP16 pair merge at distance 1, 2,
+  4, 8, 16 or 48. Screen all 70,560 configurations on the seven rows.
+  Rescore all 101 tied leaders on the complete archive.
+
+| Selection | Counterexamples / 7 | All rows / 1,500 | Cancellation / 79 |
+|---|---:|---:|---:|
+| Best serial overall | 0 | 1,299 | 14 |
+| Best serial on counterexamples | 3 | 630 | 9 |
+| Best serial on cancellation rows | 1 | 1,208 | 24 |
+| Best overall among rescored permutations | 3 | 1,265 | 21 |
+
+The overall serial leader adds four neighboring partials in forward
+order at 12 significant bits in each of 24 accumulators. It misses
+201 centers, including every original counterexample. No configuration
+passed even four of the seven. These results leave the accumulator
+precision unresolved. Both searches retain the initial FP16 tree;
+they do not test rounding during formation of its three-input sums.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads
