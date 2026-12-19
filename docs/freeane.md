@@ -1,5 +1,9 @@
 # Base M1 FreeANE linear verification
 
+Hosted simulation requires no ANE driver. See [driver scope and evidence
+requirements](freeane-driver-scope.md) for the hardware investigation and
+why kernel development is outside the current plan.
+
 The three checkouts are `Apple-Neural-Engine`, `freeane` and `llama.cpp`
 (`freeane` branch) in sibling directories. The standalone RTL smoke test
 only requires this checkout. Use Linux, Verilator 5.046, Tcl, a C++17
@@ -27,7 +31,7 @@ Neither establishes physical FPGA performance or native ANE reduction.
 
 Both workflows run on PRs to main and nightly at 03:17 UTC. The integration
 workflow runs bounded F16 and Q8_0 GGML checks on PRs and adds full
-runtime replay on schedule or dispatch. See `todo.md` for dependency pins.
+runtime replay on schedule or dispatch. See [the plan](../todo.md) for dependency pins.
 
 `test-m1` samples the recorded columns with random input stalls, a mid-stream
 reset, back-to-back dots and batch rollover. `test-runtime` builds the

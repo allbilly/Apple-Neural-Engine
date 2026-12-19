@@ -3,6 +3,10 @@
 Goal: catch llama.cpp regressions on ordinary Linux CI and use the Asahi M1
 as the reference for each operation. See [build and replay instructions](docs/freeane.md).
 
+Use existing drivers for validated workloads. Hosted CI and independent
+capture analysis can proceed without kernel development. See the
+[driver scope decision](docs/freeane-driver-scope.md).
+
 ## Verified locally
 
 - [x] Replay 7,488 scaled outputs and 3,072 raw FP16 outputs with zero
