@@ -31,7 +31,10 @@ Neither establishes physical FPGA performance or native ANE reduction.
 
 Both workflows run on PRs to main and nightly at 03:17 UTC. The integration
 workflow runs bounded F16 and Q8_0 GGML checks on PRs and adds full
-runtime replay on schedule or dispatch. See [the plan](../todo.md) for dependency pins.
+runtime replay on schedule or dispatch. The first hosted [CI run 50454898928](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50454898928)
+passed all simulation steps on x86 `ubuntu-24.04` at
+`c6cc424962b9d695a573fee8393f21b64941055b`. The integration workflow has
+not yet run; see [the plan](../todo.md) for dependency pins.
 
 `test-m1` samples the recorded columns with random input stalls, a mid-stream
 reset, back-to-back dots and batch rollover. `test-runtime` builds the

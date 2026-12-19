@@ -28,14 +28,19 @@ capture analysis can proceed without kernel development. See the
 
 ## P0 — Publish and run CI
 
-- [ ] Verify GitHub authentication and publish the reviewed revisions.
-  The `allbilly/freeane` remote is configured. Confirm that Actions can
-  read both dependencies at these locally tested revisions:
+- [x] Publish the reviewed CI commits. Local `main` and `origin/main` match
+  at `c6cc424962b9d695a573fee8393f21b64941055b`.
+- [x] Run hosted [CI run 50454898928](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50454898928)
+  on `c6cc424`. All steps passed on x86 `ubuntu-24.04`: oracle tests, RTL
+  lint, cocotb, M1/AXI replay, reduction comparison, board simulation,
+  bulk replay with injected failures and mock JTAG. Logs were uploaded as
+  an artifact.
+- [ ] Dispatch [integration CI](.github/workflows/freeane.yml) with the
+  reviewed revisions and confirm Actions can read both dependency
+  repositories. No integration run exists yet. Confirm the x86 Linux
+  runtime build, exact replay, GGML F16/Q8_0 and positive RTL submissions:
   - `allbilly/freeane`: `2fb695284a5e3935ee5d0cda830c4332d1551bc6`
   - `allbilly/llama.cpp` (`freeane`): `7c36cef952d9fbb9c6041d88e5c613237d904ddc`
-- [ ] Run [hosted CI](.github/workflows/ci.yml) and dispatch
-  [integration CI](.github/workflows/freeane.yml) with those SHAs.
-  Confirm the x86 Linux build, exact replay and positive RTL submissions.
 - [x] Add bounded GGML tests to PR CI with the public dependency pins.
 - [ ] Configure required reviewers on the `hardware` environment. Register
   a dedicated `self-hosted, ARM64, freeane-asahi` runner with access to
