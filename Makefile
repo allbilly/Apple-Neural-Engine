@@ -30,6 +30,8 @@ test-sum32:
 	python3 -m silicon.sum32 silicon/m1_sum32.npz --hex build/sum32.hex
 	python3 -m silicon.sum32 silicon/m1_sum32_extremes.npz --extremes --hex build/sum32-extremes.hex
 	python3 -m silicon.sum32 silicon/m1_sum32_merge.npz --precision --hex build/sum32-merge.hex
+	python3 -m silicon.sum32 silicon/m1_sum32_special.npz --special --hex build/sum32-special.hex
+	python3 -m silicon.sum32 silicon/m1_sum32_cancellation.npz --cancellation --hex build/sum32-cancellation.hex
 	python3 -m silicon.gpt2_scratch silicon/m1_gpt2_scratch.npz --hex build/sum32-scratch.hex
 	verilator --binary --timing -j $(JOBS) --Mdir build/sum32 --top-module sum32_tb sim/sum32_tb.sv rtl/m1/sum32.sv
 	build/sum32/Vsum32_tb

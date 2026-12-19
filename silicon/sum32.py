@@ -25,6 +25,20 @@ def predict(x):
     if x.dtype != '<f2' or x.ndim != 2 or x.shape[0] != 32 or not np.isfinite(x).all():
         raise ValueError('expected 32 rows of finite FP16')
 
+    return _reduce(x.astype('d'))
+
+
+def predict_raw(words):
+    """Candidate: exponent 31 maps to signed 65536 regardless of payload."""
+    if words.dtype != '<u2' or words.ndim != 2 or words.shape[0] != 32:
+        raise ValueError('expected 32 rows of raw FP16 words')
+    special_mask = (words & 0x7c00) == 0x7c00
+    values = np.where(special_mask, 0, words).astype('<u2').view('<f2').astype('d')
+    values[special_mask] = np.where(words[special_mask] & 0x8000, -65536., 65536.)
+    return _reduce(values).view('<u2')
+
+
+def _reduce(x):
     def add(left, right, bits=11):
         # Retain significant bits even above the FP16 exponent limit.
         # All finite inputs and intermediate sums lie on the 2^-24 grid.
@@ -32,7 +46,7 @@ def predict(x):
         step = np.exp2(np.maximum(-24, np.frexp(s)[1] - bits))
         return np.copysign(np.floor(np.abs(s)/step + 0.5)*step, s)
 
-    a, b, c, d, e, f, g, h = x.astype('d').reshape(4, 8, -1).transpose(1, 0, 2)
+    a, b, c, d, e, f, g, h = x.reshape(4, 8, -1).transpose(1, 0, 2)
     first = add(add(a, b), c)
     second = add(add(d, e), f)
     partials = add(add(first, second), add(g, h))
@@ -115,6 +129,47 @@ def precision(columns):
         yield f'merge{start}', x.copy()
 
 
+def special(columns):
+    """Raw FP16 encodings; never cast signaling NaNs through a float."""
+    cases = []
+    for i in range(32):
+        for base, word in [(0x8000, 0x8000), (0x8000, 0), (0, 0x8000),
+                           (0, 0x7c00), (0, 0xfc00), (0, 0x7c01), (0, 0xfe55)]:
+            v = np.full(32, base, '<u2')
+            v[i] = word
+            cases.append(v)
+        for a, b in [(0x7c00, 0xfc00), (0xfc00, 0x7c00), (0x7d23, 0xfe55),
+                     (0xfe55, 0x7d23), (0xfc00, 0x7fff)]:
+            for delta in (1, 8, 16):
+                v = np.zeros(32, '<u2')
+                v[i], v[(i+delta)%32] = a, b
+                cases.append(v)
+    for sign in (0, 0x8000):
+        for payload in range(1, 1024):
+            v = np.full(32, 0x3c00, '<u2')
+            v[payload % 32] = sign | 0x7c00 | payload
+            cases.append(v)
+    for start in range(0, len(cases), columns-64):
+        raw = np.zeros((32, columns), '<u2')
+        raw[:, :32] = np.eye(32, dtype='<u2')*0x3c00
+        raw[:, 32:64] = (np.arange(32)[:, None] < np.arange(1, 33))*0x3c00
+        batch = cases[start:start+columns-64]
+        raw[:, 64:64+len(batch)] = np.stack(batch, axis=1)
+        yield f'special{start}', raw.view('<f2')
+
+
+def cancellation(columns):
+    raw = next(special(columns))[1].view('<u2').copy()
+    raw[:, 64:] = 0
+    for j in range(columns-64):
+        i = j % 32
+        sign = ((j//32) % 2) << 15
+        delta = (1, 3, 8, 16, 24)[(j//64) % 5]
+        raw[i, 64+j] = sign | 0x7c00 | (0, 1, 511, 512, 1023)[(j//320) % 5]
+        raw[(i+delta)%32, 64+j] = (sign ^ 0x8000) | 0x7bff
+    yield 'cancel', raw.view('<f2')
+
+
 def replay_module(root):
     sys.dont_write_bytecode = True
     git = ['git', '-C', str(root)]
@@ -147,6 +202,25 @@ def capture(path, root, corpus=vectors):
                         sha256((folder/'hwx/model.hwx').read_bytes()).hexdigest() != digest):
                     raise ValueError('unreviewed program')
                 k = backend.program(name)
+                b = k.buffers
+                req = k.request
+                if (set(b) != {0, 2, 3, 4, 5} or k.scratch != [3] or
+                        [(p['bank'], p['shape']) for p in [*k.inputs, k.output]] !=
+                        [(4, (1, 1, 32, width)), (5, (1, 1, 1, width))] or
+                        (req.tsk_size, req.td_size, req.td_count, req.btsp_handle, req.pad) !=
+                        (32768, 504, 2, k.bootstrap.handle, 0) or
+                        list(req.handles) != [b[i].handle if i in b else 0 for i in range(32)]):
+                    raise ValueError('unexpected reduction request')
+
+                def snapshot():
+                    return bytes(req), b[0].map[:], b[2].map[:], k.bootstrap.map[:504]
+
+                baseline = snapshot()
+                if sha256(baseline[1][:32768]+baseline[3]).hexdigest() != {
+                    768: '06f3666047551006d8688318c07b44c791417887896dd217462ce2ed171da3e7',
+                    3072: 'ba5478cdc93617f04f9f91ed24f51bd5f30d033f3b0bed87c4751502ba948b7f',
+                }[width]:
+                    raise ValueError('unexpected mapped commands')
                 with np.load(folder/'fixture.npz') as fixture:
                     actual = k(fixture['input00']).astype('<f2')
                     if actual.tobytes() != fixture['output'].tobytes():
@@ -154,13 +228,21 @@ def capture(path, root, corpus=vectors):
                 data[f'hwx{width}'] = digest
                 output = k.buffers[k.output['bank']]
                 for label, x in corpus(width):
+                    if x.shape != (32, width) or x.dtype != '<f2':
+                        raise ValueError('invalid reduction input')
                     pair = []
                     for fill in data['fills']:
                         k.buffers[k.inputs[0]['bank']].write(x.tobytes())
                         for bank in k.scratch:
                             k.buffers[bank].write(bytes(k.buffers[bank].size))
                         output.write(bytes([fill])*output.size)
-                        asahi.ioctl(backend.fd, asahi.SUBMIT, k.request)
+                        if snapshot() != baseline or b[4].map[:x.nbytes] != x.tobytes():
+                            raise ValueError('pre-submit payload mismatch')
+                        if asahi.ioctl(backend.fd, asahi.SUBMIT, k.request) != 0:
+                            raise ValueError('submission failed')
+                        if (snapshot() != baseline or b[4].map[:x.nbytes] != x.tobytes() or
+                                output.map[2*width:] != bytes([fill])*(output.size-2*width)):
+                            raise ValueError('unexpected mapped write')
                         y = np.frombuffer(output.map, '<u2', count=width).copy()
                         if not np.array_equal(y[:64].view('<f2'), x[:, :64].sum(0)):
                             raise ValueError('lane control failed')
@@ -185,7 +267,8 @@ def checked(data, corpus=vectors):
             raw, pair = data[key+'_x'], data[key+'_y']
             if (raw.dtype != '<u2' or not np.array_equal(raw, x.view('<u2')) or
                     pair.dtype != '<u2' or pair.shape != (2, width) or
-                    not np.array_equal(*pair)):
+                    not np.array_equal(*pair) or
+                    not np.array_equal(pair[0, :64], x[:, :64].sum(0).view('<u2'))):
                 raise ValueError(f'invalid inputs or fills: {key}')
             yield key, x, pair[0]
 
@@ -197,9 +280,13 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--extremes', action='store_true')
     mode.add_argument('--precision', action='store_true')
+    mode.add_argument('--special', action='store_true')
+    mode.add_argument('--cancellation', action='store_true')
     parser.add_argument('--hex', type=Path, help='export hardware vectors for Verilator')
     args = parser.parse_args()
     corpus = precision if args.precision else extremes if args.extremes else vectors
+    if args.special or args.cancellation:
+        corpus = special if args.special else cancellation
     if args.capture:
         if args.archive.exists():
             parser.error('choose a fresh output path')
@@ -207,7 +294,8 @@ def main():
     rows = []
     with np.load(args.archive) as data:
         for key, x, y in checked(data, corpus):
-            if not np.array_equal(predict(x).view('<u2'), y):
+            predicted = predict_raw(x.view('<u2')) if corpus in (special, cancellation) else predict(x).view('<u2')
+            if not np.array_equal(predicted, y):
                 raise ValueError(f'prediction mismatch: {key}')
             rows.append(np.column_stack((x.view('<u2')[::-1].T, y)))
     print(sum(map(len, rows)), 'M1 outputs exact across both fills')

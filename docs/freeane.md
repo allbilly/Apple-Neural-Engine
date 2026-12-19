@@ -1072,8 +1072,41 @@ were `0xfc00`. For the following examples all unlisted rows are zero:
 The within-group recovery is consistent with rounding 65520 to 65536
 before cancellation. Converting that intermediate directly to FP16
 would lose the recovery. The model applies the FP16 overflow limit at
-the final conversion only. The physical exponent width and behavior
-for nonfinite inputs remain unknown.
+the final conversion only. The physical exponent width remains unknown.
+
+#### Raw exponent-31 and signed-zero probes
+
+```sh
+python3 -m silicon.sum32 silicon/m1_sum32_special.npz --special
+python3 -m silicon.sum32 silicon/m1_sum32_cancellation.npz --cancellation
+make test-sum32
+```
+
+The two pinned axis-2 programs (768 and 3072 columns) passed their
+original fixtures before each experiment. The [initial sweep](../silicon/m1_sum32_special.npz)
+and [holdout](../silicon/m1_sum32_cancellation.npz) used 14 probe submissions
+plus four fixture checks. The raw path writes FP16 bytes and compares
+unsigned 16-bit output words. Checks cover request and mapped command
+stability, input preservation, output padding, 64 controls per batch
+and agreement between `0x55` and `0xaa` fills. The finite-only Python
+`predict` interface remains strict; `predict_raw` accepts integer words.
+
+* All-negative zero and mixed signed zeros returned `0x0000`. Single
+  infinities retained sign; opposite infinities cancelled to positive zero.
+* Each of the 2,046 signed FP16 NaN encodings was placed among 31 ones
+  in each geometry. Positive NaNs gave `0x7c00`, negative NaNs `0xfbff`.
+  This is consistent with replacing every exponent-31 input by signed
+  65,536 before the measured tree, discarding its payload.
+* The frozen holdout paired infinity or a representative NaN with the
+  opposite signed 65,504 at offsets 1, 3, 8, 16 and 24 modulo 32.
+  All 1,856 positive and 1,856 negative cases returned exactly +32
+  and −32 respectively. Counts include repeated placements. SHA-256
+  of inputs and predictions in program order:
+  `0d315b3281ff38d901fff63a8d6d437c6922c1155f5f7f7124e6e05338fa775e`.
+
+Python and RTL matched all 9,984 new words including controls and
+padding columns. This is graph-level evidence for these two programs;
+other reduction axes and the physical point of conversion remain open.
 
 The [merge probes](../silicon/m1_sum32_merge.npz) put an operand at the
 start of each eight-row group and permute large, small and cancelling

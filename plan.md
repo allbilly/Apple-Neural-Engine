@@ -5,10 +5,9 @@ Keep measurements and reproduction commands in [the research guide](docs/freeane
 Update this plan when a result changes the next experiment or removes a blocker.
 
 **Resume here:** T2 remains first when a qualified width-64 path or
-independent capture becomes available. While blocked, check T3 coverage
-of signed zero, infinities and NaN payloads on the validated 32-row
-axis-2 program. Review raw-word handling and capture guards before any
-new replay. Keep the finite-input regression intact.
+independent capture becomes available. T3 [raw-word replay](docs/freeane.md#raw-exponent-31-and-signed-zero-probes)
+is complete for the two validated axis-2 programs. Check for independently
+qualified execution or new captures before extending to other geometries.
 
 T5 checkpoint: [nested FP16 trees](docs/freeane.md#nested-fp16-segment-trees)
 match six overlap archives but at most 52/64 dense GPT-2 centers.
@@ -46,7 +45,7 @@ an unresolved normalization stage. Keep Whisper evidence separate.
 |---|---|---|
 | T1 · P0 | How does Apple compile matmul plus activation? | Complete. [Run 50500212939](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50500212939) decoded 42/42 graphs on each OS. Both widths retained matmul for five lookup operations; softplus used more tasks. Physical fusion remains a T4 question. |
 | T2 · P1 | What does native width-64 sum return? | Highest hardware priority. No qualified one-input axis-3 path or independently reviewed T8103 capture yet. |
-| T3 · P1 | Which reduction arithmetic generalizes? | [32-row axis-2 model](docs/freeane.md#measured-axis-2-sum-over-32-rows): Python and RTL match 55,296 finite-input outputs. Other axes, widths and nonfinite inputs remain open. |
+| T3 · P1 | Which reduction arithmetic generalizes? | [32-row axis-2 model](docs/freeane.md#measured-axis-2-sum-over-32-rows): Python and RTL match 55,296 finite-input and 9,984 raw-probe outputs. Other axes and widths remain open. |
 | T4 · P1 | How do standalone and fused activations differ? | Compiler comparisons and physical controls exist. Six exhaustive operation-specific comparisons remain open. |
 | T5 · P1 | How do RMSNorm and softmax round and perform? | Whole-graph controls exist. Primitive and intermediate evidence remains incomplete. Depends on relevant T3 and T4 results. |
 | T6 · P2 | What causes DMA overlap, SRAM conflicts and tile stalls? | Independent of T2–T5. The slowdown above 64 MiB is reproducible; its cause remains unknown. |

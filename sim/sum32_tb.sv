@@ -23,6 +23,8 @@ module sum32_tb;
         replay("build/sum32.hex", 34560);
         replay("build/sum32-extremes.hex", 3840);
         replay("build/sum32-merge.hex", 5376);
+        replay("build/sum32-special.hex", 6144);
+        replay("build/sum32-cancellation.hex", 3840);
         replay("build/sum32-scratch.hex", 11520);
         $finish;
     end

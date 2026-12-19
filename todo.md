@@ -20,8 +20,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 - [ ] Extend the [measured 32-row axis-2 model](docs/freeane.md#measured-axis-2-sum-over-32-rows)
   to the original width-48 cancellation orders and width 1025 once qualified.
   Check whether the measured eight-row grouping, rounding and overflow
-  recovery generalize across shapes and axes. Check signed zero, infinities
-  and NaN payloads on the validated 32-row path. Require bit-exact
+  recovery and [exponent-31 behavior](docs/freeane.md#raw-exponent-31-and-signed-zero-probes)
+  generalize across shapes and axes. Require bit-exact
   native replay before enabling GGML `SUM_ROWS`; compare latency and
   submissions with projection-based sums.
 - [ ] [Capture standalone and fused activations](docs/freeane.md#exhaustive-fp16-activation-probes)

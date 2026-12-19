@@ -1,10 +1,11 @@
-// Numerical reference for axis-2 GPT-2 sums of finite FP16 inputs.
+// Numerical reference for axis-2 GPT-2 sums of raw FP16 words.
 // Exact integer units of 2^-24. This does not model timing or physical widths.
 module sum32(input logic [511:0] x, output logic [15:0] y);
-    // 32 * 65504 in grid units needs 45 magnitude bits, plus sign and guard.
+    // 32 * 65536 in grid units needs 46 magnitude bits plus sign.
     typedef logic signed [46:0] grid;
     function automatic grid unpack_half(input logic [15:0] v);
         grid mag;
+        if (&v[14:10]) return v[15] ? -(47'sd1 <<< 40) : (47'sd1 <<< 40);
         mag = grid'({|v[14:10], v[9:0]});
         if (|v[14:10]) mag = mag <<< (v[14:10]-1);
         return v[15] ? -mag : mag;
