@@ -1192,13 +1192,53 @@ channel 152, `0x83d3` predicted versus `0x83d4` measured. The exact
 product is `-979.34375 * 2^-24`. Rounding first to 11 significant bits
 with extended exponent range, then to FP16, matches all 576,000 words.
 This hypothesis was selected on this fixture and needs independent
-validation. The remaining stable scratch is unclassified. This capture
+validation on a discriminating subnormal. This capture
 does not isolate mean, variance, rsqrt, RMSNorm or softmax probabilities.
 
 ```sh
 python3 -m silicon.whisper_scratch silicon/m1_whisper_scratch.npz
 # Optional on the pinned Asahi setup, with the original external checkpoint:
 python3 -B -m silicon.whisper_scratch build/whisper-repeat.npz --capture ~/ane
+```
+
+#### Whisper base validation and scratch regions
+
+The [base capture](../silicon/m1_whisper_base_scratch.npz) uses a different
+checkpoint, 512 channels and 3,434 tasks, still with zero mel. All five
+reconstructed payloads matched the pinned Asahi base receipt. The baseline
+and both fills matched the macOS reference and all 23 archived Asahi samples
+(`d4e427c9dee2219036c78a38ab161d0d922e9343dc0aa6867456571bdd0f2a80`).
+The original request, command and bootstrap checks passed. BAR 3 retained
+4,784,256 stable words and 24,448 untouched words. The unchanged tiny
+reconstruction matched all 768,000 outputs with the base affine constants
+at `0xc000`. Direct FP16 storage also matched every word. This confirms
+the layout and affine calculation across widths but does not distinguish
+the two product rounding rules.
+
+Scratch offsets below are half-open FP16 word ranges. Let `N = 1500*width`.
+The second block `[N,2N)` remains unidentified in both models. For the
+following candidate regions every word occurs in the corresponding archived
+M2 standalone output set, including nonzero values. The indicated tasks
+have matching 128-byte H13 lookup prefixes in the coefficient payload.
+
+| Model | Candidate | Words | Distinct words | Task indices |
+|---|---|---:|---:|---|
+| tiny | GELU `[2N,6N)` | 2,304,000 | 12,199 | 1752, 1753 |
+| base | GELU `[2N,6N)` | 3,072,000 | 10,737 | 3405–3407 |
+| tiny | exp `[6N,3910272)` | 454,272 | 3,176 | 931, 1660 |
+| base | exp `[6N,4784256)` | 176,256 | 3,334 | 3313 |
+
+Tiny's last 96,000 stable words remain unidentified. The candidate ranges
+are exploratory: the tiny exp boundary coincides with the first word outside
+the reference set. Buffer reuse and missing input pairs prevent attributing
+every word to a particular task or validating a transfer function.
+
+```sh
+python3 -m silicon.whisper_scratch silicon/m1_whisper_base_scratch.npz
+PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_base_scratch.npz \
+  --payloads ~/ane/whisper/build/pr3905-asahi-base-20261008/payloads
+# Optional pinned physical replay:
+python3 -B -m silicon.whisper_scratch build/base-repeat.npz --model base --capture ~/ane
 ```
 
 #### GPT-2 scratch visibility

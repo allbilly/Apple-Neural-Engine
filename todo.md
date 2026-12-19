@@ -32,8 +32,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   for native mean, max, rsqrt, RMSNorm and softmax. [GPT-2 graph outputs](docs/freeane.md#measured-gpt-2-graph-outputs)
   cover 32-way softmax and zero-mean LayerNorm. The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
-  the [Whisper pre-affine LayerNorm model](docs/freeane.md#whisper-tiny-final-layernorm-scratch-capture)
-  on independent data. [GPT-2 prefill](docs/freeane.md#gpt-2-prefill-attention-scratch-capture)
+  the product rounding rule with discriminating subnormals;
+  [Whisper base](docs/freeane.md#whisper-base-validation-and-scratch-regions)
+  matched both rules. [GPT-2 prefill](docs/freeane.md#gpt-2-prefill-attention-scratch-capture)
   exposed only Q and V. Obtain independently captured
   stages or qualified graphs with explicit stage outputs. Compare intermediate
   words against the [measured square](docs/freeane.md#measured-m1-elementwise-square),
