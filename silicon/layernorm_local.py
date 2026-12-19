@@ -14,6 +14,33 @@ from silicon.whisper_center import half
 KINDS = ('stride', 'folded', 'rotated', 'translated', 'crossing')
 
 
+def boundary():
+    """Move a small operand relative to two cancelling anchors in one local octet."""
+    from silicon.layernorm_design import vectors
+    cases = [(3, 22, range(12, 20)), (18, 4, range(24, 32)),
+             (0, 15, range(1, 9)), (16, 29, range(17, 25))]
+    slots = np.array([(p, n, r) for p, n, sweep in cases for r in sweep])
+    channels = (192*(slots//8)+8*11+slots%8).astype('<u2')
+    x, gain, bias = vectors()
+    rows = x.reshape(32, 768)
+    rows.fill(0)
+    rows[np.arange(32)[:, None], channels] = [64, -64, 1/64]
+    # +64 + 1/32 rounds up; -64 + 1/32 is exactly representable.
+    rows[np.arange(8), channels[:8, 2]] = 1/32
+    v = rows.astype('d').reshape(-1, 4, 24, 8).transpose(0, 2, 1, 3).reshape(-1, 32)
+    models = {'wide': v.sum(1)}
+    for i, j in [(16, 30), (15, 30), (17, 30), (16, 29), (16, 31)]:
+        a, b, c = (half(t.sum(1)) for t in np.split(v, [i, j], axis=1))
+        models[f'split_{i}_{j}'] = half(half(a+b)+c)
+    for size in (2, 4, 8):
+        models[f'block_{size}'] = half(v.reshape(len(v), -1, size).sum(2)).sum(1)
+    centers = np.stack([shared(s.reshape(32, 24)) for s in models.values()])
+    g = half(1/np.sqrt(rows.astype('d').var(1, keepdims=True)+1e-5))
+    predictions = output(half(rows.astype('d')-centers[:, :, None]), g, True).view('<u2')
+    return dict(x=x, gain=gain, bias=bias, channels=channels, names=np.array(list(models)),
+                centers=centers.astype('<f2'), predictions=predictions)
+
+
 def inputs():
     xs, ys = [], []
     for kind in KINDS:

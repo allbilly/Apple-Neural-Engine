@@ -10,6 +10,7 @@ from silicon.layernorm_design import vectors
 from silicon.layernorm_irregular import design as irregular
 from silicon.layernorm_pairs import design as pairs, regions
 from silicon.layernorm_regional import holdout
+from silicon.layernorm_local import boundary
 from silicon.whisper_center import half
 
 PLAN = 'db7193b9caeb102790b40c0f8e3e518543e657af7c0c4d6515aef8380a97bd0a'
@@ -261,7 +262,11 @@ REGIONS_OUTPUT = '0824481bbe2d53da8e925116a5812cd724ae0cae7293314df4939bd3cd911f
 REGIONAL = 'cd17240314859186328545829d523e7b1d5cf02149173dcfff2ebd9b8f463e35'
 REGIONAL_OUTPUT = 'd655f9b8984098104615fe04546b7f4d1a211143802271b0d33f8cf6eee381f8'
 
+BOUNDARY = '22129c83f59d84c0f1b9c087b6d583b780db3f758cbd0bf4667b4f37a6cb5cfe'
+BOUNDARY_OUTPUT = 'add84929cb0aee67f790b59e65e1e0c2e9a899bb44cdcf8a1861bf76764be2c3'
+
 PROBES = {
+    'boundary': (boundary, BOUNDARY, BOUNDARY_OUTPUT),
     'regional': (holdout, REGIONAL, REGIONAL_OUTPUT),
     'regions': (regions, REGIONS, REGIONS_OUTPUT),
     'pairs': (pairs, PAIRS, PAIRS_OUTPUT),

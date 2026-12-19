@@ -2364,6 +2364,34 @@ On the dense nonzero-mean and swap archives the model predicts only
 8/32 and 9/32 measured zero positions respectively. The segment
 boundaries and internal rounding therefore need independent probes.
 
+##### Local cancellation holdout
+
+```sh
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_boundary.npz --sparse boundary
+```
+
+The [M1 capture](../silicon/m1_layernorm_boundary.npz) uses local octet
+11 throughout. Positions are `8*group + lane`. The regional tree stays
+fixed. Nine distinct full-output predictions were frozen before replay
+(plan SHA-256 `22129c83f59d84c0f1b9c087b6d583b780db3f758cbd0bf4667b4f37a6cb5cfe`).
+The original fixture, request and mapped payload checks passed. Both
+fills agreed on all 24,576 words.
+
+| Rows | +64, −64 positions | Residual positions | Residual | Measured blank output in units of 2⁻²⁴ |
+|---|---|---|---|---|
+| 0–7 | 3, 22 | 12–19 | 1/32 | −418 × 4, −209 × 4 |
+| 8–15 | 18, 4 | 24–31 | 1/64 | 0 × 6, −104 × 2 |
+| 16–23 | 0, 15 | 1–8 | 1/64 | 0 × 8 |
+| 24–31 | 16, 29 | 17–24 | 1/64 | 0 × 8 |
+
+At +64, adding 1/32 is an FP16 tie; at −64 it is exact. The 16/14/2
+model predicts every word in the first two sweeps, including transitions
+at 15/16 and 29/30. In both interior sweeps an exact segment sum would
+preserve the residual after cancellation. The model misses 12,256 words
+across those 16 rows. All nine predictions fail, including four nearby
+splits, a wide sum and FP16-rounded blocks of 2, 4 or 8 followed by a
+wide merge. The observed transitions alone cannot establish a fixed tree.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads
