@@ -4,8 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** test candidate centering and scaling arithmetic against
-Whisper small block 1 using ties-away residual sums from blocks 4 and 5.
+**Resume here:** predict the [inferred Whisper small row parameters](docs/freeane.md#whisper-small-centering-and-scaling)
+from residual inputs alone. Compare reduction grouping and mean scaling
+against the 1,500 fitted centers before modeling variance and rsqrt.
+The fitted replay matched all 1,056,000 words outside calibration.
 [Block 0](docs/freeane.md#residual-rounding-and-block-0-reuse) holds the
 final output. Only ties-away survived five nearest FP16 residual rules.
 Both affine rules matched all 41 nonzero subnormal outputs.

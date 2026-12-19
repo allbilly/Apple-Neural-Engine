@@ -1337,6 +1337,43 @@ and `0xadb4`. Ties-away alone survives these five tests. This check
 cannot exclude keeping extra precision or establish where rounding
 occurs. Mean, variance and reciprocal standard deviation remain unobserved.
 
+##### Whisper small centering and scaling
+
+Run `python3 -m silicon.whisper_center` against the archived dual-fill
+capture. The input `x` is the sum of blocks 4 and 5 rounded to FP16
+with ties away. The target is block 1, before the learned affine stage.
+All comparisons below use raw FP16 words, including zero signs.
+
+The input-only baseline computes binary64 row mean and population variance,
+rounds the mean and `1/sqrt(variance + epsilon)` to FP16, then applies
+the centering and scaling rule below. Epsilon is FP16 `0x00a8` from
+task 10001. This baseline misses **703,581 of 1,152,000 words**.
+
+To isolate later arithmetic, fit two FP16 scalars per row. Search ±16
+encodings around the nearest FP16 mean and ±3 around the nearest FP16
+reciprocal population standard deviation. Require exact agreement on
+channels 0–63 using FP16 ties-away subtraction and direct ties-away
+product rounding. Each row admits exactly one pair within these bounds.
+The baseline agrees with 316 of 1,500 fitted centers and 1,005 scales.
+These are inferred parameters, not captured reduction results.
+
+With these parameters, round `x - center` to FP16, multiply by the
+scale, round to 11 significant bits with extended exponent range, then
+round to FP16. All rounding ties go away from zero. This matches all
+96,000 calibration words and all **1,056,000 words outside the fit**.
+Omitting the subtraction rounding misses 179,416 words. Direct product
+rounding misses three subnormals outside the fit:
+
+| Row, channel | Center | Scale | Exact product in units of 2⁻²⁴ | Direct | Extended and observed |
+|---|---|---|---:|---|---|
+| 462, 226 | `3682` | `27da` | 879.375 | `036f` | `0370` |
+| 481, 129 | `3666` | `2a69` | 615.375 | `0267` | `0268` |
+| 713, 471 | `3605` | `2845` | −956.375 | `83bc` | `83bd` |
+
+This is a within-fixture reconstruction. The remaining channels share
+the fitted row parameters, and the archive was previously inspected.
+Predicting both scalars from residual inputs alone remains open.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

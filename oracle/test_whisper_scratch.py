@@ -6,6 +6,7 @@ import pytest
 from silicon.whisper_scratch import conditional_pairs, verify
 from silicon.whisper_products import verify as verify_products
 from silicon.activation_probe import reference
+from silicon.whisper_center import fit_rows, reconstruct
 
 
 def test_whisper_zero_mel():
@@ -71,6 +72,31 @@ def test_small_residual_tie_witness():
     assert np.array_equal((left+right)*8192, [3775, 3777])
     assert np.array_equal((left+right).astype('<f2').view('<u2'), [0x3760, 0x3760])
     assert np.array_equal(raw[1152000+offsets], [0xadb6, 0xadb4])
+
+
+def test_small_center_scale():
+    path = Path(__file__).resolve().parents[1]/'silicon/m1_whisper_small_scratch.npz'
+    with np.load(path) as z:
+        result, mu, gain, direct, extended = reconstruct(z)
+        measured = z['scratch'][1152000:2304000].reshape(96, 1500, 8)
+    assert np.array_equal(extended.reshape(1500, 96, 8).transpose(1, 0, 2), measured)
+    assert result['validation_words'] == 1056000 and result['validation_mismatches'] == 0
+    assert result['baseline_mismatches'] == 703581
+    assert result['unrounded_center_mismatches'] == 179416
+    assert result['direct_mismatches'] == [[462, 226], [481, 129], [713, 471]]
+    rows, cols = np.array(result['direct_mismatches']).T
+    assert np.array_equal(mu[rows, 0].astype('<f2').view('<u2'), [0x3682, 0x3666, 0x3605])
+    assert np.array_equal(gain[rows, 0].astype('<f2').view('<u2'), [0x27da, 0x2a69, 0x2845])
+    assert np.array_equal(direct[rows, cols], [0x036f, 0x0267, 0x83bc])
+    assert np.array_equal(extended[rows, cols], [0x0370, 0x0268, 0x83bd])
+
+
+def test_center_fit_requires_unique_solution():
+    # First 64 lanes coincide with the mean: every gain maps them to zero.
+    x = np.array([[1.]*64 + [0., 2.]*32])
+    for word in (0, 0x7c00):
+        with pytest.raises(ValueError, match='missing or ambiguous'):
+            fit_rows(x, np.full((1, 64), word, '<u2'))
 
 
 def test_whisper_product_discriminators():

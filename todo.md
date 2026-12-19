@@ -38,7 +38,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   [Whisper base](docs/freeane.md#whisper-base-validation-and-scratch-regions)
   and [small](docs/freeane.md#whisper-small-residual-and-layernorm-capture)
   matched both rules. Small's [residual rounding checks](docs/freeane.md#residual-rounding-and-block-0-reuse)
-  support ties-away; the residual itself was overwritten.
+  support ties-away; the residual itself was overwritten. Predict the
+  [fitted centers and scales](docs/freeane.md#whisper-small-centering-and-scaling)
+  from residual inputs alone before claiming native normalization replay.
   [GPT-2 prefill](docs/freeane.md#gpt-2-prefill-attention-scratch-capture)
   exposed only Q and V. Obtain independently captured
   stages or qualified graphs with explicit stage outputs. Compare intermediate
