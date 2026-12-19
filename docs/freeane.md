@@ -1624,3 +1624,33 @@ inputs and invalid layouts fail validation. A valid capture produces 198
 stage reports, each comparing the observed words against both predictions.
 Differences include the first differing flat index and raw words. A valid
 capture can disagree with both models. No native capture has been verified.
+
+#### Incremental normalization traces
+
+For a subset of measurements, use the same provenance and digest fields
+as above with `schema: "freeane-norm-partial-v1"` and two additional fields:
+
+- `graph_kind`: `primitive`, `staged` or `end-to-end`. Keep these separate
+  because exposing a stage can introduce an extra rounding boundary.
+- `stages`: a nonempty list of distinct output names from the corpus, e.g.
+  `["edge4/scale", "edge4/mean_square"]`. Omit input names from this list.
+
+For this example the NPZ must contain `edge4/input`, `edge4/scale` and
+`edge4/mean_square` under **both** `55/` and `aa/` (six arrays). Each case
+requires its original corpus input. `epsilon` remains the corpus RMSNorm
+constant; the independent `rsqrt` stage is the zero-epsilon operation.
+
+```sh
+python3 -m silicon.norm_probe first.npz --partial-manifest first.json \
+  --reviewed-sha256 "$FIRST_SHA256" \
+  --also second.npz second.json "$SECOND_SHA256"
+```
+
+Omit `--also` for a single archive or repeat it for more parts of the same
+experiment. Each manifest needs independent review. Combining reports
+requires identical graph kind, descriptor-set digest and placement digest.
+Analyze separate experiments individually. Only verified input arrays may
+overlap. The report retains each manifest and its digest, compares observed
+stages to both models and lists `missing_stages`, including absent inputs.
+`full_capture_verified` stays false even with complete coverage. Use the
+strict `--hardware-manifest` path for a reviewed full archive.

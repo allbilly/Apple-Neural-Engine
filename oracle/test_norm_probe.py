@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from silicon.norm_probe import hardware_report, inputs, tensors, trace, verify
+from silicon.norm_probe import hardware_report, inputs, main, partial_report, tensors, trace, verify
 
 
 def test_unary_fp16():
@@ -130,3 +130,90 @@ def test_invalid_captures(tmp_path):
     del data[key]
     with pytest.raises(ValueError, match='missing'):
         hardware_report(*fixture_files(tmp_path, data))
+
+
+def shard(folder, stage='scale', mutate=None, **changes):
+    folder.mkdir(exist_ok=True)
+    ref = trace(dict(inputs())['edge4'], True)
+    arrays = {f'{fill}/edge4/{name}': ref[name].copy()
+              for fill in ('55', 'aa') for name in ('input', stage)}
+    if mutate:
+        mutate(arrays)
+    meta = dict(schema='freeane-norm-partial-v1', graph_kind='staged', stages=['edge4/'+stage])
+    return fixture_files(folder, arrays, **{**meta, **changes})
+
+
+def test_partial_merge(tmp_path, monkeypatch, capsys):
+    import sys
+
+    def change(arrays):
+        for fill in ('55', 'aa'):
+            arrays[fill+'/edge4/scale'][0, 0] = 0x3c00
+
+    first = shard(tmp_path/'one', mutate=change)
+    second = shard(tmp_path/'two', 'mean_square')
+    report = partial_report([first])
+    assert len(report['missing_stages']) == 196
+    assert 'edge4/mean_square' in report['missing_stages']
+    assert report['stages']['edge4/scale']['half']['observed_hex'] == '3c00'
+    monkeypatch.setattr(sys, 'argv', ['norm_probe', str(first[0]), '--partial-manifest',
+                        str(first[1]), '--reviewed-sha256', first[2], '--also', *map(str, second)])
+    main()
+    merged = json.loads(capsys.readouterr().out)
+    assert not merged['full_capture_verified']
+    assert set(merged['stages']) == {'edge4/input', 'edge4/scale', 'edge4/mean_square'}
+    assert len(merged['missing_stages']) == 195
+    assert [r['reviewed_sha256'] for r in merged['receipts']] == [first[2], second[2]]
+    with pytest.raises(ValueError, match='duplicate measured'):
+        partial_report([first, first])
+    with pytest.raises(ValueError, match='provenance'):
+        hardware_report(*first)
+    with pytest.raises(ValueError, match='unreviewed'):
+        partial_report([first, (*second[:2], first[2])])
+
+
+@pytest.mark.parametrize('changes', [
+    dict(graph_kind='primitive'), dict(placement_sha256='c'*64), dict(descriptor_set_sha256='d'*64),
+    dict(epsilon=0), dict(device='apple,t8112'), dict(source='simulation'), dict(axis=0),
+    dict(schema='freeane-norm-v1'), dict(stages=[]), dict(stages=['edge4/input']),
+    dict(stages=['edge4/unknown']), dict(stages=['edge4/square']*2),
+])
+def test_incompatible_shards(tmp_path, changes):
+    with pytest.raises(ValueError, match='incompatible|provenance|declaration'):
+        partial_report([shard(tmp_path/'one'), shard(tmp_path/'two', 'square', **changes)])
+
+
+@pytest.mark.parametrize('fault', ['missing input', 'missing fill', 'wrong input', 'fill mismatch',
+                                   'layout', 'extra', 'dtype'])
+def test_partial_arrays(tmp_path, fault):
+    def corrupt(arrays):
+        key = 'aa/edge4/scale'
+        if fault == 'missing input':
+            del arrays['55/edge4/input']
+        elif fault == 'missing fill':
+            del arrays[key]
+        elif fault == 'wrong input':
+            for fill in ('55', 'aa'):
+                arrays[fill+'/edge4/input'][0, 0] ^= 0x8000
+        elif fault == 'fill mismatch':
+            arrays[key][0, 0] ^= 1
+        elif fault == 'layout':
+            arrays[key] = arrays[key].ravel()
+        elif fault == 'extra':
+            arrays['55/edge4/square'] = arrays[key]
+        else:
+            arrays[key] = arrays[key].view('<f2')
+
+    with pytest.raises(ValueError, match='missing|wrong input|fill mismatch|layout'):
+        partial_report([shard(tmp_path, mutate=corrupt)])
+
+
+def test_partial_coverage_is_not_full_verification(tmp_path):
+    arrays = fixture_tables()
+    stages = [k[3:] for k in arrays if k.startswith('55/') and not k.endswith('/input')]
+    files = fixture_files(tmp_path, arrays, schema='freeane-norm-partial-v1',
+                          graph_kind='staged', stages=stages)
+    report = partial_report([files])
+    assert not report['missing_stages'] and not report['full_capture_verified']
+    with pytest.raises(ValueError, match='provenance'):
+        hardware_report(*files)

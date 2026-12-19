@@ -4,8 +4,8 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** implement incremental normalization trace validation
-(Phase A, step 4). Steps 1–3 passed offline tests; physical qualification
+**Resume here:** inspect activation descriptors and lookup constants
+(Phase A, step 5). Steps 1–4 passed offline tests; physical qualification
 remains separate.
 Continue the local work below while native width-64 execution is unavailable.
 
@@ -54,7 +54,7 @@ Continue the local work below while native width-64 execution is unavailable.
 3. **T4: separate acquisition modes (implemented, simulated transport).** Allow standalone-only, fused-only
    and paired captures in [activation_probe.py](silicon/activation_probe.py).
    Validate provenance independently and compare compatible archives later.
-4. **T5: incremental trace import.** Keep the strict 396-array check in
+4. **T5: incremental trace import ([implemented and tested offline](docs/freeane.md#incremental-normalization-traces)).** Keep the strict 396-array check in
    [norm_probe.py](silicon/norm_probe.py). Validate individual stages and
    both fills, report missing stages and merge only compatible receipts.
    Never substitute simulated arrays for missing measurements.

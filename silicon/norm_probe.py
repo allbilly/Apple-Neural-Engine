@@ -132,7 +132,7 @@ def unique_fields(pairs):
     return obj
 
 
-def hardware_report(path, manifest, reviewed_sha256):
+def _capture(path, manifest, reviewed_sha256, refs, partial):
     receipt = manifest.read_bytes()
     if hashlib.sha256(receipt).hexdigest() != reviewed_sha256:
         raise ValueError('unreviewed manifest')
@@ -140,7 +140,11 @@ def hardware_report(path, manifest, reviewed_sha256):
     required = dict(schema='freeane-norm-v1', source='hardware', device='apple,t8103',
                     placement='ANE', epsilon=1e-6, axis=-1, fills=[85, 170])
     hashes = {'archive_sha256', 'descriptor_set_sha256', 'placement_sha256'}
-    if (not isinstance(meta, dict) or set(meta) != set(required) | hashes
+    fields = set(required) | hashes
+    if partial:
+        required['schema'] = 'freeane-norm-partial-v1'
+        fields.update(('graph_kind', 'stages'))
+    if (not isinstance(meta, dict) or set(meta) != fields
             or any(meta[k] != v for k, v in required.items())
             or any(not isinstance(meta[k], str) or not re.fullmatch('[0-9a-f]{64}', meta[k])
                    for k in hashes)):
@@ -148,8 +152,15 @@ def hardware_report(path, manifest, reviewed_sha256):
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != meta['archive_sha256']:
         raise ValueError('capture digest mismatch')
-    refs = dict(tensors())
     names = {key.split('/', 1)[1] for key in refs}
+    if partial:
+        stages = meta['stages']
+        if (meta['graph_kind'] not in ('primitive', 'staged', 'end-to-end')
+                or not isinstance(stages, list) or not stages
+                or any(not isinstance(s, str) or s not in names or s.endswith('/input')
+                       for s in stages) or len(set(stages)) != len(stages)):
+            raise ValueError('invalid partial stage declaration')
+        names = set(stages) | {s.split('/')[0]+'/input' for s in stages}
     expected = {f'{fill}/{name}.npy' for name in names for fill in ('55', 'aa')}
     with ZipFile(io.BytesIO(raw)) as archive:
         members = archive.namelist()
@@ -171,25 +182,63 @@ def hardware_report(path, manifest, reviewed_sha256):
     return dict(manifest=meta, reviewed_sha256=reviewed_sha256, stages=rows)
 
 
+def hardware_report(path, manifest, reviewed_sha256):
+    return _capture(path, manifest, reviewed_sha256, dict(tensors()), partial=False)
+
+
+def partial_report(captures):
+    """Combine reviewed shards of one experiment without synthesizing missing stages."""
+    refs = dict(tensors())
+    names = {key.split('/', 1)[1] for key in refs}
+    rows, receipts = {}, []
+    for path, manifest, digest in captures:
+        result = _capture(path, manifest, digest, refs, partial=True)
+        meta = result['manifest']
+        if receipts:
+            first = receipts[0]['manifest']
+            if any(meta[k] != first[k] for k in
+                   ('graph_kind', 'descriptor_set_sha256', 'placement_sha256')):
+                raise ValueError('incompatible partial receipts')
+        if rows.keys() & set(meta['stages']):
+            raise ValueError('duplicate measured stage')
+        # Repeated inputs have already been checked bitwise against the corpus.
+        rows.update(result.pop('stages'))
+        receipts.append(result)
+    if not receipts:
+        raise ValueError('no partial captures')
+    return dict(scope='partial', receipts=receipts, stages=rows,
+                missing_stages=sorted(names - rows.keys()), full_capture_verified=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--verify', action='store_true')
     mode.add_argument('--hardware-manifest', type=Path)
+    mode.add_argument('--partial-manifest', type=Path)
+    parser.add_argument('--also', nargs=3, action='append', default=[],
+                        metavar=('ARCHIVE', 'MANIFEST', 'REVIEWED_SHA256'))
     parser.add_argument('--reviewed-sha256')
     args = parser.parse_args()
-    if args.hardware_manifest:
+    if args.also and not args.partial_manifest:
+        parser.error('--also requires --partial-manifest')
+    if args.hardware_manifest or args.partial_manifest:
         if not args.reviewed_sha256:
             parser.error('hardware comparison requires --reviewed-sha256')
         try:
-            report = hardware_report(args.path, args.hardware_manifest, args.reviewed_sha256)
+            if args.partial_manifest:
+                captures = [(args.path, args.partial_manifest, args.reviewed_sha256)]
+                captures.extend((Path(p), Path(m), d) for p, m, d in args.also)
+                report = partial_report(captures)
+            else:
+                report = hardware_report(args.path, args.hardware_manifest, args.reviewed_sha256)
         except (ValueError, BadZipFile, OSError, EOFError) as exc:
             parser.error(str(exc))
         print(json.dumps(report, indent=2, allow_nan=False))
         return
     if args.reviewed_sha256 is not None:
-        parser.error('--reviewed-sha256 requires --hardware-manifest')
+        parser.error('--reviewed-sha256 requires a hardware or partial manifest')
     if not args.verify:
         with args.path.open('xb') as f:
             np.savez_compressed(f, **dict(tensors()))
