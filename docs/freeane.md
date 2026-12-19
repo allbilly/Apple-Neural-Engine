@@ -2113,6 +2113,44 @@ sizes for the respective pools. This excludes the tested orders under
 the stated normalization model; it leaves other lane assignments and
 rounding rules open.
 
+##### Two-lane rounding and assignment search
+
+`python3 -m silicon.layernorm_lanes` checks the same five archives.
+Require exact bits on every zero-input and ±64 channel (120,704 words).
+Compare the other 2,176 words to both hardware and the previous
+even/odd baseline. Its 169 mistakes were all on small residuals.
+
+Assign each of 24 octets by parity of selected bits of a cyclically
+shifted index, or by alternating contiguous blocks of width 2–12.
+Deduplicate assignments up to lane exchange. Test both traversal
+directions, 22–26 significant bits, a wide or same-precision final
+merge, and FP16 center ties away or even. Accumulation uses truncation
+or nearest rounding with ties away, even, toward zero, toward positive
+infinity or toward negative infinity. A direction for ties affects
+only exact halfway cases.
+
+Of 65,280 configurations on 272 assignments, 44 passed the required
+channel checks. They used eight assignments and 16 arithmetic variants.
+Moving one or two octets between lanes from those assignments gave
+2,370 additional distinct assignments. Testing the 16 variants on
+these added 37,920 configurations. In total 2,048 passed the channel
+checks and none matched all five archives.
+
+| Selection | Baseline errors fixed | New errors | Remaining |
+|---|---:|---:|---:|
+| Fewest errors | 160 | 41 | 50 |
+| Preserve every previously correct word | 110 | 0 | 59 |
+
+One 50-error fit uses parity of index bits 0, 1 and 3, switching lanes
+at indices 7 and 22. Traverse backwards with 25 significant bits,
+ties away, including the final merge; round the center to FP16 ties
+even. Independent integer replay confirms all errors are confined to
+irregular rows 6, 22, 24, 26, 28 and 29. The 59-error fit exchanges
+indices 16 and 23 from even/odd assignment and uses forward 24-bit
+nearest rounding with ties toward positive infinity, including the
+merge, then FP16 center ties away. These are exploratory fits to the
+same captures. The index exceptions have no independent hardware support.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads
