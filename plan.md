@@ -4,10 +4,12 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** hold the [regional tree](docs/freeane.md#regional-tree-and-independent-m1-replay)
-fixed and test how multiple operands merge within a local octet using
-the earlier aligned and crossing captures. The sparse model matched
-196,608 words, including 24,576 frozen holdout predictions. The
+**Resume here:** test the [16, 14, 2 local split](docs/freeane.md#within-octet-overlap-and-external-grouping-hypotheses)
+with fresh cancellation placements across local positions 15/16 and
+29/30 and within both large segments. Freeze predictions before replay.
+The fit matches all five overlap captures but only 17/64 dense centers.
+Keep the [regional tree](docs/freeane.md#regional-tree-and-independent-m1-replay)
+fixed. The
 [exhaustive binary search](docs/freeane.md#exhaustive-binary-octet-assignments)
 excluded every fixed two-lane assignment for the 16 surviving variants.
 Avoid tuning masks to the 19 remaining errors of the best screened fit.

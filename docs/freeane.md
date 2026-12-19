@@ -361,6 +361,13 @@ PMUs and breakpoint, kprobe, software, tracepoint and uprobe sources.
 No ANE PMU was listed. Tracefs `available_events` was permission-denied;
 the set of kernel tracepoints remains unknown.
 
+The [ANE guide's telemetry catalog](https://github.com/sbryngelson/ane-guide/blob/5af1ce4710ba550059ac65e5bdaa1479717942d5/part-8-system-internals/33-telemetry.md#counter-block-geometry)
+identifies 24 per-descriptor counter names, including `kANE_DMA_READ_BYTES`,
+`kANE_L2_READ_STALL_CYCLES` and `kANE_L2PE_INPUT_STALL_CYCLES`. It reports
+that the counter values could not be read. These names are leads for
+instrumentation; they establish neither availability on T8103 Linux nor
+the cause of the measured slowdown.
+
 The standalone profiling source (`~/ane_driver/ane_tm.c` at `167f90a`)
 uses host `ktime_get_ns()` around enqueue, push, idle polling, IRQ drain and
 release. `tasks` copies the requested descriptor count. Both IRQ queues
@@ -2318,6 +2325,44 @@ not specify the T8103 ordering. The [ANE guide's cancellation probe](https://git
 uses matmul against ones. Its reported grouping cannot be transferred
 directly to this planar reduction. The [H13 width-64 compiler record](https://github.com/joshuaswarren/mil-hwx-compiler/blob/2d0814fec2ea808680cea1ba76f3b68c216c9116/research/oracles/h13/reduce_probe_sum_ax3_1x1x1x64.json)
 provides descriptors but no independent hardware output for that task.
+
+##### Within-octet overlap and external grouping hypotheses
+
+`python3 -m silicon.layernorm_local` fixes the regional arithmetic and
+tests the five earlier stride, folded, rotated, translated and crossing
+archives. Each local octet receives 32 potential inputs: eight lanes
+from each of four 192-channel groups, ordered by group then lane.
+
+Two references suggest distinct experiments:
+
+* [AArch64-Explore-ANE, volume 7](https://github.com/allbilly/AArch64-Explore-ANE/blob/6b26963e23a844b3d6cdc6fd2c5d94a3ba3bd7da/vol7_ANE.md#L5275-L5329)
+  describes a planar reduction tree and register 508. Its 8×8 work
+  unit and pipeline are explicitly an interpretation of patent figures.
+  Test a balanced pairwise tree on the 32 local inputs with FP16
+  ties-away rounding at each level.
+* [ANE guide, chapter 20](https://github.com/sbryngelson/ane-guide/blob/5af1ce4710ba550059ac65e5bdaa1479717942d5/part-6-silicon/20-datapath-mac.md#radix-4-reduction-and-wide-accumulator)
+  reports FP16-rounded groups of four entering a wide accumulator for
+  the MAC path. Test summing groups of four exactly, rounding each
+  subtotal to FP16 and summing the eight results widely.
+
+For each experiment, permute the three lane and two group address bits
+in all 120 orders. Some permutations are equivalent. The balanced
+models miss at least 18 of 160 rows, and groups of four miss at least
+85. These tests concern transfer to this LayerNorm graph; they do not
+evaluate the original MAC measurements. Two contiguous serial FP16
+chains followed by a rounded addition miss at least 26 rows across
+all 31 splits.
+
+**Exploratory fit.** Test all 465 positive three-way contiguous splits
+of the 32 inputs. Sum each segment widely, then round to FP16. Combine
+the first two subtotals, then add the third, rounding each addition to
+FP16 ties away. Only lengths **16, 14, 2** match every one of the
+122,880 overlap words. This split was motivated by the measured group 3
+lane 6/7 effect. The captures contain only three nonzero operands per
+row and cannot identify the full tree inside either large segment.
+On the dense nonzero-mean and swap archives the model predicts only
+8/32 and 9/32 measured zero positions respectively. The segment
+boundaries and internal rounding therefore need independent probes.
 
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \

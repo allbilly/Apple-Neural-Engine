@@ -54,8 +54,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   [Exhaustive binary assignments](docs/freeane.md#exhaustive-binary-octet-assignments)
   rule out fixed two-lane grouping for the 16 surviving arithmetic variants.
   The [regional tree](docs/freeane.md#regional-tree-and-independent-m1-replay)
-  matches all 196,608 sparse words across eight captures. Resolve
-  multiple operands within an octet before extending to dense inputs.
+  matches all 196,608 sparse words across eight captures. A
+  [three-way local split](docs/freeane.md#within-octet-overlap-and-external-grouping-hypotheses)
+  fits five overlap captures but fails dense inputs. Resolve local rounding.
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;
