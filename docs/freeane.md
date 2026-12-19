@@ -3307,8 +3307,8 @@ Runs all nine bit-exact base-M1 Verilator targets (`test-pe-square`,
   reset recovery, and `4,096/4,096` oracle words across `1,417` seeded
   input bubbles with garbage payloads.
 - [`silicon/oracle_rtl_coverage.py`](../silicon/oracle_rtl_coverage.py) —
-  audits all `45` verified local M1 archives: `21` archives
-  (`508,032` hardware words) verified bit-exact in RTL, `24`
+  audits all `46` verified local M1 archives: `22` archives
+  (`544,896` hardware words) verified bit-exact in RTL, `24`
   partial/unresolved/timing archives, and batches `B`–`E` blocked.
 
 #### H13 33-knot LUT engine: sigmoid and GPT-2 tanh-GELU
@@ -3349,8 +3349,28 @@ Verified bit-exact results in Python and Verilator:
   logits by `log2(e) = 0x3dc5`. Combining `h13_exp2` with `sum32` and
   exact `1/sum` matches `348/384` rows (`11,172/12,288` words) bit-exact;
   the remaining 36 rows (3 unique rows across 12 offsets) match `0/32`
-  errors when `inv_sum` shifts by `+1` ULP, isolating the remaining
-  difference to the built-in `PE=0x1000` reciprocal.
+  errors when `inv_sum` shifts by `+1` ULP.
+
+#### GPT-2 softmax reciprocal sweep
+
+`make test-softmax-raw` verifies the [dual-fill capture](../silicon/m1_softmax_reciprocal.npz)
+and replays raw zero-mask logits. The [frozen design](../silicon/softmax_reciprocal.py)
+uses a zero logit in lane zero and negative logits producing powers of two
+under the exp2 model. Two terms of `2^-8` replace `2^-7`. Thus the
+predicted sums cover all 1,024 FP16 words in `[1,2)` exactly. Duplicating
+terms in 128 additional rows doubles the denominator.
+
+Three input batches passed fixture, mapped payload, request, padding and
+dual-fill checks. With ordinary reciprocal rounding the first lane differs
+by −1, 0 and +1 ULP in 19, 1,012 and 121 rows respectively (946 word
+errors overall). Store the first 1,024 lane-zero readouts in a ROM indexed
+by fraction and adjust the exponent for larger sums. All 128 doubled
+rows transfer exactly. Python and Verilator reproduced 36,864 sweep
+words and the earlier 12,288 GPT-2 outputs, including the 36 discrepant
+rows, with no per-row scales. The sweep includes calibration data; the
+earlier archive was already known. This is an effective model of the
+validated graph, not direct observation of an internal LUT or proof of
+standalone inverse semantics.
 
 #### Importing independent base M1 normalization traces
 

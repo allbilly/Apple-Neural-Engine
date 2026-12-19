@@ -53,6 +53,7 @@ ARCHIVE_GROUPS = {
     'T5-elementwise-and-epilogues': (
         'm1_elementwise.npz',
         'm1_gpt2_epilogues.npz',
+        'm1_softmax_reciprocal.npz',
         'm1_gpt2_scratch.npz',
         'm1_prefill_scratch.npz',
     ),

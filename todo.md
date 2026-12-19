@@ -1,8 +1,8 @@
 # FreeANE on base M1: remaining work
 
 **Next: resolve Asahi loader and qualification gaps for batches B–D.** The
-[coverage audit](silicon/oracle_rtl_coverage.py) counts 21/45 archives
-bit-exact (508,032 words). Batch A passed GPT-2 affine discovery and
+[coverage audit](silicon/oracle_rtl_coverage.py) counts 22/46 archives
+bit-exact (544,896 words). Batch A passed GPT-2 affine discovery and
 holdout (49,152 words). The other 24 include partial results, diagnostics
 and timing data. See [oracle batches](plan.md#oracle-batches) for scope.
 
@@ -53,9 +53,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 ## Batch D — T5 normalization
 
 - [ ] [Import normalization traces](docs/freeane.md#importing-independent-base-m1-normalization-traces)
-  for native mean, max, rsqrt, RMSNorm and softmax. Add a separate
-  reciprocal probe for the predicted softmax denominators. Resolve the
-  36/384 softmax reciprocal discrepancies without supplying fitted reciprocals.
+  for native mean, max, rsqrt, RMSNorm and softmax. Check transfer of the
+  [GPT-2 reciprocal model](docs/freeane.md#gpt-2-softmax-reciprocal-sweep)
+  to independent stage captures.
 - [ ] Capture the [five LayerNorm stages](silicon/norm_stages.py) for the
   equal-variance and witness families. [GPT-2 graph outputs](docs/freeane.md#measured-gpt-2-graph-outputs)
   and [inferred GPT-2 centers](docs/freeane.md#nested-fp16-segment-trees)

@@ -25,7 +25,14 @@ build/profile.so: silicon/profile_runtime.py $(FREEANE)/src/freeane.cpp $(wildca
 test-reduction-rtl: test-pe-square test-sum32
 	$(MAKE) -C sim/reduction
 
-test-m1-oracles: test-pe-square test-sum32 test-pe-relu test-pe-affine test-ln-regional test-pe-sigmoid test-gpt2-gelu test-h13-exp2 test-m1-pipe
+test-m1-oracles: test-pe-square test-sum32 test-pe-relu test-pe-affine test-ln-regional test-pe-sigmoid test-gpt2-gelu test-h13-exp2 test-m1-pipe test-softmax-raw
+
+.PHONY: test-softmax-raw
+test-softmax-raw:
+	mkdir -p build
+	python3 -m silicon.softmax_reciprocal --export build
+	verilator --binary --timing -j $(JOBS) --Mdir build/softmax-raw --top-module softmax_raw_tb sim/softmax_raw_tb.sv rtl/m1/softmax_rcp.sv rtl/m1/h13_exp2.sv rtl/m1/pe_affine.sv rtl/m1/sum32.sv
+	build/softmax-raw/Vsoftmax_raw_tb
 
 test-sum32:
 	mkdir -p build

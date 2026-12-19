@@ -1,4 +1,4 @@
-"""Master RTL-vs-oracle coverage audit across all 45 verified local M1 archives.
+"""Master RTL-vs-oracle coverage audit across verified local M1 archives.
 
 Also provides ``--pipe-hex OUT`` to export 4,096 mixed real-oracle vectors for
 the clocked streaming pipeline testbench ``sim/m1_epilogue_pipe_tb.sv``.
@@ -16,8 +16,11 @@ from silicon.gpt2_scratch import require
 
 ROOT = Path(__file__).parent
 
-# Exact classification of all 45 verified local M1 measurement files.
+# Exact classification of local M1 measurement files.
 RTL_BIT_EXACT = {
+    'm1_softmax_reciprocal.npz': dict(
+        rtl='rtl/m1/softmax_rcp.sv + rtl/m1/h13_exp2.sv + rtl/m1/sum32.sv + rtl/m1/pe_affine.sv',
+        target='test-softmax-raw', words=36864, scope='GPT-2 dyadic calibration and exponent transfer'),
     'm1_h13.npz': dict(rtl='rtl/m1/mac_engine.sv', target='test-runtime', scope='linear MAC baseline'),
     'm1_raw.npz': dict(rtl='rtl/m1/mac_engine.sv', target='test-runtime', scope='raw linear MAC baseline'),
     'm1_elementwise.npz': dict(rtl='rtl/m1/pe_square.sv', target='test-pe-square', words=65536,
@@ -73,7 +76,7 @@ RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_gpt2_epilogues.npz': dict(
         rtl='rtl/m1/gpt2_gelu.sv + rtl/m1/h13_exp2.sv',
         status='partial',
-        note='GELU 98,304/98,304 exact; softmax 348/384 rows exact with 1/sum32 (36 rows isolated to +1 ULP PE=0x1000 rcp); zero-mean LN awaits variance/rsqrt separation',
+        note='GELU 98,304/98,304 exact; raw zero-mask softmax 12,288/12,288 exact with measured ROM; zero-mean LN awaits variance/rsqrt separation',
     ),
     'm1_prefill_scratch.npz': dict(status='diagnostic', note='prefill scratch visibility only (Q/V exposed)'),
     'm1_layernorm_nonzero.npz': dict(status='unresolved', note='dense within-octet centering (broad search paused pending stage evidence)'),

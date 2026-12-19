@@ -13,17 +13,18 @@ status plists, padded surfaces and multi-output graphs. A compiler report does
 not qualify an HWX for local replay. The [ANEC gate](silicon/anec_compat.py)
 covers standalone ANEC packages only.
 
-**RTL baseline:** `make test-m1-oracles` passed all nine targets:
+**RTL baseline:** `make test-m1-oracles` includes the following targets:
 `sum32.sv` (`65,664` sums across 7 archives including axis-3
 `m1_softmax_readout.npz`), `pe_square.sv` (`65,536/65,536`), `pe_relu.sv`
 (`65,536/65,536`), `pe_sigmoid.sv` (`65,536/65,536`), `pe_affine.sv`
 (`49,152/49,152` Batch A discovery + holdout), `ln_regional.sv`
 (`256/256` rows; `196,608/196,608` chained words), `gpt2_gelu.sv`
 (`98,304/98,304`), `h13_exp2.sv` (`65,536/65,536` LUT + `12,288/12,288`
-softmax with per-row rcp), and clocked `m1_epilogue_pipe.sv`
+softmax with per-row rcp), [raw softmax with measured reciprocal](docs/freeane.md#gpt-2-softmax-reciprocal-sweep)
+(`49,152/49,152` without per-row scales), and clocked `m1_epilogue_pipe.sv`
 (`4,096/4,096` streamed with bubbles and mid-stream reset).
 [oracle_rtl_coverage.py](silicon/oracle_rtl_coverage.py) accounts for all
-45 local archives (`21` bit-exact / `508,032` words; `24`
+46 local archives (`22` bit-exact / `544,896` words; `24`
 partial/unresolved/timing). All remaining oracle batches (B, C, D, E) wait
 on qualified execution paths, stage-exposing captures, or internal
 telemetry. T2 takes priority when a qualified width-64 path or independent

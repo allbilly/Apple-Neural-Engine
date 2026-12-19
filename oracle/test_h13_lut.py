@@ -1,8 +1,25 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from silicon import h13_lut
+from silicon import softmax_reciprocal as rcp
+
+
+def test_dyadic_softmax_transfer():
+    with np.load(Path(rcp.__file__).with_name('m1_softmax_reciprocal.npz')) as archive:
+        data = dict(archive)
+    y = rcp.verify(data)
+    assert np.array_equal(data['sums'][:1024].view('<u2'), np.arange(0x3c00, 0x4000))
+    assert np.array_equal(y[1024:, 0]+1024, y[:1024:8, 0])
+    delta = y[:, 0].astype(int)-data['predicted'][:, 0]
+    assert np.bincount(delta+1).tolist() == [19, 1012, 121]
+    assert rcp.vectors() == dict(rows=1536, words=49152, exact_reciprocal_word_errors=946,
+        table_sha256='0b51c3f31b51f00f59c70c0ac3855050a217965dc492cba05cdee541fc593154')
+    data['outputs'][0, 1, 0, 0] ^= 1
+    with pytest.raises(ValueError, match='dual fill'):
+        rcp.verify(data)
 
 
 def test_h13_sigmoid_all_65536():
