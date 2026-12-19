@@ -1478,6 +1478,38 @@ from calibration channels, and these results do not establish the native
 tree. Eleven rows missed by this entire family differ from the original
 seven; none of the eleven meets the large-cancellation criterion.
 
+##### Whisper reciprocal placement
+
+`python3 -m silicon.whisper_scaling` checks 1,566 configurations on the
+seven original and eleven additional counterexamples, then verifies that
+each prediction is unchanged when scoring all 1,500 inferred centers.
+Inputs are the rounded sum of scratch blocks 4 and 5. Only scoring uses
+the fitted centers. The two subsets were selected for prior failures.
+
+Test strides 1, 2, 4, 8, 16 and 32, reciprocal `0x3aaaaaab` from the
+descriptor and the two adjacent FP16 controls `0x1555`, `0x1556`.
+Products use FP16 ties-away, FP32 nearest-even or binary64. Each input
+path crosses the scale exactly once. Inside the tree, scale the inputs,
+the first pairs and remaining singletons, the two triples and final pair,
+or the six-input sum and final pair. Merge widely or sum four partials
+serially at 11, 12 or 24 significant bits before a wide sum. Also test
+scaling completed eight-input partials before a wide sum, or scaling
+after the first `k` partials of each serial group, multiplying each
+remaining partial separately before adding. Store the mean as FP16.
+
+| Selection | Original / 7 | Additional / 11 | All / 1,500 | Cancellation / 79 |
+|---|---:|---:|---:|---:|
+| Best overall: descriptor, FP32 product after four partials, 12-bit accumulator | 0 | 0 | 1,299 | 14 |
+| Best combined subsets: upper control, FP32 product at six plus two, wide merge | 2 | 11 | 849 | 17 |
+| Best cancellation: descriptor, FP16 product at six plus two, wide merge | 0 | 0 | 1,057 | 25 |
+
+Every row matched at least one configuration, but no single configuration
+matched more than two original counterexamples. Only two matched row 1285:
+stride 2, upper control, scaling after the first pairs, 11-bit accumulation,
+with FP32 or binary64 products. Both missed the other six original rows.
+The best overall count ties the earlier result. This does not identify
+the native scale placement or support choosing a different rule per row.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

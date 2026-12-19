@@ -4,10 +4,11 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** check where the reciprocal scale is applied, including
-before partial accumulation, against the seven original counterexamples
-and the eleven rows missed by all [three-input rules](docs/freeane.md#whisper-three-input-rounding).
-The 5,400 configurations did not improve on 1,299/1,500 inferred centers.
+**Resume here:** compare the validated GPT-2 LayerNorm descriptor chain
+with Whisper small offline. Determine whether controlled, nonzero-mean
+rows in the existing geometry could distinguish grouping and scaling
+before scheduling hardware work. [Reciprocal placement](docs/freeane.md#whisper-reciprocal-placement)
+did not improve on 1,299/1,500 inferred centers.
 Require agreement on all 1,500 before accepting a mean model.
 The fitted replay matched all 1,056,000 words outside calibration.
 [Block 0](docs/freeane.md#residual-rounding-and-block-0-reuse) holds the
