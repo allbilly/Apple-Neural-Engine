@@ -1,6 +1,6 @@
 # FreeANE on base M1: remaining work
 
-**Next: review the macOS 26 compile run for batches B–D.** The
+**Next: resolve Asahi loader and qualification gaps for batches B–D.** The
 [coverage audit](silicon/oracle_rtl_coverage.py) counts 21/45 archives
 bit-exact (508,032 words). Batch A passed GPT-2 affine discovery and
 holdout (49,152 words). The other 24 include partial results, diagnostics
@@ -16,13 +16,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
 
 ## Shared preparation for B–D
 
-- [ ] **GitHub Actions, macOS 26:** run the [H13 workflow](.github/workflows/h13-compiler.yml)
-  and review the three references, 42 candidates and [273 additional
-  requests](silicon/h13_batch.py). Check rejected cases, required controls,
-  actual output stages and [artifact integrity](docs/freeane.md#hosted-h13-compiler-comparison).
-- [ ] **Asahi, offline:** verify the downloaded bundle against reviewed hashes.
-  Map each HWX to the local loader, buffers, constants and request layout.
-  Flag missing runtime data or incompatible formats before device access.
+- [ ] **Asahi, offline:** [318/318 decoded and structurally reviewed](docs/freeane.md#hosted-h13-compiler-comparison).
+  Obtain reviewed port metadata for the exported images, account for 286
+  padded layouts and 31 multi-output graphs, and verify actual stage bindings.
 - [ ] **Local qualification:** review each exact program and execution path
   against [T2 safety requirements](plan.md#t2--first-native-width-64-result).
   Keep driver work in `~/ane_driver`. Prioritize the one-input width-64 sum.

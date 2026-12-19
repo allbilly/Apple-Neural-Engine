@@ -112,7 +112,7 @@ def compile_case(mil, tool, apple, parse, target='H13G', bundle=None):
             raise ValueError('no HWX outputs')
         result.update(status='decoded', images=images)
         if apple and bundle is not None:
-            result['manifest_sha256'] = export(bundle, mil, weights, retained)
+            result['manifest_sha256'] = export(bundle, mil, weights, retained, out)
         return result
 
 

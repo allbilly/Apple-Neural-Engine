@@ -800,6 +800,26 @@ Apple weight serialization, HWX hashes, subtype and associated decode
 records. Image names map to indexed files in `sources` order. Integrity
 checks cannot establish execution, driver compatibility or DMA safety.
 
+[macOS 26 run 50528843464](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50528843464)
+at `eb2c42e` decoded all 318 requests. Artifact `17326715055` ZIP SHA-256:
+`2e23625e240eefbf9f45172c22b88d53947531940c8d0b100c497be82c9c18d1`.
+After checking the ZIP against GitHub's digest and extracting it:
+
+```sh
+python3 -m silicon.h13_loader "$extracted" --inventory > loader-review.json
+```
+
+The pinned `~/ane/gpt2/hwx.py` parser followed and relocated all 318
+command chains offline. All 54 local GPT-2 controls passed the structural
+checks with their status plists. The hosted bundles lacked those plists;
+the exporter now retains them when emitted. Of 318 images, 286 have
+noncompact surfaces, including 31 with five outputs. The training loader
+expects compact FP16 and one output. No image is qualified by this audit.
+The width-64 sum has `x` on BAR 4, `y` on BAR 5, a 504-byte descriptor
+and a 64-byte output stride. Keep the opposite Linux ANEC bindings separate.
+`D_inverse_c64` and `D_inverse_c512` both use a 628-byte task with register
+`0x8800 = 0`; neither directly tests GPT-2's `0x1000` reduction epilogue.
+
 [H13 offline compiler comparison](../.github/workflows/h13-compiler.yml)
 runs on macOS arm64 when the workflow or comparison code changes on `main`,
 or on manual dispatch. It uses a digest-checked Apple compiler bridge and

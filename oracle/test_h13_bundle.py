@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from silicon import h13_batch, h13_bundle, h13_candidates
+from silicon import h13_loader
 
 
 def test_batch_matrix():
@@ -52,4 +53,21 @@ def test_export_and_review(tmp_path, monkeypatch, damage):
     else:
         pin = '0'*64
     with pytest.raises(ValueError):
+        h13_bundle.verify(folder, pin)
+
+
+def test_pinned_reader_and_compiler_status(tmp_path):
+    source = tmp_path/'hwx.py'
+    source.write_text('raise AssertionError')
+    with pytest.raises(ValueError, match='unreviewed'):
+        h13_loader.reader(source)
+    raw = struct.pack('<III', 0, 0, 4)
+    status = tmp_path/'model.hwx.status.plist'
+    status.write_bytes(b'compiler metadata')
+    desc = dict(hwx_sha256=h13_bundle.digest(raw), task_descriptors=[{}], task_decode_errors=0)
+    folder = tmp_path/'example'
+    pin = h13_bundle.export(folder, 'mil', b'', [('model.hwx', raw, desc)], tmp_path)
+    assert (folder/'0.status.plist').read_bytes() == status.read_bytes()
+    (folder/'0.status.plist').unlink()
+    with pytest.raises(ValueError, match='inventory'):
         h13_bundle.verify(folder, pin)

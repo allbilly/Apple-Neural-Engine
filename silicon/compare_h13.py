@@ -56,7 +56,7 @@ def probe(reference, compiler, bridge, parse, report, bundle=None):
         report['comparison'] = compare(reference, decoded)
         if bundle is not None:
             report['apple']['manifest_sha256'] = export(
-                bundle, reference['mil'], b'', [('model.hwx', image, decoded)])
+                bundle, reference['mil'], b'', [('model.hwx', image, decoded)], output)
         if local.returncode:
             require(local.returncode == 65 and 'h13g.legalize.unsupported-graph' in local.stderr,
                     'unexpected local compiler error')

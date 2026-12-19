@@ -4,12 +4,12 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** Start [shared preparation for B–D](todo.md#shared-preparation-for-bd).
+**Resume here:** Resolve [loader requirements for B–D](todo.md#shared-preparation-for-bd).
 The [macOS workflow](.github/workflows/h13-compiler.yml) uploads `build/reports/`.
 The [reference](silicon/compare_h13.py), [candidate](silicon/h13_candidates.py)
-and [batch](silicon/h13_batch.py) probes now retain decoded Apple outputs.
-Review the hosted run and [verify bundles](docs/freeane.md#hosted-h13-compiler-comparison)
-offline on Asahi. A compiler report does
+and [batch](silicon/h13_batch.py) probes retained 318 decoded Apple outputs.
+The [offline audit](docs/freeane.md#hosted-h13-compiler-comparison) found missing
+status plists, padded surfaces and multi-output graphs. A compiler report does
 not qualify an HWX for local replay. The [ANEC gate](silicon/anec_compat.py)
 covers standalone ANEC packages only.
 
@@ -157,7 +157,8 @@ and **Phase 2 (mechanical / repetitive)**:
 ### T2 — first native width-64 result
 
 Review the Apple reference and [compatibility gate](silicon/anec_compat.py):
-FP16 `[1,1,1,64]`, axis 3, BAR 5 input (128 bytes), BAR 4 output (2 logical
+FP16 `[1,1,1,64]`, axis 3. Apple HWX uses input BAR 4 and output BAR 5.
+The reconstructed ANEC uses BAR 5 input (128 bytes), BAR 4 output (2 logical
 bytes in a 64-byte row), 504-byte descriptor and 16 KiB constants. Verify
 packet boundaries, strides, allocation bounds, termination, bootstrap and
 hashes. Require device identity, ABI, completion, DMA containment and
