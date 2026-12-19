@@ -19,6 +19,7 @@ sim/results.xml
 **/results.xml
 *.vcd
 *.fst
+*.fst.hier
 *.ghw
 dump.vcd
 cocotb.log

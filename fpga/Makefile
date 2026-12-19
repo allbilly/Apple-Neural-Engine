@@ -65,6 +65,13 @@ ypcb-m1-smoke:
 ypcb-m1-read:
 	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/program_read.tcl
 
+.PHONY: freeane-smoke freeane-read
+freeane-smoke:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/build.tcl -tclargs freeane
+
+freeane-read:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/program_read.tcl -tclargs freeane
+
 soc:
 	env DYLD_FRAMEWORK_PATH=/Applications/GowinIDE.app/Contents/Resources/Gowin_EDA/IDE/lib \
 		DYLD_LIBRARY_PATH=/Applications/GowinIDE.app/Contents/Resources/Gowin_EDA/IDE/lib \

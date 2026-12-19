@@ -35,6 +35,29 @@ module ypcb_m1_smoke (
     logic        done;
     logic [15:0] last_result;
 
+    logic [63:0] x_bus, w_bus;
+`ifdef FREEANE_SMOKE
+    // First four terms of m1_raw.npz (remaining weights all zero).
+    logic [15:0] bias, gain, expected;
+    logic [1:0] act;
+    always_comb begin
+        x_bus = {4{16'h3c00}};
+        w_bus = 64'h0000_f400_7400_7400;
+        gain = 16'h3c00; bias = 0; act = 0;
+        case (test_idx)
+            0: expected = 16'h7c00;
+            1: begin x_bus = {4{16'hbc00}}; expected = 16'hf400; end
+            2: begin w_bus = 64'h0000_7400_f400_7400; expected = 16'h7400; end
+            3: begin x_bus = {4{16'h5c00}}; expected = 0; end
+            4: begin w_bus = 64'h0080; expected = 16'h0100; end
+            5: begin w_bus = 64'h1000_3c00; expected = 16'h3c01; end
+            6: begin w_bus = 64'h9000_bc00; expected = 16'hbc01; end
+            7: begin w_bus = 64'h77ff; expected = 16'h77ff; end
+            8: begin w_bus = 64'h7800; expected = 16'h7c00; end
+            default: expected = 0;
+        endcase
+    end
+`else
     // M1 expected values.  Test 2 differs from M2: M1 adds bias after
     // conversion, so (4 * 0.5) + 1 = 3.0, not (4 + 1) * 0.5 = 2.5.
     logic [15:0] x_lane, w_lane, bias, gain, expected;
@@ -86,6 +109,9 @@ module ypcb_m1_smoke (
         endcase
     end
 
+    assign x_bus = {4{x_lane}};
+    assign w_bus = {4{w_lane}};
+`endif
     logic        valid_in, in_last, ready_in;
     logic [15:0] mac_result;
     logic        mac_valid, mac_last;
@@ -97,14 +123,18 @@ module ypcb_m1_smoke (
         for (int k = 0; k < 33; k++) zero_knots[k] = 16'h0000;
     end
 
+`ifdef FREEANE_SMOKE
+    mac_engine #(.FREEANE_LINEAR(1)) u_mac (
+`else
     mac_engine u_mac (
+`endif
         .clk            (clk_core),
         .rst_n          (rst_n),
         .valid_in       (valid_in),
         .ready_in       (ready_in),
         .in_last        (in_last),
-        .x_in           ({4{x_lane}}),
-        .w_fp16_in      ({4{w_lane}}),
+        .x_in           (x_bus),
+        .w_fp16_in      (w_bus),
         .w_nibble_in    (16'h0000),
         .sparse_mask_in (4'hF),
         .weight_fmt     (2'd0),

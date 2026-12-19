@@ -4,7 +4,9 @@
 //   S2: Fixed-point integer accumulator (`m2_accum`, registered feedback loop)
 //   S3: Fixed-point -> fp16 output converter (`m2_to_fp16`, registered)
 //   S4: Post-conversion scale + ReLU/LUT epilogue (`ane_epilogue_goc`, registered output)
-module mac_engine (
+module mac_engine #(
+    parameter bit FREEANE_LINEAR = 0
+) (
     input  logic        clk,
     input  logic        rst_n,
 
@@ -136,10 +138,19 @@ module mac_engine (
             s1_last  <= s0_valid ? s0_last : 1'b0;
             if (s0_valid) begin
                 for (int k = 0; k < 4; k++) begin
-                    s1_p[k] <= comb_p[k];
+                    // A single overflowing product participates in Inf + -Inf
+                    // cancellation even when both operands were finite.
+                    if (FREEANE_LINEAR && (comb_p[k] >= 34'sd2147483648 ||
+                                           comb_p[k] <= -34'sd2147483648)) begin
+                        s1_p[k] <= '0;
+                        s1_inf[k] <= 1'b1;
+                        s1_inf_neg[k] <= comb_p[k][33];
+                    end else begin
+                        s1_p[k] <= comb_p[k];
+                        s1_inf[k] <= comb_inf[k];
+                        s1_inf_neg[k] <= comb_inf_neg[k];
+                    end
                 end
-                s1_inf          <= comb_inf;
-                s1_inf_neg      <= comb_inf_neg;
                 s1_bias_units   <= comb_bias_units;
                 s1_bias_inf     <= comb_bias_inf;
                 s1_bias_inf_neg <= comb_bias_inf_neg;
@@ -170,7 +181,7 @@ module mac_engine (
         end
     end
 
-    m2_accum u_accum (
+    m2_accum #(.SIGNED_MIN_FINITE(FREEANE_LINEAR)) u_accum (
         .clk         (clk),
         .rst_n       (rst_n),
         .valid       (s1_valid),

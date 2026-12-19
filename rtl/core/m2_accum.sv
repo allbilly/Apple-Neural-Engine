@@ -1,4 +1,6 @@
-module m2_accum (
+module m2_accum #(
+    parameter bit SIGNED_MIN_FINITE = 0
+) (
     input  logic               clk,
     input  logic               rst_n,
     input  logic               valid,
@@ -20,6 +22,8 @@ module m2_accum (
     // five prefixes with a parallel prefix tree and pick the first event.
 
     localparam logic signed [35:0] LIMIT = 36'sd2147483648;
+    // Base M1 linear permits the signed minimum as an intermediate sum.
+    localparam logic signed [35:0] NEG_LIMIT = -LIMIT - (SIGNED_MIN_FINITE ? 36'sd1 : 36'sd0);
 
     logic signed [35:0] b;
     logic signed [35:0] p36 [4];
@@ -66,11 +70,11 @@ module m2_accum (
     assign item_inf[4:1] = inf;
     assign item_neg[4:1] = inf_neg;
 
-    assign ovf[0] = (pref[0] >= LIMIT) || (pref[0] <= -LIMIT);
-    assign ovf[1] = (pref[1] >= LIMIT) || (pref[1] <= -LIMIT);
-    assign ovf[2] = (pref[2] >= LIMIT) || (pref[2] <= -LIMIT);
-    assign ovf[3] = (pref[3] >= LIMIT) || (pref[3] <= -LIMIT);
-    assign ovf[4] = (pref[4] >= LIMIT) || (pref[4] <= -LIMIT);
+    assign ovf[0] = (pref[0] >= LIMIT) || (pref[0] <= NEG_LIMIT);
+    assign ovf[1] = (pref[1] >= LIMIT) || (pref[1] <= NEG_LIMIT);
+    assign ovf[2] = (pref[2] >= LIMIT) || (pref[2] <= NEG_LIMIT);
+    assign ovf[3] = (pref[3] >= LIMIT) || (pref[3] <= NEG_LIMIT);
+    assign ovf[4] = (pref[4] >= LIMIT) || (pref[4] <= NEG_LIMIT);
 
     assign evt = ovf | item_inf;
 

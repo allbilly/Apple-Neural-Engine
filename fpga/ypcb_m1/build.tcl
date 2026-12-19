@@ -4,10 +4,18 @@
 set here [file normalize [file dirname [info script]]]
 set repo [file normalize [file join $here .. ..]]
 set out  [file join $here build]
+set profile m1
+if {[lindex $argv 0] eq "freeane"} {
+    set profile core
+    set out [file join $here build freeane]
+}
 set part xc7k480tffg1156-2
 
 create_project -force ypcb_m1 $out -part $part
-add_files -norecurse [concat [glob -nocomplain [file join $repo rtl m1 *.sv]] [list [file join $here ypcb_m1_smoke.sv]]]
+add_files -norecurse [concat [glob [file join $repo rtl $profile *.sv]] [list [file join $here ypcb_m1_smoke.sv]]]
+if {$profile eq "core"} {
+    set_property verilog_define FREEANE_SMOKE [current_fileset]
+}
 add_files -fileset constrs_1 -norecurse [list [file join $here ypcb_m1_smoke.xdc]]
 set_property top ypcb_m1_smoke [current_fileset]
 
@@ -32,8 +40,10 @@ if {[get_property PROGRESS [get_runs impl_1]] ne "100%"} {
     error "implementation failed: [get_property STATUS [get_runs impl_1]]"
 }
 open_run impl_1
-write_debug_probes -force [file join $here ypcb_m1_smoke.ltx]
+set probes [file join $here ypcb_m1_smoke.ltx]
+if {$profile eq "core"} { set probes [file join $out freeane.ltx] }
+write_debug_probes -force $probes
 puts "BITSTREAM: [file join $out ypcb_m1.runs impl_1 ypcb_m1_smoke.bit]"
-puts "PROBES:    [file join $here ypcb_m1_smoke.ltx]"
+puts "PROBES:    $probes"
 puts "WNS:       [get_property STATS.WNS [get_runs impl_1]] ns"
 close_project

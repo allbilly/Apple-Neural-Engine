@@ -28,11 +28,17 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Python oracle tests
-        run: pytest -v oracle/test_numerics.py oracle/test_silicon_m2.py
+        run: python -m pytest -v oracle/
 
       - name: Lint verified RTL
         run: make -C sim lint
 
       - name: Run cocotb simulation tests
         run: make -C sim test
+
+      - name: Replay base M1 linear captures with randomized stalls
+        run: make test-m1
+
+      - name: Simulate the YPCB FreeANE smoke bitstream source
+        run: make test-board
 

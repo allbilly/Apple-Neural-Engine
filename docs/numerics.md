@@ -1,6 +1,8 @@
 # ANE-Inspired Numerics Specification (`docs/numerics.md`)
 
-Two MAC models live in `oracle/`:
+Select by operation. Base M1 FreeANE linear uses the fixed-point profile in
+`rtl/core/` ([Asahi replay](freeane.md)). The paper-derived `rtl/m1/` is
+an experimental reduction candidate. Native reduction on base M1 remains unverified.
 
 - **`oracle/m2_mac.py` — measured on Apple M2 (h14g).** Replayed bit-exact against every vector in `silicon/vectors/` by `oracle/test_silicon_m2.py` (~221k outputs: probes, 196k K=1 products, random matmuls K=2..16384, five convolutions). This is the target.
 - **`oracle/ane_numerics.py` — the paper's M1 (H13) model.** It matches 24/50 of the M2 probes. The current `rtl/core/` implements the measured M2 model; the restored M1 RTL lives in `rtl/m1/` and is used by the XC7K480T M1 bitstream (`docs/m1_bitstream_plan.md`).

@@ -3,6 +3,10 @@
 set here [file normalize [file dirname [info script]]]
 set bit  [file join $here build ypcb_m1.runs impl_1 ypcb_m1_smoke.bit]
 set ltx  [file join $here ypcb_m1_smoke.ltx]
+if {[lindex $argv 0] eq "freeane"} {
+    set bit [file join $here build freeane ypcb_m1.runs impl_1 ypcb_m1_smoke.bit]
+    set ltx [file join $here build freeane freeane.ltx]
+}
 if {![file exists $bit]} { error "missing $bit; run build.tcl first" }
 if {![file exists $ltx]} { error "missing $ltx; run build.tcl first" }
 

@@ -1,0 +1,100 @@
+name: FreeANE integration
+on:
+  workflow_dispatch:
+    inputs:
+      runtime:
+        description: Reviewed allbilly/freeane commit SHA
+        required: true
+      llama:
+        description: Reviewed allbilly/llama.cpp freeane commit SHA
+        required: true
+      hardware:
+        description: Also run on the protected base M1 runner
+        type: boolean
+        default: false
+      fpga:
+        description: Program the dedicated XC7K480T runner over DLC10 and verify VIO
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  simulated:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require immutable revisions
+        env:
+          RUNTIME: ${{ inputs.runtime }}
+          LLAMA: ${{ inputs.llama }}
+        run: '[[ $RUNTIME =~ ^[0-9a-f]{40}$ && $LLAMA =~ ^[0-9a-f]{40}$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: allbilly/freeane
+          ref: ${{ inputs.runtime }}
+          path: build/freeane
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: allbilly/llama.cpp
+          ref: ${{ inputs.llama }}
+          path: build/llama.cpp
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator
+          python3 -m pip install numpy
+      - run: make test-runtime FREEANE=build/freeane
+      - run: bash silicon/build_ggml.sh build/freeane build/llama.cpp RTL build/ggml
+      - name: Require hardware environment reviewers
+        if: inputs.hardware || inputs.fpga
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/hardware" \
+            --jq '.protection_rules[] | select(.type=="required_reviewers") | .reviewers | length' |
+            grep -Eq '^[1-9][0-9]*$'
+  physical:
+    needs: simulated
+    if: inputs.hardware && github.repository == 'allbilly/Apple-Neural-Engine' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, ARM64, freeane-asahi]
+    environment: hardware
+    concurrency: freeane-asahi
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: allbilly/freeane
+          ref: ${{ inputs.runtime }}
+          path: build/freeane
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: allbilly/llama.cpp
+          ref: ${{ inputs.llama }}
+          path: build/llama.cpp
+          persist-credentials: false
+      - run: make test-hw FREEANE=build/freeane
+      - run: bash silicon/build_ggml.sh build/freeane build/llama.cpp HW build/llama.cpp/build-ane
+      - run: bash silicon/build_ggml.sh build/freeane build/llama.cpp ORACLE build/llama.cpp/build-freeane-sim
+      - run: make test-models FREEANE=build/freeane LLAMA=build/llama.cpp
+  board:
+    needs: simulated
+    if: inputs.fpga && github.repository == 'allbilly/Apple-Neural-Engine' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, freeane-ypcb]
+    environment: hardware
+    concurrency: freeane-ypcb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: make -C fpga freeane-smoke
+      - run: make -C fpga freeane-read
