@@ -3115,6 +3115,30 @@ readouts are `0x3bff` and `0x2fff`, one FP16 step below 1 and 1/8.
 This measures effective gradient scaling. It cannot distinguish variance
 accumulation, epsilon handling and reciprocal-root approximation by itself.
 
+#### Matched forward and backward scales
+
+```sh
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_matched.npz --matched
+```
+
+For the [forward replay](../silicon/m1_layernorm_matched.npz), reuse the
+verified backward input bytes, unit gain and positive-zero bias. Freeze
+six distinct predictions before submission (plan SHA-256
+`9f6355d2d8e76970e2c8ab9bcb107c50486310f0c89e7f6e1cef22b3d2b9ce78`).
+Multiply each input by either the sign-corrected measured gradient or
+one of the five calculated scales above, using extended product rounding
+and adding positive zero. The original fixture, command and input checks
+passed. Both fills agreed on all 24,576 words.
+
+The backward readout predicted every forward bit. The wide, decimal,
+square-only, argument-only and staged alternatives missed 7,680, 13,824,
+10,752, 12,288 and 13,824 words respectively. At amplitudes 1 and 8,
+all 3,072 forward magnitudes were `0x3bff` versus `0x3c00` from all five
+alternatives. Multiplication by these powers of two is exact here.
+The deviation therefore also occurs without gradient corrections.
+Neither graph exposes the rsqrt input, and zero input cannot distinguish
+forward scales.
+
 #### Importing independent base M1 normalization traces
 
 ```sh

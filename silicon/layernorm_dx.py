@@ -11,6 +11,8 @@ from silicon.sum32 import MODULE, REV, replay_module
 from silicon.whisper_center import half
 
 NAME = 'layernorm_32_768_backward_dx'
+FORWARD_PLAN = '9f6355d2d8e76970e2c8ab9bcb107c50486310f0c89e7f6e1cef22b3d2b9ce78'
+FORWARD_OUTPUT = 'd546e6081fa0dbac5363dd23fdbe9d6041c350709e3451f3854f1cc4725db844'
 PLAN = '4584dcc5713c079a152f1f21379085d0bfee9ba1a7b4a566c47e39252c2f1d56'
 OUTPUT = 'dbcc3431cb3088f7160f0a1fcfab8e75c7f3cf283e85e394aaadc3ae8a78e1c1'
 SHAPE = (1, 1, 32, 768)
@@ -106,6 +108,28 @@ def verify(data):
     errors = (d['predicted'].view('<u2') != pair[0].reshape(32, 768).view('<u2')).sum((1, 2))
     return dict(words=pair[0].size, scale_bits=scales[0, :, 0].view('<u2').tolist(),
                 errors=dict(zip(d['names'].tolist(), errors.tolist())))
+
+
+def forward():
+    from silicon.whisper_center import scale
+    with np.load(Path(__file__).with_name('m1_layernorm_dx.npz')) as d:
+        verify(d)
+        x, gain = d['x'], d['gain']
+        grad = d['grad'].reshape(32, 768)
+        scales = np.concatenate([d['outputs'][:1].reshape(1, 32, 768), d['predicted']])*grad
+        names = np.concatenate([['backward'], d['names']])
+    y = scale(x.reshape(32, 768).astype('d'), scales.astype('d')).view('<f2') + np.float16(0)
+    return dict(x=x, gain=gain, bias=np.zeros_like(gain), names=names, predicted=y)
+
+
+def compare(d, pair):
+    require(pair.shape == (2, *SHAPE) and pair.dtype == '<f2' and np.isfinite(pair).all()
+            and pair[0].tobytes() == pair[1].tobytes(), 'dual fill')
+    actual = pair[0].reshape(32, 768)
+    wrong = d['predicted'].view('<u2') != actual.view('<u2')
+    return dict(words=actual.size, errors=dict(zip(d['names'].tolist(), wrong.sum((1, 2)).tolist())),
+                transfer_errors=np.flatnonzero(wrong[0].any(1)).tolist(),
+                first_bits=actual[:, 0].view('<u2').tolist())
 
 
 if __name__ == '__main__':

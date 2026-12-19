@@ -24,7 +24,13 @@ META = dict(revision=REV, module=MODULE, hwx=GRAPHS[NAME], text=TEXT, bootstrap=
             constants=CONSTANTS, fixture=FIXTURE, baseline=BASELINE)
 
 
-def probe(swaps, sparse=False):
+def probe(swaps, sparse=False, matched=False):
+    if matched:
+        from silicon import layernorm_dx
+        require(not swaps and not sparse, 'conflicting designs')
+        data = layernorm_dx.forward()
+        require(layernorm_dx.fingerprint(data) == layernorm_dx.FORWARD_PLAN, 'forward plan changed')
+        return data
     require(not (swaps and sparse), 'conflicting designs')
     if sparse:
         from silicon import layernorm_sparse
@@ -42,13 +48,13 @@ def probe(swaps, sparse=False):
     return data
 
 
-def capture(path, root, swaps=False, sparse=False):
+def capture(path, root, swaps=False, sparse=False, matched=False):
     require(not path.exists(), 'existing capture')
     a = replay_module(root)
     folder = a.ROOT/'aneforge/kernels'/NAME
     checked(folder/'hwx/model.hwx', GRAPHS[NAME])
     checked(folder/'fixture.npz', FIXTURE)
-    data = probe(swaps, sparse)
+    data = probe(swaps, sparse, matched)
     with (Path.home()/'ane.lock').open('a') as lock, np.load(folder/'fixture.npz') as fixture:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with closing(a.Backend()) as backend:
@@ -86,9 +92,12 @@ def capture(path, root, swaps=False, sparse=False):
                 unchanged()
                 require(a.ioctl(backend.fd, a.SUBMIT, k.request) == 0, 'submission failed')
                 unchanged()
+                for port, key in zip(k.inputs, ('x', 'gain', 'bias'), strict=True):
+                    require(b[port['bank']].map[:data[key].nbytes] == data[key].tobytes(), 'input changed')
                 y = np.frombuffer(out.map, '<f2', count=32*768).copy().reshape(data['x'].shape)
                 require(np.isfinite(y).all(), 'nonfinite output')
                 pair.append(y)
+    require(pair[0].tobytes() == pair[1].tobytes(), 'dual fill')
     with path.open('xb') as f:
         np.savez_compressed(f, **META, **data, fills=[85, 170], outputs=np.stack(pair))
 
@@ -111,15 +120,19 @@ def cross_check(x, y, measured):
                 remaining_words=target[:, COUNT+2:].size)
 
 
-def verify(data, swaps=False, sparse=False):
+def verify(data, swaps=False, sparse=False, matched=False):
     require(all(str(data[key]) == value for key, value in META.items())
             and np.array_equal(data['fills'], [85, 170]), 'provenance')
-    expected = probe(swaps, sparse)
+    expected = probe(swaps, sparse, matched)
     for key, value in expected.items():
         require(data[key].dtype == value.dtype and data[key].shape == value.shape
                 and data[key].tobytes() == value.tobytes(), key)
     pair = data['outputs']
     digest = sha256(pair[0].tobytes()).hexdigest()
+    if matched:
+        from silicon import layernorm_dx
+        require(digest == layernorm_dx.FORWARD_OUTPUT, 'unexpected matched output')
+        return layernorm_dx.compare(expected, pair)
     if sparse:
         from silicon import layernorm_sparse
         result = layernorm_sparse.analyze(expected, pair)
@@ -148,9 +161,10 @@ if __name__ == '__main__':
     parser.add_argument('--capture', type=Path)
     from silicon.layernorm_sparse import PROBES
     parser.add_argument('--sparse', choices=PROBES)
+    parser.add_argument('--matched', action='store_true')
     parser.add_argument('--swaps', action='store_true', help='use the pinned single-swap design')
     args = parser.parse_args()
     if args.capture:
-        capture(args.path, args.capture.resolve(), args.swaps, args.sparse)
+        capture(args.path, args.capture.resolve(), args.swaps, args.sparse, args.matched)
     with np.load(args.path) as data:
-        print(json.dumps(verify(data, args.swaps, args.sparse)))
+        print(json.dumps(verify(data, args.swaps, args.sparse, args.matched)))
