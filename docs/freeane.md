@@ -3084,6 +3084,37 @@ This tests transfer to a 32-way axis-3 reduction inside a two-input
 gradient graph. It neither exposes the intermediate buffer directly
 nor qualifies standalone width-64 sum or forward softmax stages.
 
+#### LayerNorm gradient scale readout
+
+`python3 -m silicon.layernorm_dx` verifies the [T8103 capture](../silicon/m1_layernorm_dx.npz).
+The pinned 12-task `layernorm_32_768_backward_dx` graph returns
+`(g - mean(g) - z*mean(g*z))*s` for unit gain, normalized input `z`
+and reciprocal scale `s`. Repeat `x = a*[1,1,-1,-1]` and upstream
+gradient `g = [1,-1,1,-1]` across 768 columns. Swap the sign patterns
+for a second pass through the same 16 amplitudes in rows 16–31.
+Each quartet has zero sums for x, g and their product. The correction
+terms vanish mathematically, leaving `g*s`.
+
+Five distinct predictions were frozen under plan SHA-256
+`4584dcc5713c079a152f1f21379085d0bfee9ba1a7b4a566c47e39252c2f1d56`.
+The fixture, command and input checks passed. Both fills agreed on
+24,576 words. Removing the gradient sign gave one positive FP16 scale
+per row, identical across both layouts. For `1/sqrt(a²+epsilon)` with
+final FP16 rounding, errors in the 16 distinct amplitudes were:
+
+| Intermediate rounding | Mismatched scales |
+|---|---:|
+| Wide with stored epsilon `0x00a8` | 6 |
+| Wide with decimal `1e-5` | 11 |
+| FP16 square only | 8 |
+| FP16 argument only | 9 |
+| FP16 square and argument | 10 |
+
+Unless indicated, use the stored epsilon. At amplitudes 1 and 8 the
+readouts are `0x3bff` and `0x2fff`, one FP16 step below 1 and 1/8.
+This measures effective gradient scaling. It cannot distinguish variance
+accumulation, epsilon handling and reciprocal-root approximation by itself.
+
 #### Importing independent base M1 normalization traces
 
 ```sh

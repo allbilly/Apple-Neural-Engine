@@ -10,9 +10,10 @@ is complete for the two validated axis-2 programs. Check for independently
 qualified execution or new captures before extending to other geometries.
 
 The [softmax gradient readout](docs/freeane.md#softmax-gradient-axis-3-readout)
-matched 384 inferred width-32 axis-3 sums. Next assess whether the
-validated LayerNorm gradient can isolate a reciprocal scale using
-zero-centered inputs and paired upstream gradients.
+matched 384 inferred width-32 axis-3 sums. The [LayerNorm gradient](docs/freeane.md#layernorm-gradient-scale-readout)
+isolated 16 effective scales. Next compare forward and backward scaling
+at matched amplitudes, especially 1 and 8, before attributing the
+one-step deviations to reciprocal-root arithmetic.
 
 T5 checkpoint: [nested FP16 trees](docs/freeane.md#nested-fp16-segment-trees)
 match six overlap archives but at most 52/64 dense GPT-2 centers.
