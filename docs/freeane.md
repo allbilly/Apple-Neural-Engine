@@ -2151,6 +2151,48 @@ nearest rounding with ties toward positive infinity, including the
 merge, then FP16 center ties away. These are exploratory fits to the
 same captures. The index exceptions have no independent hardware support.
 
+##### Exhaustive binary octet assignments
+
+```sh
+mkdir -p build
+c++ -std=c++17 -O3 silicon/layernorm_binary.cpp -o build/layernorm-binary
+python3 -m silicon.layernorm_binary > build/layernorm-binary.json
+```
+
+For each of the 16 arithmetic variants surviving the local search,
+consider all `2^23` binary partitions of the 24 octets up to exchanging
+lane names, including the one-lane case. The C++ screen tabulates every
+subset sum in traversal order using integer units of `2^-24`. Each mask
+pairs with its complement. The four accumulator rules are forward 24-bit
+nearest with ties away or toward positive infinity, and reverse 25-bit
+nearest with ties away or toward negative infinity. Each uses FP16 center
+ties away or even, with a wide or same-precision lane merge.
+
+The two final merges agree exactly on these inputs. The absolute small
+terms sum to at most `2^18` units per row, and each of 24 additions
+contributes at most 64 units of rounding error. After cancellation the
+integer sum fits both precisions. The JSON gives results once per pair
+of equivalent merges and counts both variants in the totals.
+
+| Filter | Assignment and arithmetic combinations |
+|---|---:|
+| Initial | 134,217,728 |
+| Match irregular centers 6, 22, 24, 26, 28, 29 | 336,884 |
+| Also match all 120,704 blank and large outputs | 1,960 |
+| Match all 32 irregular centers | 0 |
+| Match all five captures | 0 |
+
+Python replays every six-row survivor across all 160 rows, using the
+per-center word error table. Among survivors preserving all blank and
+large outputs, mask `0x41aade` (bit j selects the lane for octet j)
+misses 19 words on irregular rows 5, 10 and 18. It uses forward 24-bit
+accumulation with ties toward positive infinity and FP16 center ties
+away. A separate integer replay verifies these errors. This minimum
+is conditional on the filters; discarded masks were not ranked by
+total errors. Those three rows alone leave 20 of the 1,960 combinations.
+The rejection applies to fixed binary assignments under these arithmetic
+and normalization assumptions.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

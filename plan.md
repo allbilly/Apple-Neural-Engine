@@ -4,11 +4,11 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** test whether any fixed binary assignment can satisfy
-all five archives for the [surviving arithmetic variants](docs/freeane.md#two-lane-rounding-and-assignment-search).
-Use the six irregular counterexamples (6, 22, 24, 26, 28, 29) to
-screen candidates before checking all words. The best local fit
-missed 50 words; its two index exceptions are unverified.
+**Resume here:** design sparse probes that discriminate rounding at
+individual octet additions from rounding after several inputs. The
+[exhaustive binary search](docs/freeane.md#exhaustive-binary-octet-assignments)
+excluded every fixed two-lane assignment for the 16 surviving variants.
+Avoid tuning masks to the 19 remaining errors of the best screened fit.
 Irregular rows 3, 14 and 28 reject all 604 interleaved configurations
 that matched the four earlier captures.
 The [alternative trees](docs/freeane.md#alternative-gpt-2-octet-trees)
