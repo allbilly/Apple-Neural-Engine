@@ -17,7 +17,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   is the [issue #2 capture request](docs/issue-2-base-m1.md).
 - [ ] Extend the [measured 32-row axis-2 model](docs/freeane.md#measured-axis-2-sum-over-32-rows)
   to the original width-48 cancellation orders and width 1025 once qualified.
-  Check grouping across shapes and axes, rounding and overflow. Require bit-exact
+  Check whether the measured eight-row grouping, rounding and overflow
+  recovery generalize across shapes and axes. Require bit-exact
   native replay before enabling GGML `SUM_ROWS`; compare latency and
   submissions with projection-based sums.
 - [ ] [Capture standalone and fused activations](docs/freeane.md#exhaustive-fp16-activation-probes)

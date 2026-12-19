@@ -28,6 +28,7 @@ test-reduction-rtl: test-pe-square test-sum32
 test-sum32:
 	mkdir -p build
 	python3 -m silicon.sum32 silicon/m1_sum32.npz --hex build/sum32.hex
+	python3 -m silicon.sum32 silicon/m1_sum32_extremes.npz --extremes --hex build/sum32-extremes.hex
 	verilator --binary --timing -j $(JOBS) --Mdir build/sum32 --top-module sum32_tb sim/sum32_tb.sv rtl/m1/sum32.sv
 	build/sum32/Vsum32_tb
 

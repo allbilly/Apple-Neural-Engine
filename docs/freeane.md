@@ -950,7 +950,8 @@ Of 5,376 words, paper MAC missed 3,577, wide sum 3,368 and sequential
 FP16 nearest-even 4,164. The following model matched all four fixtures.
 
 Split the rows into four consecutive groups of eight. Within each group
-`a..h`, round each addition to FP16 with exact ties away from zero:
+`a..h`, round each addition to 11 significant bits with exact ties away
+from zero, retaining exponents above FP16 range:
 `(((a+b)+c)+((d+e)+f))+(g+h)`. Sum the four partials at higher precision
 and round once. The implementation uses exact sums for this final step;
 the physical accumulator width is unresolved. With 31 ones and one 4096,
@@ -966,15 +967,36 @@ prefixes, cancellation positions, ties and mixed exponents including
 subnormal inputs yielded 34,560 matching words across fills, Python and
 Verilator. The archive records logical input words, both outputs and
 program identities. It has no independent per-task placement trace.
-The RTL covers finite values without intermediate or final overflow.
+The [overflow capture](../silicon/m1_sum32_extremes.npz) adds 3,840
+dual-fill outputs from finite inputs (four submissions plus two fixture
+checks). Python and RTL matched every word. Both shapes tested the overflow threshold,
+sign mirrors, triplets at every starting position, opposing large partials
+and seeded mixtures. Of these outputs, 1,106 were `0x7c00` and 1,097
+were `0xfc00`. For the following examples all unlisted rows are zero:
+
+| Rows | Values | M1 result | FP16 word |
+|---|---|---:|---|
+| 0,1 | 65504,15 | 65504 | `7bff` |
+| 0,1 | 65504,16 | +Inf | `7c00` |
+| 0,1,2 | 65504,16,−65504 | 32 | `5000` |
+| 0,1,2 | −65504,−16,65504 | −32 | `d000` |
+| 0,8,16 | 65504,16,−65504 | 16 | `4c00` |
+
+The within-group recovery is consistent with rounding 65520 to 65536
+before cancellation. Converting that intermediate directly to FP16
+would lose the recovery. The model applies the FP16 overflow limit at
+the final conversion only. The physical exponent width and behavior
+for nonfinite inputs remain unknown.
 Neither the axis-3 width-64 single-task package nor arbitrary reduction
 shapes are qualified by this experiment.
 
 ```sh
 python3 -m silicon.sum32 silicon/m1_sum32.npz
+python3 -m silicon.sum32 silicon/m1_sum32_extremes.npz --extremes
 make test-sum32
 # Optional fresh physical capture using the existing pinned replay:
 ~/ane/gpt2/.venv/bin/python -B -m silicon.sum32 build/fresh32.npz --capture ~/ane
+~/ane/gpt2/.venv/bin/python -B -m silicon.sum32 build/extreme32.npz --extremes --capture ~/ane
 ```
 
 #### Independent width-64 sum traces

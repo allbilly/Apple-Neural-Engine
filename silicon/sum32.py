@@ -21,21 +21,23 @@ PROGRAMS = {
 
 
 def predict(x):
-    """Finite FP16 inputs, shape (32, columns). No intermediate overflow."""
+    """Finite FP16 inputs, shape (32, columns); overflow only at output."""
     if x.dtype != '<f2' or x.ndim != 2 or x.shape[0] != 32 or not np.isfinite(x).all():
         raise ValueError('expected 32 rows of finite FP16')
 
     def add(left, right):
-        # Exact binary64 sum. One double ULP biases exact half ties outward.
+        # Retain 11 significant bits, including above the FP16 exponent limit.
+        # All finite inputs and intermediate sums lie on the 2^-24 grid.
         s = left + right
-        with np.errstate(over='raise'):
-            return np.nextafter(s, s*2).astype('<f2').astype('d')
+        step = np.exp2(np.maximum(-24, np.frexp(s)[1] - 11))
+        return np.copysign(np.floor(np.abs(s)/step + 0.5)*step, s)
 
     a, b, c, d, e, f, g, h = x.astype('d').reshape(4, 8, -1).transpose(1, 0, 2)
     first = add(add(a, b), c)
     second = add(add(d, e), f)
     partials = add(add(first, second), add(g, h))
-    return add(partials.sum(axis=0), 0).astype('<f2')
+    with np.errstate(over='ignore'):
+        return add(partials.sum(axis=0), 0).astype('<f2')
 
 
 def vectors(columns):
@@ -62,6 +64,34 @@ def vectors(columns):
     yield 'mixed', x
 
 
+def extremes(columns):
+    """Finite operands: vary the first overflowing node and cancellation order."""
+    x = np.zeros((32, columns), '<f2')
+    x[:, :32] = np.eye(32)
+    x[:, 32:64] = np.arange(32)[:, None] < np.arange(1, 33)
+    cases = []
+    for lanes in ((0, 1, 2), (0, 2, 3), (0, 3, 6), (0, 6, 8), (0, 8, 16)):
+        for delta in (0, 1, 15, 16, 17, 32, 32768, 65504):
+            for tail in (0, -65504):
+                cases.append((lanes, (65504, delta, tail)))
+    for offset in range(30):
+        for values in ((32768, 32768, -32768), (32768, -32768, 32768),
+                       (65504, 65504, -65504), (65504, -65504, 1)):
+            cases.append((range(offset, offset+3), values))
+    for i in (3, 6, 8, 16, 24):
+        for tail in (0, 1, 32768):
+            cases.append(((0, 1, i, i+1, 31), (65504, 65504, -65504, -65504, tail)))
+    for i, (lanes, values) in enumerate(cases):
+        x[list(lanes), 64+i] = values
+    start = 64 + len(cases)
+    x[:, start:start+len(cases)] = -x[:, 64:start]
+    start += len(cases)
+    rng = np.random.default_rng(712 + columns)
+    x[:, start:] = rng.choice([0, 1, -1, 65504, -65504, 32768, -32768, 16, -16],
+                              size=(32, columns-start))
+    yield 'overflow', x
+
+
 def replay_module(root):
     sys.dont_write_bytecode = True
     git = ['git', '-C', str(root)]
@@ -79,7 +109,7 @@ def replay_module(root):
     return asahi
 
 
-def capture(path, root):
+def capture(path, root, corpus=vectors):
     import fcntl
     asahi = replay_module(root)
     training = asahi.ROOT
@@ -100,7 +130,7 @@ def capture(path, root):
                         raise ValueError('fixture mismatch')
                 data[f'hwx{width}'] = digest
                 output = k.buffers[k.output['bank']]
-                for label, x in vectors(width):
+                for label, x in corpus(width):
                     pair = []
                     for fill in data['fills']:
                         k.buffers[k.inputs[0]['bank']].write(x.tobytes())
@@ -120,14 +150,14 @@ def capture(path, root):
         np.savez_compressed(stream, **data)
 
 
-def checked(data):
+def checked(data, corpus=vectors):
     if (str(data['revision']) != REV or str(data['module']) != MODULE or
             str(data['kernel']) != '7.1.13+' or not np.array_equal(data['fills'], [85, 170])):
         raise ValueError('unexpected capture metadata')
     for width, (_, digest) in PROGRAMS.items():
         if str(data[f'hwx{width}']) != digest:
             raise ValueError('unexpected program')
-        for label, x in vectors(width):
+        for label, x in corpus(width):
             key = f'{width}_{label}'
             raw, pair = data[key+'_x'], data[key+'_y']
             if (raw.dtype != '<u2' or not np.array_equal(raw, x.view('<u2')) or
@@ -141,15 +171,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
     parser.add_argument('--capture', type=Path, metavar='ANE_REPO')
+    parser.add_argument('--extremes', action='store_true')
     parser.add_argument('--hex', type=Path, help='export hardware vectors for Verilator')
     args = parser.parse_args()
     if args.capture:
         if args.archive.exists():
             parser.error('choose a fresh output path')
-        capture(args.archive, args.capture.resolve())
+        capture(args.archive, args.capture.resolve(), extremes if args.extremes else vectors)
     rows = []
     with np.load(args.archive) as data:
-        for key, x, y in checked(data):
+        for key, x, y in checked(data, extremes if args.extremes else vectors):
             if not np.array_equal(predict(x).view('<u2'), y):
                 raise ValueError(f'prediction mismatch: {key}')
             rows.append(np.column_stack((x.view('<u2')[::-1].T, y)))
