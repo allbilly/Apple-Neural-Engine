@@ -53,7 +53,11 @@ dependencies above, the driver and local models on that runner.
 directed vectors on the YPCB smoke design. `make -C fpga freeane-smoke`
 builds a separate XC7K480T image with Vivado. `make -C fpga freeane-read`
 programs the attached board and checks VIO. The optional `freeane-ypcb`
-runner requires Vivado, a dedicated board and DLC10. The physical test
+runner requires Vivado, a dedicated board and DLC10. The `ypcb-smoke-*`
+artifact includes the revision, Vivado version, build and VIO logs, routed
+timing and utilization reports, and bitstream and probe file hashes.
+Missing or negative setup or hold slack stops the job before programming.
+The physical test
 does not run on a pull request. The smoke design verifies the MAC profile,
 not the matrix controller or the original paper-derived bitstream. The
 intended role of the YPCB is FPGA-accelerated RTL verification: replaying the

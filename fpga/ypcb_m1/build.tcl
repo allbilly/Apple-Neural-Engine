@@ -40,6 +40,16 @@ if {[get_property PROGRESS [get_runs impl_1]] ne "100%"} {
     error "implementation failed: [get_property STATUS [get_runs impl_1]]"
 }
 open_run impl_1
+if {$profile eq "core"} {
+    report_timing_summary -file [file join $out timing.rpt]
+    report_utilization -file [file join $out utilization.rpt]
+    foreach stat {STATS.WNS STATS.WHS} {
+        set slack [get_property $stat [get_runs impl_1]]
+        if {![string is double -strict $slack] || !($slack >= 0)} {
+            error "Missing or failing routed timing: $stat=$slack"
+        }
+    }
+}
 set probes [file join $here ypcb_m1_smoke.ltx]
 if {$profile eq "core"} { set probes [file join $out freeane.ltx] }
 write_debug_probes -force $probes

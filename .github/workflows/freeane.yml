@@ -119,5 +119,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: make -C fpga freeane-smoke
-      - run: make -C fpga freeane-read
+      - name: Build and identify the routed smoke design
+        shell: bash
+        run: |
+          mkdir smoke-evidence
+          git rev-parse HEAD > smoke-evidence/revision.txt
+          vivado -version > smoke-evidence/vivado.txt
+          make -C fpga freeane-smoke 2>&1 | tee smoke-evidence/build.log
+          out=fpga/ypcb_m1/build/freeane
+          sha256sum "$out/ypcb_m1.runs/impl_1/ypcb_m1_smoke.bit" "$out/freeane.ltx" > smoke-evidence/SHA256SUMS
+      - name: Verify files and read VIO
+        shell: bash
+        run: |
+          sha256sum -c smoke-evidence/SHA256SUMS
+          make -C fpga freeane-read 2>&1 | tee smoke-evidence/vio.log
+          grep -F 'HARDWARE PASS: 9/9' smoke-evidence/vio.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ypcb-smoke-${{ github.sha }}
+          path: |
+            smoke-evidence/
+            fpga/ypcb_m1/build/freeane/*.rpt
