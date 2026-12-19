@@ -12,8 +12,9 @@ The [offline audit](docs/freeane.md#hosted-h13-compiler-comparison) found missin
 status plists, padded surfaces and multi-output graphs. [Static layout checks](docs/freeane.md#offline-h13-surface-validation)
 agree on all 760 ports across both runs. [Callback metadata and batch I/O](docs/freeane.md#batch-input-packing-and-stage-extraction)
 confirmed every static layout. The [T2 source and image review](docs/freeane-driver-scope.md#apple-width-64-offline-review)
-passed the static envelope; execution still needs DMA containment, matched
-completion and timeout recovery evidence or an independent T8103 receipt.
+passed the static envelope. [Standalone guard tests](docs/freeane-driver-scope.md#standalone-guard-host-tests)
+passed with simulated events and mappings. Execution still needs a verified
+hardware backend or an independent T8103 receipt.
 A compiler report does
 not qualify an HWX for local replay. The [ANEC gate](silicon/anec_compat.py)
 covers standalone ANEC packages only.

@@ -66,6 +66,31 @@ allocation, a 503-byte bootstrap or a 503-byte task each fail.
 The host checks do not open a device, build a kernel module, establish
 hardware placement or modify any qualification allowlist.
 
+## Standalone guard host tests
+
+Standalone `~/ane_driver` commit `adcc01a` adds a kernel-buildable
+transaction guard separate from the six reviewed files above. After
+checking the run `50530535184` ZIP digest:
+
+```sh
+ANE_T2_HWX="$extracted/bundles/reduce_probe_sum_ax3_1x1x1x64/0.hwx" make -C ~/ane_driver test
+```
+
+The mock backend passed the exact task and bootstrap, nine payload
+mutations, DMA bounds and alias checks, rejected stale and duplicate
+events, retained mappings on timeout and blocked reuse after retirement.
+Faults during teardown and failed reset verification retained ownership.
+The host guard also passed AddressSanitizer and UndefinedBehaviorSanitizer.
+An isolated `7.3.8+` compile linked `ane_guard_begin`, `ane_guard_poll`
+and `ane_guard_retire`; no module was installed or loaded.
+
+There is no live guard backend. The existing ioctl still uses the
+original shared DMA and idle polling path. Require independently verified
+private staging, DART permissions, timestamp freshness, queue and fault
+semantics, reset evidence and resource retention across power and removal
+events before hardware admission. The event rule in the mock backend
+is a hypothesis. Keep the ANEC allowlist empty.
+
 ## Earlier prototype
 
 An isolated prototype explored bounds checks, completion events, DMA
