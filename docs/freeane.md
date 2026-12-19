@@ -64,13 +64,125 @@ benchmark must compare an identical matrix replay workload end to end against
 Verilator, including host transfer and checking overhead; no speedup is claimed
 until that is measured.
 
+`make test-m1` also simulates `rtl/freeane/bulk_replay.sv`. Load a tile
+while idle using one 64-bit write per clock. Bank 0 holds input rows;
+banks 1 and 2 hold even and odd weight columns. Each row or column pair
+starts at address `index*1024`, with four FP16 words per beat, low lane
+first. Bank 3 holds expected pairs in the low 32 bits at `row*16+col/2`.
+Pulse start after loading and keep dimensions stable until done. Tiles
+support 1–32 rows, 2–32 even columns and pitches divisible by four through
+4096. The first failure index is row-major within the tile. The cocotb
+test checks seven tiles (534 outputs), injects two errors and reloads
+without reset. The reported cycles exclude loading. BRAM inference, the
+board transport and physical timing remain unverified.
+
+### Bulk replay benchmark
+
+Run `make benchmark-bulk` to build the Verilator adapter and benchmark it.
+For a longer run use `python3 silicon/bulk_replay.py --sim build/bulk/Vbulk_replay --runs 20`.
+Omitting `--sim` packs the image and manifest without a simulator. The
+default outputs are `build/bulk.bin` and `build/bulk-report.json`.
+
+The image concatenates seven records. Each begins with three little-endian
+uint32 values (rows M, columns N, pitch K), then four contiguous banks:
+M×K FP16 inputs, N/2×K even weights, N/2×K odd weights and M×N FP16
+references. The loader inserts the address gaps specified above. Each
+record occupies `12 + 2*(M*K + N*K + M*N)` bytes. For the current 534
+outputs the 286,144-byte image has SHA-256
+`9a6798ceca236cfe8b0926bd3b72add88e746bf72d2829713afef2896263f106`.
+`make test-m1` compares each packed payload hash against the independent
+cocotb bank loader. The adapter captures every valid output pair in order.
+The host checks raw bits, counts and first-failure fields, then repeats the
+raw tile with two flipped reference bits outside the timed section.
+
+Cold runs start a new Verilator process; warm runs reuse it. Both repack,
+load and check every tile from in-memory captures. Total time excludes
+compilation, disk I/O and process teardown. The report separates packing,
+loading and pipe overhead (including status), simulated execution, output
+readback and host checks. It records per-tile input, reference and result
+hashes plus source and executable hashes. These measurements include
+the simulated BRAM interface; they do not measure JTAG or FPGA execution.
+
+### JTAG-to-AXI replay
+
+`make test-axi` runs the host transactions against `bulk_axi` in Verilator
+and checks `build/axi.readback` against `build/axi.bin`. The AXI4-Lite
+slave accepts one outstanding read and write, independently buffers AW
+and W, and requires aligned full-word writes. Addresses are byte offsets:
+
+| Offset | Access | Meaning |
+|---|---|---|
+| `0x00` | R/W | Read busy/done/invalid in bits 0/1/2; write 1 to start |
+| `0x04` | R/W | `rows \| columns << 8 \| pitch_k << 16` |
+| `0x08`, `0x0c`, `0x10` | R | Cycles, passed, failed |
+| `0x14`, `0x18` | R | First failing index (`0xffffffff` if none), then expected low/actual high |
+| `0x1c` | R | Interface ID `0x414e4501` |
+| `0x1000` | R | Completed output pairs, packed row-major, four bytes per pair |
+| `0x40000`, `0x80000`, `0xc0000` | W | Inputs, even weights, odd weights; 8192 bytes per row or column pair |
+| `0x100000` | W | Expected pairs, 64 bytes per row |
+
+Write low then high halves consecutively for each 64-bit word. A high
+half without the matching low address returns SLVERR. Writes while busy,
+partial writes and reads outside the completed result range also return
+SLVERR. Starting with invalid dimensions sets the invalid bit.
+
+On `feat/fpga`, `make -C fpga freeane-bulk` targets the dedicated XC7K480T and generates
+utilization and timing reports under `fpga/ypcb_m1/build/bulk`. This
+Vivado build and the vendor IP are unverified. With that bitstream already
+programmed on the approved runner, run from the repository root:
+
+```sh
+python3 -m silicon.bulk_axi build/bulk.bin --commands build/device.commands
+vivado -mode batch -source fpga/ypcb_m1/replay_axi.tcl -tclargs build/device.commands build/device.readback
+python3 -m silicon.bulk_axi build/bulk.bin --check build/device.readback
+```
+
+The Tcl script checks the interface ID and polls each start with a
+30-second deadline. It issues individual AXI4-Lite transactions; physical
+transfer cost and any benefit from upgrading to AXI bursts remain open.
+
+### Paired JTAG benchmark
+
+Run `make test-axi` and `make benchmark-bulk` once to produce the AXI
+fixtures and direct Verilator baseline. `make test-jtag` uses Tcl 8.6
+to check every command against those fixtures, replay the register dump
+and exercise comparison failures. `build/jtag-mock.json` reports host
+test timings only. It omits speedup and sets the bitstream hash to null.
+
+On the approved runner with the bulk image already programmed:
+
+```sh
+python3 -m silicon.benchmark_jtag --baseline build/bulk-report.json \
+  --bitstream fpga/ypcb_m1/build/bulk/bulk.runs/impl_1/ypcb_bulk.bit \
+  --runs 10 --output build/jtag-board.json
+```
+
+Each pair launches Vivado once. Cold includes process startup, hardware
+connection and interface identification. Warm reuses that session. Both
+reload every tile. Total latency sums independently timed packing and
+command generation, startup, AXI writes, start through completion polling,
+result reads and host verification. The two command files are prepared
+before launch and checked after the pair. Host-visible execution includes
+JTAG polling; the per-tile cycle counts measure the RTL interval separately.
+Synthesis, programming, capture loading and teardown are excluded.
+
+The report includes raw phase samples, P50/P95 timings and throughput,
+the two repository revisions, shared RTL hash, baseline and vector hashes,
+and SHA-256 of the supplied bitstream file. The runner must ensure that
+file was programmed; the interface ID alone cannot attest the loaded image.
+The harness requires the same shared RTL, tile order, shapes, inputs,
+expected bits, output hashes, counters and cycles. Only verified board
+runs report Verilator/JTAG latency ratios. A readback mismatch exits
+nonzero and preserves the offending dump and diagnostic in the report.
+
 ## Asahi hardware
 
 ```sh
 make test-hw
 bash silicon/build_ggml.sh ../freeane ../llama.cpp HW ../llama.cpp/build-ane
 make test-models
-flock ~/ane.lock python3 silicon/calibrate_linear.py build/hw.so > build/calibration.json
+python3 silicon/profile_runtime.py ../freeane build/profile.so
+flock ~/ane.lock python3 silicon/calibrate_linear.py build/profile.so > build/calibration.json
 python3 silicon/schedule.py 33 768 768 --calibration build/calibration.json
 ```
 
@@ -82,6 +194,145 @@ The script checks eight token IDs, generated bytes and positive equal
 submission counts on HW and ORACLE. The first prepared projection from
 each HW run is replayed through both simulators. Model weights and
 activations stay in a temporary private directory.
+
+### Driver submission and completion timing
+
+`make driver-timing` requires a profiling-enabled Asahi module. The
+[driver source](https://github.com/allbilly/ane/blob/ec00e48bb3312b5df4a63dfd2fa48a9a42334ac2/kmod/ane_tm.c)
+uses `ktime_get_ns()` inside `ane_tm_enqueue` and `ane_tm_execute`.
+The submit ioctl is synchronous. The ABI returns no timestamps. When
+`/sys/module/ane/parameters/profile_submit` is `Y`, the module exposes
+the most recent measurement in `profile_last`. The benchmark never
+changes module parameters or reloads a driver.
+
+The probe holds `~/ane.lock` and reads the global snapshot immediately
+after **each** successful ioctl, before conversion or the next batch.
+Use an exclusive device: the driver has no request ID and another process
+ignoring the lock can overwrite the snapshot. The probe requires four
+tasks, a successful status, completion events and driver stages fitting
+inside the timed host interval. A separate diagnostic run keeps sysfs
+read overhead out of the scheduling fit.
+
+`build/driver-timing.json` contains individual samples and per-submission
+P50/P95/P99 in ns for each shape. `submission_ns` adds queue register
+setup (`enqueue_ns`) and dispatch (`push_ns`). `wait_ns` spans push to
+observed idle, including polling and scheduling. `cleanup_ns` adds IRQ
+drain and queue release. `unaccounted_ns` includes buffer lookup, locks,
+profiling overhead and other ioctl work. None are device cycle counts.
+One warmup per shape is excluded. The 33-row case records both batches.
+
+For combined timing on a driver without profiling, run `make build/profile.so`
+then `python3 -m silicon.driver_timing build/profile.so`. With profiling
+disabled or absent the diagnostic emits only `blocking_ns`; strict mode
+fails. On this host the loaded `7.1.13+` module (build ID
+`1c5abd6718070306f325c2c1d5908556eb0d2334`) lacked the profile parameters.
+The archived Whisper diagnostic in the parser test covers the format only.
+Live FreeANE stage measurements still require the profiling module.
+
+### SmolLM2 layer replay
+
+On the protected M1 host, provision `pyyaml` and `tqdm` in the Python
+environment for llama.cpp's `gguf-py` reader, build the shared HW backend
+as above, then run `make test-layer`. This captures the 32-token prefill
+for one greedy sample. For layer 0 it requires exactly one successful HW
+call per GGUF matrix: attention Q/K/V and output, FFN gate/up/down.
+The observer matches FP16 weights by dimensions and full byte comparison.
+It rejects ambiguous matches. The host recomputes the sequential FP32
+weight bound and uses FreeANE's `scale_row` before splitting each matrix
+into at most 32 rows and 32 columns, preserving the full reduction axis.
+
+`build/layer-report.json` records checkout revisions, executable and
+source hashes, model and token hashes, each packed tile hash, cycles,
+and M1 versus reconstructed FP32 output hashes. The checked-in hash-only
+reference `silicon/smollm2-layer0.json` comes from runtime `2fb695284a5e3935ee5d0cda830c4332d1551bc6`
+and llama.cpp `7c36cef952d9fbb9c6041d88e5c613237d904ddc`. The fixture
+compares data across builds, so a code revision can change without
+invalidating an otherwise identical replay. The results cover 162 tiles,
+165,888 exact outputs and 35,390,412 simulated execution cycles.
+
+`make test-layer` enables `--connected`. A GGML evaluation callback
+captures named contiguous FP32 tensors on the M1 reference run and a
+second run of the same graph. During the second pass a private socket
+routes the seven selected matrix calls to Verilator. Each call checks
+its live input against the reference and returns reconstructed RTL values
+to llama.cpp. The CPU performs normalization, RoPE, attention, residual
+adds and SwiGLU. The check compares the ordered checkpoint names, ops,
+shapes and every FP32 bit, including signed zero. The 20 checkpoints
+cover 399,360 words including reshapes and the 18,432-word `l_out-0`.
+The other layers still use the M1: submissions drop from 210 to 203.
+Prompt and sampled token hashes must agree between passes. The report
+records both checkpoint digests under `connected`. Omitting `--connected`
+from the Python command replays projections independently.
+
+To select a different layer use `PYTHONPATH=../llama.cpp/gguf-py python3
+-m silicon.replay_layer --layer 1`. By default no model tensors persist.
+`--image PATH` explicitly creates a private, mode-0600 bulk image usable
+by `silicon.bulk_axi`. Keep that image and any generated AXI transactions
+off public runners and out of source control.
+
+### Connected SmolLM2 prefill
+
+`make test-prefill JOBS=4` captures a 32-token prefill and one greedy
+sample, then reruns the graph with every supported projection served
+by Verilator. The workers handle independent output tiles of the current
+projection. Each GGML call waits for the reassembled FP32 result before
+dependent CPU operations can run. The image and hash order are independent
+of the worker count. The test still needs the Asahi hardware backend for
+plan preparation and reference capture.
+
+The reference must report 210 device submissions (seven per block) and
+the replay must explicitly report zero. Each of the 30 blocks contributes
+20 named contiguous FP32 checkpoints. Block 29 selects the last prompt
+position before the feed-forward projections. The CPU performs the final
+normalization and the 49,152-column tied vocabulary projection, which
+exceeds FreeANE's column limit. These two additional checkpoints bring
+the total to 602. The check compares **all** logit bits, requires finite
+logits, verifies that the argmax equals the sampled ID, and compares
+prompt and sampled-token hashes between runs. This covers one prefill
+and its first token. It does not exercise a subsequent KV-cache decode.
+
+`silicon/smollm2-prefill.json` pins the base M1 reference for 4,860
+tiles, 4,863,552 projection outputs and 11,798,400 checkpoint words,
+including all 49,152 logits. The greedy sample was ID 701.
+`build/prefill-report.json` contains ordered checkpoint and projection
+hashes, submission counts, sampled token, and build provenance.
+
+### Greedy decoding with the KV cache
+
+`make test-decode JOBS=4` performs the prefill and seven single-token
+decode steps. Each pass uses one continuous llama.cpp context. The
+reference and replay build their own KV caches from the same prompt,
+then feed back their own greedy samples. The reference outputs are
+used for comparison. The live replay inputs must match before each
+matrix operation, and only the reconstructed RTL outputs are returned
+to llama.cpp. The CPU runs the intervening graph and maintains the cache.
+
+The observer reads the FreeANE submission counter at each sample. The
+M1 count must increase by 210 each time, and RTL replay must stay at zero.
+For every step the check covers all 30 `kqv_out` tensors, all 49,152
+logits, and the sampled ID against both the M1 ID and the logit argmax.
+This checks the effect of the cache on attention, without inspecting
+backend-specific cache storage or padding.
+
+`build/decode-report.json` records the complete token sequence and its
+SHA-256 (little-endian signed 32-bit IDs), both cumulative counter traces,
+and per-projection hashes keyed by `step:weight`. The protected workflow
+uploads only the JSON reports. Keep the model, optional private images and
+temporary tensors private.
+
+The [eight-step M1 reference](../silicon/smollm2-decode.json) records
+IDs `701, 288, 1012, 30, 198, 198, 504, 808`. The two successive `198`
+samples have distinct attention and logit hashes. The connected replay
+matched 5,952,192 projection outputs over 38,880 tiles, and 14,767,296
+FP32 words across 4,816 graph checkpoints, including reshapes. M1
+submissions reached 1,680; replay stayed at zero for all eight samples.
+
+To check a saved report against the pinned data without an accelerator:
+
+```sh
+python3 -m silicon.replay_layer --check-report build/decode-report.json \
+  --reference silicon/smollm2-decode.json
+```
 
 To make new captures without replacing the references:
 
@@ -126,15 +377,33 @@ transposed weights. Zero padding below pitch 768 is materialized. The RTL
 skips unused output columns and unused batch rows. A submission uses at
 most 32 rows. The simulation checks a specific 2,304-byte four-task template,
 including dimensions, stride patches and byte counts. It does not execute
-arbitrary firmware. The service time fit uses prepared calls, twenty
-samples per shape after four warmups. It estimates host-visible time;
+arbitrary firmware. Calibration measures preparation, the first call on
+each of ten fresh plans and ten subsequent calls per plan. Cold means a
+fresh plan on an open device. The optional profile build times input packing,
+the blocking submit ioctl through completion, and output copy/conversion.
+For separate kernel stages see [driver timing](#driver-submission-and-completion-timing).
+Use `build/hw.so`
+instead for uninstrumented totals. The fit estimates host-visible time;
 internal DMA overlap, SRAM capacity, banking and device scheduling have
 not been measured. `schedule.py` models a hypothetical double-buffered
 weight/output SRAM with a serial bidirectional DMA port, 1 MiB capacity
 and 32 bytes/cycle by default. Its cycle count includes padded output
 columns; it is a separate design estimate. On this shared Asahi host,
-the prepared-call fit over 24 shapes had 5.0% median and 46.6% maximum
-relative error in sample. No cycle accuracy is claimed.
+the original fit overpredicted short calls and missed the P95 target.
+The revised model fits squared relative errors, so long calls no longer
+dominate. It accounts separately for copying padded FP16 output rows and
+converting logical columns. The coefficients are empirical and can vary
+with host load.
+
+`silicon/m1_latency.csv` contains warm medians from the profiled base M1
+runtime `2fb695284a5e3935ee5d0cda830c4332d1551bc6` in microseconds.
+Training used 140 cases. Ten N,K pairs were excluded for all row counts
+and patterns: 100 validation cases with 2.46% median, 3.69% P95 and
+4.13% worst relative error. Five pairs were new after model selection;
+those 50 cases had 3.84% worst error. Reproduce the fit with
+`python -m pytest -qs oracle/test_schedule.py`. The test checks the saved
+measurements; fresh runs report `meets_targets` in the calibration JSON.
+These figures describe warm-call latency, not cycle accuracy.
 
 `FREEANE_LINEAR` selects the measured overflow rules. A finite prefix may
 reach −2³¹ grid units and recover. A product at either ±2³¹ is already
@@ -152,6 +421,500 @@ The integration script enables and tests it when present. The main
 `freeane` runtime revision `2fb6952` or a compatible successor. Native `reduce_sum`
 requires a separate, verified h13 descriptor.
 
+### Native reduction reference protocol
+
+`silicon.reduction` takes one logical FP16 tensor per case. It reduces
+along each of the three axes in turn, keeping two other dimensions of
+size two. The four output positions test the vector, its sign mirror,
+a `+3` impulse at the start and a `-7` impulse at the end. The 80 vectors
+include issue #2, cancellation magnitudes and orders, rounding ties and
+neighbors, subnormals, overflow and recovery, and lengths and offsets
+around powers of two from 4 to 1,024. Every case runs with destination
+bytes initialized separately to `0x55` and `0xaa`.
+
+```sh
+mkdir -p build
+python3 -m silicon.reduction simulate --model paper-mac build/reduce-paper.json
+python3 -m silicon.reduction simulate --model wide-sum build/reduce-wide.json
+python3 -m silicon.reduction compare build/reduce-paper.json --expect paper-mac --report build/reduce-comparison.json
+```
+
+The files are created exclusively to preserve earlier evidence. Offline
+fixtures declare `source.kind=simulation`. `paper-mac` calls
+`oracle.ane_numerics.ane_dot_product` with ones; `wide-sum` accumulates
+these finite inputs in FP64 and rounds once to FP16. For issue #2 their
+predictions are `5116/4/4` and `5120/16/16`. These are hypotheses.
+No native H13 reduction measurement or validated descriptor is available.
+
+#### H13 compiler probe audit
+
+```sh
+python3 -m silicon.audit_h13 ~/joshuaswarren_mil-hwx-compiler/research/oracles/h13 > build/h13-audit.json
+```
+
+The audit pins the 108 `reduce_probe_*.json` files at compiler checkout
+`6f46c6a4d1af617cb190de38f14e444a66f2448f` by hashing their ordered
+binary SHA-256 digests. It checks single-input MIL signatures, FP16
+bindings and padded strides, resource extents, zero constants, packet
+coverage, task chains, BAR selectors and nontrivial mean divisors.
+All 138 tasks also round-tripped through `~/ane/gpt2/hwx.py:parse_tasks`
+with identical register maps using 504-byte tasks at 512-byte intervals.
+
+| Static classification | Sum | Mean | Max |
+|---|---:|---:|---:|
+| One task, direct external strides | 15 | 15 | 21 |
+| Singleton axis (control only) | 3 | 3 | 3 |
+| Other DMA stride order | 9 | 9 | 9 |
+| Multiple tasks | 9 | 9 | 3 |
+
+Start further review with `reduce_probe_{sum,mean,max}_ax3_1x1x1x64`.
+Each has a single task, active selectors 4 and 5, a 128-byte input
+and a 64-byte padded scalar output. Register `0x0880c` holds FP32 1/64
+for mean and 1 for sum and max. The max task also differs at `0x04800`
+and `0x08800`. No command is approved for submission. The records show
+H13 compilation; runtime ANE placement and the actual DMA footprint
+remain unverified. No local 49,152-byte file matched any recorded HWX
+hash. Verify the original container or byte-identical reconstruction,
+resource bindings, bootstrap and DMA bounds before device replay.
+
+#### H13 width-64 reconstruction
+
+Run `bash silicon/build_h13_probe.sh > build/h13-reconstruction.json`
+from the repository with `build/` present. The script uses the local
+`mil-hwx-compiler` GNUstep installation and `mlx-ane-sd` ICU libraries.
+Override `H13_SOURCE`, `GNUSTEP_PREFIX` and `ICU_DIR` for other paths.
+Pass `--require-identical` to fail on any restored HWX hash mismatch.
+This offline diagnostic never submits a task.
+
+All three 49,152-byte builds passed `test_h13_parity.check_hwx` at
+`6f46c6a4d1af617cb190de38f14e444a66f2448f`. The Linux ANEC encoder
+sets NID `0x40` and changes header word 8 from `0x25024` to `0x24025`.
+The emitted task therefore reads BAR 5 and writes BAR 4; the HWX load
+command places input at BAR 4 and output at BAR 5. Using those bindings
+unchanged would pair a 128-byte read with a 64-byte output surface.
+The input-first bootstrap derived from the oracle changes only NID;
+the Asahi parser recovered the same registers. The logical spans are
+128 and 2 bytes, padded to 128 and 64. These are descriptor bounds;
+actual bus transactions remain unmeasured.
+
+Neither the emitted images nor copies with the exact recorded task
+restored matched the Apple SHA-256 values (0/3 each). The upstream
+`research/h13-hwx-fields.md` documents replacement compiler metadata
+and symbols. Without original bytes the full differences cannot be
+localized. Keep these images out of hardware replay.
+
+#### Independent ANEC binding check
+
+The same build script also compiles each MIL probe as standalone ANEC
+and builds `silicon/check_anec.c` against `~/omarchy-ane` (override with
+`OMARCHY_ANE`, revision `3da7be7410746a8f04b8f7922f12cf1bcda5fc77`).
+It uses libane's staged and direct loaders on host memory, with strict
+binding checks. The H13 request builder uses synthetic handles, fd -1
+and a link-time `ioctl` wrapper. No device is opened.
+
+All three ANEC payloads matched the emitted HWX task, padding and constants.
+The standalone ANEC manifest and channel layouts agree with libane's
+live selector decoding: **source 5, destination 4**, with source 2 disabled.
+This resolves the role assignment for standalone ANEC only. The decoded
+DMA spans are 128 bytes in and 64 bytes out (one logical FP16 result).
+Each surface has a 16,384-byte allocation. Channel 0 holds 16,896 bytes
+in two tiles. Both loaders produced the same 504-byte bootstrap with
+NID `0x40`; all six intercepted requests named only channels 0, 4, 5
+and the bootstrap handle.
+
+For each operation libane rejected a 16,385-byte source or destination
+extent. The checker also detected swapped selectors and a cleared command
+NID (libane restores NID in the bootstrap copy). These checks cover host
+preparation and decoded bounds. They do not establish actual DMA activity,
+placement or numerical behavior. The report retains `hardware_approved=false`.
+
+#### Base M1 hardware receipt comparison
+
+With both package directories exported, run
+`python3 -m silicon.receipt_check > build/h13-receipts.json`. This requires
+the local `~/ane/kmod` headers and `~/omarchy-ane` Git history. Only
+`DRM_IOCTL_VERSION` reaches the device. The checker builds the loader from
+`9765e6b4e773eaf7a96c8bac09fd37c5f022e79f`, the revision named by
+`receipts/2026-12-17-jwm1-m1-pipeline-crossover`. All 32 T8103 logs show
+successful exits and full digest parity between execution modes. They
+cover add and matvec; parity between modes does not validate a new operation.
+
+The archived and local source headers agree on request offsets, BO init
+`0xc0186441`, submit `0xc0986443`, NID `0x40` and 16-byte kernel alignment.
+With synthetic handles the historical runtime reproduced the expected
+request and bootstrap bytes for both fixtures and all 15 candidates.
+The five C512 unary packages share matvec's 628-byte task size and
+32 KiB surfaces (input 5, output 4), but use 2 KiB of constants versus
+512 KiB. The 504-byte reduction tasks share add's task size and 16 KiB
+zero constant section. Add has a second source on 6 and 64 planes;
+reductions use a single contiguous input row and a scalar output.
+None of the 15 packages matches either fixture digest.
+
+**Smoke test withheld.** The related T8103 `2026-12-17-jwm1-ane-resident-peers`
+receipt identifies an in-tree ABI 1 driver on `7.3.0-6-1-ARCH`. The local
+`7.1.13+` module reports DRM `0.0.0`. The historical `is_ane_device`
+rejects that version. The local raw ioctl path works for existing controls,
+but matching request layouts cannot establish equivalent driver behavior
+or safe execution of these commands. Verify the running build and obtain
+device qualification for the candidate before proceeding. The report never
+authorizes submission.
+
+#### Driver compatibility gate
+
+Both standalone adapters call `silicon.anec_compat.require_compatible`
+on the open file descriptor before the first BO allocation. It checks
+the character device number against accel0, the platform driver and
+T8103 device tree, then reads `DRM_VERSION` and the driver build ID.
+Admission requires the exact kernel release, driver build ID, DRM version
+and package SHA-256 in `QUALIFIED`. **The set is empty.** Missing identity
+information (including a missing module build note), unknown ABI 1 builds
+and unqualified commands all stop before BO_INIT. There is no CLI override.
+Offline comparison and the host-only loader checks remain available.
+
+The loaded `7.1.13+` build ID matched the installed `ane.ko` (see driver
+timing). `objdump -dr --disassemble=ane_submit` and `ane_tm_execute`
+show the engine mutex, synchronous enqueue/execute calls, status-bit
+poll and event drain. `nm -u` shows `iommu_map` and `iommu_unmap`.
+The local pre-profiling source (`~/ane`, `b045eb2`, `kmod/ane_drv.c`
+and `ane_tm.c`) is consistent with these observations. Exact source
+identity was not established.
+
+The `2026-12-17-jwm1-ane-resident-peers` receipt identifies T8103 boot
+`11a39461`, kernel `7.3.0-6-1-ARCH`, and quotes `ane_dart_confine`.
+The separate `2026-12-12-h13c-dmabuf-pingpong` receipt identifies that
+release string as `linux-aurora 7.3.0.aurora6-1`. The upstream
+[aurora-7.3.0-6 tag](https://github.com/omacom/linux-aurora/releases/tag/aurora-7.3.0-6)
+peels to `a756afc0d5ddb3f1e3be612ebcb037637699f2b3`. Its
+[driver](https://github.com/omacom/linux-aurora/blob/a756afc0d5ddb3f1e3be612ebcb037637699f2b3/drivers/accel/ane/ane_drv.c#L410-L439)
+matches the quote and registers `apple,t8103-ane` with `DRM_ANE_ABI_V1`.
+The receipt lacks a module build ID, so this identifies the release
+source without proving the binary running on that boot.
+
+| Path | Local Asahi source | In-tree Aurora 7.3.0-6 release |
+|---|---|---|
+| Submit | Checks nonzero sizes, handles and command bounds. Holds GEM references through synchronous execution. | `ane_submit_check_sizes` rejects overflow in count × descriptor size, spans exceeding task bytes, task bytes reaching command capacity and descriptors exceeding bootstrap capacity. |
+| Completion | Polls `TM_IS_IDLE` for up to one second, drains events and releases the queue. | Checks the DART fault latch, requires matching final-task events on both lines and idle, verifies queue NID and applies a read barrier. |
+| Mapping | Maps read/write pages at BO initialization and unmaps on release. | Reserves addresses at allocation. Under the engine lock, `ane_dart_confine` removes unrelated mappings and maps the current job before execution. Preserves mapped pages if the engine wedges. |
+
+The [task manager](https://github.com/omacom/linux-aurora/blob/a756afc0d5ddb3f1e3be612ebcb037637699f2b3/drivers/accel/ane/ane_tm.c#L454-L519)
+returns `-EIO` even after successfully draining a fault through scratch
+pages. A failed drain retains scratch backing until reset. Neither this
+recovery path nor per-job isolation follows from matching ioctl sizes.
+To reproduce the source check:
+
+```sh
+git ls-remote https://github.com/omacom/linux-aurora 'refs/tags/aurora-7.3.0-6*'
+base=https://raw.githubusercontent.com/omacom/linux-aurora/a756afc0d5ddb3f1e3be612ebcb037637699f2b3/drivers/accel/ane
+curl -fsSL "$base/ane_drv.c" -o build/ane_drv.c
+curl -fsSL "$base/ane_tm.c" -o build/ane_tm.c
+sha256sum -c <<'EOF'
+798682098fc32dccd2509fbd307377b0158522de00e893576c3160ca25208de3  build/ane_drv.c
+b52a9a5d66230ba96d13a9cb8fd063fd2547b3f5df26f6cfc448cf711ee33ad2  build/ane_tm.c
+EOF
+```
+
+A guarded check
+of all 15 packages on this host observed 15 version queries, zero buffer
+allocations and zero submissions.
+
+The offline qualification tools and driver prototype are preserved at Git tag
+`archive/ane-driver`. See the [driver scope decision](freeane-driver-scope.md).
+
+#### Direct-stride host replay
+
+Run `bash silicon/build_h13_probe.sh --direct > build/h13-direct.json`
+to compile all 51 audited records as standalone ANEC. The 48 distinct
+package hashes include three duplicate pairs: the channel-512 scalar
+output has the same physical layout with or without retained dimensions
+for each operation. The checker preserves the selector mode byte while
+rewriting the two BARs and NID, compares all 504 task bytes against
+the decoded template, and compares both loader paths' command and
+bootstrap to the file. Input and output allocations are checked separately
+against the manifest, binary layouts and DMA spans (up to 256 KiB input).
+All 102 requests were intercepted. Swapped BARs, wrong NID and one-byte
+overruns of each allocation produced 204 rejections before ioctl. The
+report contains hashes only for the binary artifacts; no new command
+is enabled for hardware.
+
+```sh
+.venv/bin/python -m silicon.direct_reduction ~/joshuaswarren_mil-hwx-compiler/research/oracles/h13
+.venv/bin/python -m pytest -q oracle/test_direct_reduction.py
+```
+
+The CLI checks `silicon/h13_direct.json` against the pinned 108-record
+compiler audit, including the 504-byte task hashes, geometry and strides.
+Tests cover 15 sum, 15 mean and 21 max layouts, including flattened
+outputs, padded rows and spatial reductions. Each test checks raw input
+bytes, full allocation fills, extracted FP16 bits and seven descriptor
+mutations before the host callback. No HWX or ANEC command is submitted.
+
+The 240-case sum replay moves each logical axis into rows, then uses
+channel, width or joint height/width reductions. It uses separate surfaces
+for scalar-only layouts and zero-extends 222 cases. No row is split.
+All 960 words per fill matched the FP64 wide-sum reference. These
+transformations test packing and extraction; they change physical axes
+and may change hardware rounding. The protocol marks results as simulation
+and rejects them in hardware-only mode.
+
+#### Independent width-64 sum traces
+
+Use this offline path for one or more independent base-M1 captures. Keep
+the three files outside the repository. No local ANE or compiler is needed.
+
+```sh
+python3 -m silicon.import_sum64 rows.json descriptor.bin placement.json \
+  --reviewed-sha256 "$REVIEWED_MANIFEST_SHA256"
+```
+
+Have the reviewer inspect the original descriptor and profiler records
+for a one-input native sum with ANE placement, no fallback and one
+completed submission per fill. The reviewer supplies the SHA-256 of
+the exact `rows.json` bytes independently. Hashes bind files to that
+review; the importer cannot authenticate the operator or prove placement
+from self-reported metadata.
+
+`rows.json` has the following structure (replace placeholders; repeat
+rows as needed). Hashes are lowercase SHA-256 hex. `input_hex` encodes
+128 bytes in logical width order, without surface padding. Each output
+encodes two bytes. For example `0054` represents FP16 word `0x5400`.
+Fill the full output allocation before each run.
+
+```json
+{
+  "schema":"freeane-sum64-v1", "device":"apple,t8103", "placement":"ANE",
+  "op":"reduce_sum", "inputs":1, "shape":[1,1,1,64], "axis":3,
+  "output_shape":[1,1,1,1], "dtype":"fp16-le",
+  "descriptor_sha256":"D", "placement_sha256":"P",
+  "rows":[{"input_hex":"X", "runs":[
+    {"event_id":"A","input_sha256":"H","fill":85,"submissions":1,"output_hex":"Y"},
+    {"event_id":"B","input_sha256":"H","fill":170,"submissions":1,"output_hex":"Z"}
+  ]}]
+}
+```
+
+`D` hashes the exact descriptor file, `P` hashes `placement.json`, and
+`H` hashes the decoded bytes of `X`. Use unique event IDs from the trace
+for `A` and `B`. Normalize the corresponding placement records as follows:
+
+```json
+{
+  "schema":"freeane-placement-v1","device":"apple,t8103","descriptor_sha256":"D",
+  "events":{
+    "A":{"placement":"ANE","op":"reduce_sum","inputs":1,"status":"completed","input_sha256":"H","fill":85},
+    "B":{"placement":"ANE","op":"reduce_sum","inputs":1,"status":"completed","input_sha256":"H","fill":170}
+  }
+}
+```
+
+Unmatched events, changed files and disagreement between fills fail the
+import. Differences from either reference are diagnostic. For a first
+capture, include 64 ones as a control and `[4096] + [1]*63` to distinguish
+the paper MAC (`6c0f`) from the FP64 wide sum (`6c10`). Width 64 cannot
+answer the original 1,025-element question.
+
+#### Public reduction evidence search
+
+Checked 2026-12-19. No independently reviewable T8103 width-64 sum
+capture was found in these sources:
+
+* [Issue #2](https://github.com/123-code/Apple-Neural-Engine/issues/2)
+  had zero comments. The author reports M1 Max H13G only and offers
+  `opt_probe.py` without attaching it. Their `nuschpl/Apple-Neural-Engine`
+  fork and upstream shared `57c9eb1e9e86`; neither had a release containing
+  the probe. The author's four public gists were unrelated.
+* The [Aurora](https://github.com/aurora-silicon/mil-hwx-compiler/blob/49d3941b383b559bdb6808f816365d1e1937350f/research/oracles/h13/reduce_probe_sum_ax3_1x1x1x64.json)
+  and [Joshua Warren](https://github.com/joshuaswarren/mil-hwx-compiler/blob/2d0814fec2ea808680cea1ba76f3b68c216c9116/research/oracles/h13/reduce_probe_sum_ax3_1x1x1x64.json)
+  records share SHA-256 `1a5005960869c02bef0bb85d745256ab4ae59be30a7b0e3e414a7242439cd208`.
+  They describe the correct graph but contain no measured scalar or runtime
+  events. They count as one compiler record.
+* Searched the `receipts`, `evidence`, `fixtures`, `docs`, `reports`,
+  `results`, `traces` and `research/hardware` directories where present
+  in Aurora's `hardware-validation`, `omarchy-ane`, `mil-hwx-compiler`,
+  `omarchy-mlx` and Joshua Warren's `omarchy-ane`. Text and byte searches
+  covered `reduce_sum` spelling variants, the probe name, importer schema
+  prefix and width-64 ANEC/HWX digest prefixes. This does not rule out
+  unlabeled compressed data. The [MLX row-sum receipt](https://github.com/aurora-silicon/omarchy-mlx/blob/358f926182befb60e52d88929c75c2500336c131/receipts/2026-10-17-row-reduce-default/README.md)
+  used M2 Max Vulkan; the [H13 mask note](https://github.com/aurora-silicon/omarchy-mlx/blob/358f926182befb60e52d88929c75c2500336c131/docs/2026-09-13-h13-boolean-mask-fp16.md)
+  describes a control chain without per-run ANE placement for this sum.
+
+The [draft issue comment](issue-2-base-m1.md) requests both the original
+probe and a separate base-M1 control. No results were imported.
+
+#### Width-64 standalone reduction adapter
+
+```sh
+bash silicon/build_h13_probe.sh --export-reductions build/reduction-packages
+python3 -m pytest -q oracle/test_anec_reduction.py
+```
+
+The export requires a new directory. From the repository root the tests
+use the three exported ANEC packages when present and synthetic layouts
+otherwise. They intercept every ioctl. The 32 KiB command allocation
+holds the 504-byte task, eight alignment bytes and 16 KiB of zeros.
+The bootstrap contains the first 504 bytes. Every request places 64 raw
+FP16 words at the start of BAR 5, clears the rest, and fills all 16 KiB
+of BAR 4 with `0x55` or `0xaa`. Only the first two output bytes hold
+the logical scalar; the padded output row spans 64 bytes.
+
+The adapter validates the pinned package digest, header, selectors,
+register packets, DMA bounds and operation before device access. The
+[driver gate](#driver-compatibility-gate) currently blocks
+`python3 -m silicon.anec_reduction capture sum build/reduction-packages/sum.anec build/sum64.npz`
+before allocation. Choose `mean` or `max`
+with the corresponding package for the other operations. Inspect saved
+results offline with `python3 -m silicon.anec_reduction compare build/sum64.npz`.
+Both fills are saved before comparison. A fill disagreement or incorrect
+lane, ones or negative-row control fails validation. Other differences
+from the wide reference and the sum-only paper MAC are diagnostic.
+
+Each operation uses 1,096 rows per fill: 64 lane impulses, eight numerical
+probes and 1,024 rows spanning all FP16 encodings. The two cancellation
+orders are zero-padded to width 64. This fixed-width probe cannot establish
+the behavior of a native 1,025-element reduction or the three-axis corpus.
+No physical execution has been verified.
+
+#### Verilator reduction comparison
+
+```sh
+make test-reduction-rtl
+python3 -m silicon.reduction compare build/reduction-rtl.json --expect paper-mac
+```
+
+The test builds `rtl/m1/mac_engine.sv` with the other `rtl/m1` sources.
+The host gathers each reduction axis in logical order and packs four FP16
+lanes per beat, low lane first, padding only the final beat with positive
+zeros. Weights and gain are one, bias is zero and activation is bypassed.
+The checker verifies `mac_valid` and `mac_last` for every beat and compares
+the final `mac_result` bits. The two fills initialize host result buffers.
+One pass streams continuously; the second inserts seeded input bubbles.
+This tests arithmetic and stream boundaries. Native descriptor addressing
+and device destination writes are outside the simulation.
+
+Verilator 5.046 accepted 42,456 beats per pass. Across 240 cases, all
+960 words matched `paper-mac`, with no differences between passes.
+`wide-sum` differed on 402 words (134 per axis). Issue #2 returned
+`0x6cff`, `0x4400`, `0x4400` (5116, 4, 4). The simulation bundle
+records `source.kind=simulation`, the revision, RTL hash and simulator
+version. `build/reduction-rtl-comparison.json` lists discrepancies by
+case, axis and output index with expected and actual raw bits. Both files
+are separate from hardware receipts. `--require-hardware` rejects the
+RTL bundle.
+
+**Adapter contract for future captures.** After reviewing a base M1
+adapter and independently verifying its one-input command, layout and
+ANE placement, use:
+
+```sh
+python3 -m silicon.reduction capture --adapter "$ADAPTER" --sha256 "$REVIEWED_SHA256" build/reduce-h13.json
+python3 -m silicon.reduction compare build/reduce-h13.json --require-hardware --report build/reduce-h13-report.json
+```
+
+The harness checks the adapter executable hash, device-tree ID and
+accelerator access and holds `~/ane.lock` for the run. The adapter must
+not reacquire this lock. Each invocation reads one JSON request from
+stdin (`silicon.reduction.request`): schema, op, input count, name,
+axis, logical shape and byte strides, `fp16-le` input hex and SHA-256,
+fill byte, initial destination hex and output shape. It must pack the
+reviewed physical layout, fill the entire device destination, submit
+once, and extract the four raw words in row-major order of the remaining
+axes. Return one JSON object on stdout echoing `schema`, `op`, `inputs`,
+`shape`, `axis`, `input_sha256`, `fill`, `output_shape`, plus:
+
+- `device: "apple,t8103"`, `placement: "ANE"`, `submissions: 1`
+- `descriptor_sha256` and `placement_sha256` for the reviewed command
+  template and placement evidence, stable across fills
+- `output_hex` containing exactly eight bytes, with no numeric conversion
+
+The adapter is trusted to perform the device access. Receipt validation
+checks consistency; retain the descriptor, physical stride mapping and
+placement trace for independent review. `--require-hardware` rejects
+simulation records. A fill disagreement or bad endpoint control fails
+the check. Predictions are compared to the first fill by raw FP16 word;
+use `--expect` to require a particular model. A disagreement with a
+hypothesis alone does not invalidate a hardware measurement.
+
+### Exhaustive FP16 activation probes
+
+#### Standalone H13 ANEC loader validation
+
+Run `bash silicon/build_h13_probe.sh --unary > build/h13-unary.json`
+with the [local compiler and libane](#independent-anec-binding-check).
+This checks 12 pinned unary compiler records. SiLU, tanh, GELU (`EXACT`),
+exp and rsqrt (`epsilon=1e-6`) each cover `[1,C,1,1]` for C=64 and 512.
+SiLU also covers `[1,1024,375]` and `[1,375,4096]`. The compiler declined
+13 other `env_act` SiLU/GELU geometries as outside its unary envelope.
+
+Both loaders agreed on input BAR 5, output BAR 4, a 628-byte bootstrap
+and constants starting at byte 640 of the payload. The checker validates
+the 16 kernel DMA offset/size pairs against the constants region and the
+128-byte lookup table against its compiler digest. For the channel cases,
+each surface spans 4,096 or 32,768 bytes. The larger SiLU surfaces span
+786,432 and 3,072,000 bytes. Each case tests swapped selectors, a cleared
+command NID, excess source and destination extents, and a lookup-table
+offset beyond the region. All 24 host requests were intercepted and all
+60 altered packages rejected. These checks do not measure numerical
+outputs, physical transfers or fusion.
+
+#### Dual-fill standalone ANEC capture
+
+`bash silicon/build_h13_probe.sh --unary --export-unary build/activation-packages`
+exports the 12 checked packages into a new directory. Run
+`python3 -m pytest -q oracle/test_anec_activation.py` from the repository
+root to exercise them with intercepted ioctls. In a clean checkout the
+tests use synthetic packages with test-local digests.
+
+`silicon.anec_activation` accepts only the 12 pinned SHA-256 digests.
+It validates the complete selector word, packet sequence, lookup-table
+bounds and both surface layouts before allocating device buffers. The
+test checks every input byte, including padding, for all 65,536 patterns
+per shape. It flips sign bits in a mock output and deliberately skips
+the first word of every batch to verify detection of unwritten output.
+
+**Currently blocked by the [driver gate](#driver-compatibility-gate):** `python3 -m silicon.anec_activation
+capture silu_c512 build/activation-packages/unary_silu_c512.anec
+build/silu-c512.npz`. The command holds
+`~/ane.lock`, initializes the full BAR 4 allocation before every request
+and saves both raw standalone tables before checking for disagreement.
+`python3 -m silicon.anec_activation compare build/silu-c512.npz` rechecks
+the file offline. The comparison uses M2 standalone tables or an FP64
+rsqrt reference with epsilon 1e-6. Reference differences are diagnostic;
+fill disagreement fails. This adapter has no fused command. The host tests
+do not establish safe device execution or numerical parity.
+
+#### Numerical comparisons
+
+```sh
+python3 -m silicon.activation_probe offline
+python3 -m silicon.activation_probe capture relu build/relu.npz
+python3 -m silicon.activation_probe capture sigmoid build/sigmoid.npz
+python3 -m silicon.activation_probe compare build/sigmoid.npz
+```
+
+The offline check compares all 65,536 raw words, including signed zeros,
+infinities and NaN payloads. The M2 model changes 20,479 words through
+`x @ [[1]]`. All eight archived M2 fused tables match standalone lookup
+at that modeled MAC output. Direct fused versus standalone differences
+for SiLU, tanh, GELU, exp, erf and softplus are respectively 15,066,
+16,378, 16,276, 83, 16,096 and 1,058. The M1 standalone ReLU and sigmoid
+controls use reviewed Asahi examples and must match their archived M1 tables.
+
+For a future reviewed base M1 adapter:
+
+```sh
+python3 -m silicon.activation_probe capture silu build/silu.npz --adapter "$ADAPTER" --sha256 "$REVIEWED_SHA256"
+```
+
+The probe holds `~/ane.lock`. It invokes the executable with operation,
+`standalone` or `fused_after_matmul`, and decimal fill byte (85 or 170).
+Read 131,072 bytes of little-endian FP16 from stdin in ascending bit order,
+initialize each device destination with the requested byte, and return
+exactly 131,072 raw output bytes on stdout. Use `x @ [[1]]` before the
+activation for the fused command. Review descriptor layout and ANE placement
+independently: the executable hash identifies the adapter but cannot prove
+fusion. Both passes are saved before comparison. A pass requires stable
+fills; cross-chip and direct fused differences are diagnostic. The six
+new operations still require hardware commands.
+
 `silicon/study_epilogues.py` measures the effect of half-buffer boundaries
 on RMSNorm and softmax and compares composed SiLU with the M2 reference.
 For half inputs in [-8,8], multiplying the measured sigmoid by its input
@@ -160,3 +923,59 @@ and rounding to half differed from the M2 standalone SiLU table on
 absolute RMSNorm and softmax differences were 0.00407 and 0.0000748.
 These offline experiments do not authorize fused offload. Fused execution,
 native reduction and FPGA timing remain unverified.
+
+### Offline RMSNorm and softmax traces
+
+```sh
+python3 -m silicon.norm_probe build/norm.npz > build/norm.json
+python3 -m silicon.norm_probe build/norm.npz --verify
+```
+
+The first command creates a new archive and checks it by recomputing every
+tensor. Both paths start at the same FP16 inputs. `wide` uses FP64 throughout;
+`half` rounds each operation's result to FP16 before its next use. Both use
+FP64 within last-axis reductions. Each trace stores raw FP16 snapshots.
+The JSON compares snapshots by bit pattern and reports finite absolute errors
+and transitions from finite to nonfinite values. NaN payloads may depend on
+the local NumPy implementation. These models make no H13 placement claim.
+
+Square and reciprocal square root cover every FP16 encoding. Twelve widths
+around 4, 32, 128 and 1024 test cancellation, overflow, subnormals, tied
+maxima, signed zeros, infinities and NaNs. The three normal batches reuse
+the seed and dimensions of `study_epilogues.py`. With all intermediate
+rounding enabled, 48,551 of 161,792 RMSNorm outputs and 106,524 softmax
+outputs changed bits. Maximum absolute differences were 0.00390625 and
+0.00006103515625 respectively. At zero, rounding epsilon before reciprocal
+square root changes the scale from 1000 to 993.5. Storing the square of
+256 overflows to infinity and drives the scale to zero.
+
+#### Importing independent base M1 normalization traces
+
+```sh
+python3 -m silicon.norm_probe capture.npz --hardware-manifest capture.json \
+  --reviewed-sha256 "$REVIEWED_MANIFEST_SHA256" > build/norm-h13-comparison.json
+```
+
+Use a digest obtained from an independent review of the capture process,
+descriptor set, ANE placement trace and archive. The importer checks the
+manifest against that digest and the archive against the manifest. Hashes
+alone cannot establish physical execution or detect a fabricated receipt
+approved by the reviewer. Keep the original evidence with the manifest.
+
+The JSON object requires exactly `schema: "freeane-norm-v1"`,
+`source: "hardware"`, `device: "apple,t8103"`, `placement: "ANE"`,
+`epsilon: 1e-6`, `axis: -1`, `fills: [85,170]` and lowercase SHA-256
+hex strings `archive_sha256`, `descriptor_set_sha256`, `placement_sha256`.
+The archive must contain 396 little-endian uint16 arrays. For each
+`wide/<case>/<stage>` in the offline archive use the same shape and
+logical order under `55/<case>/<stage>` and `aa/<case>/<stage>`.
+For example, `55/normal192/mean_square` has shape `(32,1)`. Record raw
+device results after initializing each destination with the indicated
+byte. Include the exact input bits for each pass. Do not substitute host
+calculations for missing stages.
+
+Both fills must agree bitwise. Missing, extra or duplicate arrays, altered
+inputs and invalid layouts fail validation. A valid capture produces 198
+stage reports, each comparing the observed words against both predictions.
+Differences include the first differing flat index and raw words. A valid
+capture can disagree with both models. No native capture has been verified.

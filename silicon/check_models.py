@@ -25,6 +25,7 @@ for model in args.models:
         for i, binary in enumerate((args.hardware, args.oracle)):
             env = os.environ.copy()
             env.pop('FREEANE_TRACE', None)
+            env.pop('FREEANE_LAYER_TRACE', None)
             env['LD_PRELOAD'] = str(Path('build/trace.so').resolve())
             if i == 0:
                 env['FREEANE_TRACE'] = str(trace)

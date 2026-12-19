@@ -1,0 +1,86 @@
+{
+  "model_sha256": "5157ca60744d21631818364854ac8e4452e1b8022d2ab4c8a2f9cda2344afb30",
+  "hardware": "apple,t8103",
+  "layer": "all",
+  "prompt_sha256": "e6cb18ee7ef6b2d4679745931048a4176b3f162e157b512b6120857fe1ad6f4a",
+  "prompt_tokens": 32,
+  "prompt_token_sha256": "9c4e066010b484732cb2262c3f303aa86cd71aa6072445bf09d2f639520f4a82",
+  "sampled_token_sha256": "38955f8c5aa2ec3c441fa4fc48d5172d6017a53fcc59420579c33047c1214024",
+  "vector_sha256": "1f6c394945fe213441626b31922d76b4fd2e21ee80e4f508a1fe5b1c295e204c",
+  "tiles": 38880,
+  "outputs": 5952192,
+  "steps": [
+    {
+      "step": 0,
+      "sampled_token": 701,
+      "cumulative_hw": 210,
+      "cumulative_replay": 0,
+      "attention_sha256": "579a88b42468e5bbfdd12a307968921877ca1983d2c8f4355801259f641714df",
+      "logits_sha256": "57ae809360fc1a5898164c419783f400fd5c1dce416c40fe6ac3b55251766f81"
+    },
+    {
+      "step": 1,
+      "sampled_token": 288,
+      "cumulative_hw": 420,
+      "cumulative_replay": 0,
+      "attention_sha256": "9e48d8fd8028eb084bf91ce27cbabfc97d0630006e11105d26cbbe97a43f2160",
+      "logits_sha256": "d46bb3b1d77e109469f2686a62172c9d9fabf7f85c0065a11072ddd45ec63257"
+    },
+    {
+      "step": 2,
+      "sampled_token": 1012,
+      "cumulative_hw": 630,
+      "cumulative_replay": 0,
+      "attention_sha256": "9c09ab0ea95d592fe164e1d7df04d8b8ad16aeedbeab835329e188e2d6d10080",
+      "logits_sha256": "f345a3fab0bd21274660acf5a1dd84709a03e6845fbddfe3d67ceb0e49b772b6"
+    },
+    {
+      "step": 3,
+      "sampled_token": 30,
+      "cumulative_hw": 840,
+      "cumulative_replay": 0,
+      "attention_sha256": "1701dedf9c7c94305a22fdec668af891fac280f92eafa939ac1ddde9b0aadb76",
+      "logits_sha256": "39310ccfbf948956cfe2f7f8ec1aa2fc7e0819316ca0dc46da8e3a57f27e80cb"
+    },
+    {
+      "step": 4,
+      "sampled_token": 198,
+      "cumulative_hw": 1050,
+      "cumulative_replay": 0,
+      "attention_sha256": "28d599cc0fba16ea770cc5911cd5bce58d3ae343ac91763da37da88f484db0a7",
+      "logits_sha256": "e84fe98f0f50bbafde25fb6339922ba4ac4cd8b86b7927931bb0f19e81bd33e3"
+    },
+    {
+      "step": 5,
+      "sampled_token": 198,
+      "cumulative_hw": 1260,
+      "cumulative_replay": 0,
+      "attention_sha256": "36f801cc0b385eb66d120bec2b215827ceb498e6c66bab782c633fba5c53ee53",
+      "logits_sha256": "b02cde631cc22b81d56a92e29804bea8df09236aac210021c39ae74a43f21d22"
+    },
+    {
+      "step": 6,
+      "sampled_token": 504,
+      "cumulative_hw": 1470,
+      "cumulative_replay": 0,
+      "attention_sha256": "b2159b0bbae8ba456f87c7474860a31e658e405a3ba7902d719017905a398caf",
+      "logits_sha256": "3cd5b5391c376cf38d5088ac43932bf384d011e4fa071146721b62b5f23e1649"
+    },
+    {
+      "step": 7,
+      "sampled_token": 808,
+      "cumulative_hw": 1680,
+      "cumulative_replay": 0,
+      "attention_sha256": "2f50f263baaed72c455bf3f397ec35eda611e1bf71ab5c0ede808f0cd7fd9995",
+      "logits_sha256": "6165913bce3d531e15fe6f4ca491c72780f8043e56c294ecb2c07e17dfffa8ea"
+    }
+  ],
+  "projections_sha256": "61dc09ed778541db7bf03cb148f69a7abef68149b8b9596e03783b081ec67bfb",
+  "checkpoints_sha256": "2a65ac701bab1608da03c76e8fb73036e708e8a64ed2bd13c9b08259d78354ff",
+  "logits_sha256": "6165913bce3d531e15fe6f4ca491c72780f8043e56c294ecb2c07e17dfffa8ea",
+  "checkpoint_words": 14767296,
+  "checkpoints": 4816,
+  "sampled_token": 701,
+  "hardware_submissions": 1680,
+  "replay_submissions": 0
+}

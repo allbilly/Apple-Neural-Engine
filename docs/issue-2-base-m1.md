@@ -18,3 +18,15 @@ and scaling disabled, `[-16384,-16384,16384]` against ones returned
 of magnitude 32768 followed by a small finite term returned zero.
 The signed minimum is recoverable as an intermediate sum. A single
 product of that magnitude appears to have distinct overflow behavior.
+
+Could you share `opt_probe.py`, the reduction vectors, and any H13 command
+or placement traces? I’d like to check the same cases on the base M1.
+
+If anyone with a base M1 (`apple,t8103`) already has a verified native
+`reduce_sum` path, a small control would help: FP16 `[1,1,1,64]`, axis 3,
+keep dimensions, first 64 ones, then `[4096] + [1]*63`. For each input,
+could you share the raw input and scalar output bytes from two runs with
+the destination prefilled separately with `0x55` and `0xaa`, the descriptor,
+and profiler events identifying each completed ANE submission? The second
+row separates two predictions (`0x6c0f` vs `0x6c10`). Small graphs may
+fall back to CPU, so placement matters even when the numbers agree.

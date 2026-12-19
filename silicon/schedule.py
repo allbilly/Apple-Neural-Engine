@@ -50,11 +50,48 @@ def schedule(m, n, k, sram, bandwidth):
                 dma_read=read, dma_write=write, reference_cycles=bus)
 
 
-def estimate(m, n, k, coefficients):
+def features(m, n, k):
     K, N = max(k, 768), max(n, 768)
-    return (math.ceil(m/32)*(coefficients['submit'] + coefficients['weight_MB']*2*K*N/1e6
-                             + coefficients['batch_io_MB']*64*(K+N)/1e6)
-            + m*(coefficients['input_Melements']*k + coefficients['output_Melements']*n)/1e6)
+    batches = math.ceil(m/32)
+    # run_linear copies rows*N halves back but converts only rows*n.
+    return dict(submit=batches, weight_MB=batches*2*K*N/1e6,
+                batch_io_MB=batches*64*(K+N)/1e6,
+                input_Melements=m*k/1e6, output_Melements=m*n/1e6,
+                readback_Melements=m*N/1e6)
+
+
+def estimate(m, n, k, coefficients):
+    terms = features(m, n, k)
+    # Older calibrations folded readback into the conversion coefficient.
+    return sum(value * coefficients[key] for key, value in terms.items()
+               if key != 'readback_Melements' or key in coefficients)
+
+
+def fit_latency(samples):
+    """Nonnegative fit minimizing squared relative error on training cases."""
+    import numpy as np
+    train = [s for s in samples if not s['held_out']]
+    if not train or any(s['median_us'] <= 0 for s in train):
+        raise ValueError('positive training measurements required')
+    rows = [features(s['m'], s['n'], s['k']) for s in train]
+    matrix = np.array([list(row.values()) for row in rows])
+    matrix /= np.array([s['median_us'] for s in train])[:, None]
+    target = np.ones(len(train))
+    # With only six terms, enumerate all nonempty active sets.
+    width = matrix.shape[1]
+    best = np.zeros(width)
+    for mask in range(1, 1 << width):
+        active = [i for i in range(width) if mask & (1 << i)]
+        coef = np.zeros(width)
+        coef[active] = np.linalg.lstsq(matrix[:, active], target, rcond=None)[0]
+        if (np.all(coef >= 0) and
+                np.linalg.norm(matrix @ coef - target) < np.linalg.norm(matrix @ best - target)):
+            best = coef
+    return dict(zip(rows[0], best.tolist()))
+
+
+def meets_targets(stats):
+    return stats['p50'] < .05 and stats['p95'] < .10 and stats['maximum'] < .20
 
 
 if __name__ == '__main__':

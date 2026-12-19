@@ -7,11 +7,19 @@ endif
 ifneq ($(wildcard .venv/ane-tools/verilator/verilator-config.cmake),)
 export VERILATOR_ROOT := $(CURDIR)/.venv/ane-tools/verilator
 endif
-.PHONY: test-m1 test-runtime test-hw test-models
+.PHONY: test-m1 test-runtime test-hw test-models test-layer driver-timing
 test-m1:
 	$(MAKE) -C sim/freeane
 	$(MAKE) -C sim/freeane BULK=1
 	$(MAKE) test-axi
+
+driver-timing: build/profile.so
+	python3 -m silicon.driver_timing build/profile.so --require-driver > build/driver-timing.tmp
+	mv build/driver-timing.tmp build/driver-timing.json
+
+build/profile.so: silicon/profile_runtime.py $(FREEANE)/src/freeane.cpp $(wildcard $(FREEANE)/src/*.h $(FREEANE)/src/*.cpp)
+	mkdir -p build
+	python3 silicon/profile_runtime.py $(FREEANE) $@
 
 .PHONY: test-reduction-rtl
 test-reduction-rtl:
@@ -71,3 +79,21 @@ test-hw:
 test-models: test-runtime
 	$(CXX) -shared -fPIC -I$(FREEANE)/include silicon/trace_projection.cpp -ldl -o build/trace.so
 	flock $(HOME)/ane.lock python3 silicon/check_models.py $(LLAMA)/build-ane/bin/llama-simple $(LLAMA)/build-freeane-sim/bin/llama-simple $(HOME)/.cache/freeane/models/SmolLM2-135M-Instruct-F16.gguf $(HOME)/.cache/ane-models/Qwen3.5-0.8B-Q8_0.gguf
+
+build/layer-trace.so: silicon/trace_projection.cpp $(FREEANE)/src/scaling.h
+	mkdir -p build
+	$(CXX) -O3 -shared -fPIC -DFREEANE_LAYER_SCALING -I$(FREEANE)/include -I$(FREEANE)/src $< -ldl -o $@
+
+build/graph-trace.so: silicon/trace_graph.cpp $(LLAMA)/include/llama.h $(LLAMA)/ggml/include/ggml.h
+	mkdir -p build
+	$(CXX) -O3 -shared -fPIC -I$(LLAMA)/include -I$(LLAMA)/ggml/include $< -ldl -o $@
+
+test-layer: bulk-sim build/layer-trace.so build/graph-trace.so
+	PYTHONPATH=$(LLAMA)/gguf-py python3 -m silicon.replay_layer --llama $(LLAMA) --freeane $(FREEANE) --reference silicon/smollm2-layer0.json --connected
+
+.PHONY: test-prefill test-decode
+test-prefill: bulk-sim build/layer-trace.so build/graph-trace.so
+	PYTHONPATH=$(LLAMA)/gguf-py python3 -m silicon.replay_layer --llama $(LLAMA) --freeane $(FREEANE) --layer all --workers $(JOBS) --report build/prefill-report.json --reference silicon/smollm2-prefill.json
+
+test-decode: bulk-sim build/layer-trace.so build/graph-trace.so
+	PYTHONPATH=$(LLAMA)/gguf-py python3 -m silicon.replay_layer --llama $(LLAMA) --freeane $(FREEANE) --layer all --tokens 8 --workers $(JOBS) --report build/decode-report.json --reference silicon/smollm2-decode.json

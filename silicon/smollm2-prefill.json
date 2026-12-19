@@ -1,0 +1,20 @@
+{
+  "model_sha256": "5157ca60744d21631818364854ac8e4452e1b8022d2ab4c8a2f9cda2344afb30",
+  "hardware": "apple,t8103",
+  "layer": "all",
+  "prompt_sha256": "e6cb18ee7ef6b2d4679745931048a4176b3f162e157b512b6120857fe1ad6f4a",
+  "prompt_tokens": 32,
+  "prompt_token_sha256": "9c4e066010b484732cb2262c3f303aa86cd71aa6072445bf09d2f639520f4a82",
+  "sampled_token_sha256": "e731a41f4a1715ad5847f2222be317e8c89a011061414fb2434047a33c266dc2",
+  "vector_sha256": "0f44530acdabace2211164e7a0973dfffd470e81f13d5733170d3927b6d6763d",
+  "tiles": 4860,
+  "outputs": 4863552,
+  "projections_sha256": "57ff39d827a2a28a950488f8227dd22fa18e4702e9e1b14f4a76f5f39d798b4c",
+  "checkpoints_sha256": "0ea9100493bc3348e4123c49f2ac5e89d20d738eb99aebb001dc8b89d3a4c5d0",
+  "logits_sha256": "57ae809360fc1a5898164c419783f400fd5c1dce416c40fe6ac3b55251766f81",
+  "checkpoint_words": 11798400,
+  "checkpoints": 602,
+  "sampled_token": 701,
+  "hardware_submissions": 210,
+  "replay_submissions": 0
+}

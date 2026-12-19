@@ -101,6 +101,14 @@ jobs:
       - run: bash silicon/build_ggml.sh build/freeane build/llama.cpp HW build/llama.cpp/build-ane
       - run: bash silicon/build_ggml.sh build/freeane build/llama.cpp ORACLE build/llama.cpp/build-freeane-sim
       - run: make test-models FREEANE=build/freeane LLAMA=build/llama.cpp
+      - run: make test-layer FREEANE=build/freeane LLAMA=build/llama.cpp
+      - run: make test-decode FREEANE=build/freeane LLAMA=build/llama.cpp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smollm2-checkpoint-hashes-${{ github.sha }}
+          path: |
+            build/layer-report.json
+            build/decode-report.json
   board:
     needs: simulated
     if: github.event_name == 'workflow_dispatch' && inputs.fpga && github.repository == 'allbilly/Apple-Neural-Engine' && github.ref == 'refs/heads/main'
