@@ -690,7 +690,41 @@ fixtures declare `source.kind=simulation`. `paper-mac` calls
 `oracle.ane_numerics.ane_dot_product` with ones; `wide-sum` accumulates
 these finite inputs in FP64 and rounds once to FP16. For issue #2 their
 predictions are `5116/4/4` and `5120/16/16`. These are hypotheses.
-No native H13 reduction measurement or validated descriptor is available.
+The native results for these issue cases remain unknown.
+
+#### Width-64 hypothesis selection
+
+`python3 -m silicon.reduction_hypotheses >build/sum64-hypotheses.json`
+generates offline predictions, raw little-endian inputs and SHA-256 hashes.
+After the gated two-row probe, three additional rows would separate all
+36 pairs of these nine hypotheses if one predicts the hardware exactly.
+There is no device access in this selector.
+
+| FP16 output bits | seed64-102 | cancel-first-4090 | seed64-16 |
+|---|---|---|---|
+| Paper MAC | 3c00 | 4c00 | 0000 |
+| FP64 wide | bc00 | 4c00 | 8400 |
+| Raw M1 linear with ones | 0000 | 4c00 | 8400 |
+| Serial FP16 | c700 | 4200 | 0000 |
+| Serial FP32 | bc00 | 4c00 | 0000 |
+| Adjacent FP16 pairs | c500 | 5000 | 0000 |
+| Contiguous groups of eight | c500 | 4a00 | 0000 |
+| Eight interleaved lanes | c680 | 4cc0 | 0000 |
+| Two rounded sum32 halves | c000 | 4c00 | 0000 |
+
+Groups and lanes use serial FP16 both within and across partials. The
+last hypothesis applies the axis-2 oracle twice and adds the two FP16
+outputs in FP16. Its extension to axis 3 is speculative.
+
+Greedy selection maximizes newly separated pairs over 179 candidates
+(short existing vectors right-padded to 64 and 128 seed-64 rows).
+The 48-element cancellation case here is padded. The separately seeded
+32-row validation set was excluded from selection and distinguishes
+35 pairs. Only serial FP32 and FP64 agree throughout. A supplemental
+row designed after that check places `8192, 2^-12, -8192` at zero-based
+indices 1, 32 and 63; serial FP32 predicts zero and FP64 predicts `0c00`.
+Keep it separate from the held-out results. Freeze predictions before
+physical comparison and retain any words outside the candidate set.
 
 #### Hosted H13 compiler comparison
 

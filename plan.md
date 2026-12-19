@@ -4,8 +4,8 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** compare reduction hypotheses and select discriminating
-vectors (Phase A, step 2). The minimal probe passed simulated transport tests.
+**Resume here:** separate standalone and fused activation acquisition
+(Phase A, step 3). The minimal probe and model comparison passed offline tests.
 Continue the local work below while native width-64 execution is unavailable.
 
 ## Scope and evidence
@@ -46,7 +46,7 @@ Continue the local work below while native width-64 execution is unavailable.
    Exercises exactly two rows × two destination fills. Preserves the strict
    1,096-row mode. Tests cover rejected packages, wrong control, timeout, fill
    disagreement, incomplete receipts and an unexpected stable discriminator.
-2. **T3: discriminate numerical models.** Compare sequential FP16, FP32,
+2. **T3: discriminate numerical models ([offline results](docs/freeane.md#width-64-hypothesis-selection)).** Compare sequential FP16, FP32,
    FP64, paper MAC, measured linear arithmetic, pairwise, grouped,
    interleaved and hierarchical sums. Select a small set of rows that
    distinguish predictions. Reserve independent vectors before fitting.
