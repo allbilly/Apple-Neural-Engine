@@ -913,6 +913,22 @@ zero constant section. Add has a second source on 6 and 64 planes;
 reductions use a single contiguous input row and a scalar output.
 None of the 15 packages matches either fixture digest.
 
+**Local width-64 evidence check (2026-12-20).** Search by the 464
+register-packet bytes after the 40-byte header of the validated-format
+`build/reduction-packages/sum.anec` (file bytes `[4136:4600]`). Omitting
+the header tolerates the known NID and BAR differences. Across 156 HWX
+and 61 ANEC files under the local home directory the only match was
+that reconstructed package itself. A further 2,150 `.bin`, `.dat` and
+`.ane` files between 504 bytes and 64 MiB contained no match. This
+screen cannot identify alternative packet encodings or compressed data.
+
+Searching local receipt files for the compiler HWX, both task hashes,
+package hash and `freeane-sum64-v1` / `freeane-placement-v1` schemas
+found no independent T8103 completion trace. The sum entry in
+`build/h13-receipts.json` is a synthetic request comparison. Reopen
+qualification when a new executable with reviewed execution evidence
+or an independent [capture](../silicon/import_sum64.py) is available.
+
 **Smoke test withheld.** The related T8103 `2026-12-17-jwm1-ane-resident-peers`
 receipt identifies an in-tree ABI 1 driver on `7.3.0-6-1-ARCH`. The local
 `7.1.13+` module reports DRM `0.0.0`. The historical `is_ane_device`
