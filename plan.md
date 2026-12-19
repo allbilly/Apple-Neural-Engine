@@ -4,9 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** use the [physical GPT-2 nonzero-mean capture](docs/freeane.md#nonzero-mean-gpt-2-layernorm-capture)
-to test reduction orders within and across the four 192-wide groups
-offline. The 18 frozen predictions all failed; the best matched 16/32.
+**Resume here:** test scaling partials before the four-group merge on
+the archived GPT-2 probes. The [grouping study](docs/freeane.md#gpt-2-four-group-reduction-orders)
+reached 20/32. A single FP16 total followed by descriptor scaling cannot
+produce channel 34. Prioritize rows 0 and 6, missed by all three leaders.
 Keep GPT-2 and Whisper evidence separate. [Reciprocal placement](docs/freeane.md#whisper-reciprocal-placement)
 did not improve on 1,299/1,500 inferred centers.
 Require agreement on all 1,500 before accepting a mean model.

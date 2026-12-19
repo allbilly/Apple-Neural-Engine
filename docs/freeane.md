@@ -1592,6 +1592,42 @@ all words, including the 22,432 outside the probe and calibration channels.
 The center and scale are inferred from final outputs. This does not
 expose a standalone mean or establish the Whisper reduction order.
 
+##### GPT-2 four-group reduction orders
+
+`python3 -m silicon.layernorm_groups` verifies the pinned capture and
+reports predicted positions and mismatching rows for every tied leader.
+The archived inputs alone supply the predicted centers. The 32 measured
+positions comprise 16 permutations and their sign mirrors.
+
+Task 0 encodes `0x400c0` with source strides 384 and 1,536 bytes. Test
+four contiguous 192-channel groups and an interleaved control. Combine
+the four groups before the eight-input tree, after forming 24 partials
+per group, or after finishing each group. Within groups, test strides
+1, 2, 4, 8 and 24 and either wide addition or 1, 3, 6 or 12 interleaved
+accumulators at 11, 12 or 24 significant bits. Across groups, test wide
+addition, three pairings and both serial directions, including widening
+only the last addition to 24 bits. Apply FP32 `0x3aaaaaab` and round
+to FP16 with ties away.
+
+| Best of 10,140 configurations | Groups first | After eight-input tree | Groups last |
+|---|---:|---:|---:|
+| Contiguous | 20/32 | 18/32 | 18/32 |
+| Interleaved | 20/32 | 20/32 | 18/32 |
+
+Three configurations tie at 20/32. All three predict channel 33 on row
+0 instead of 31 and miss row 6 and both mirrors. These are exploratory
+fits to the same capture. No tested configuration reproduces it.
+
+An order-independent check enumerates all 31,744 finite nonnegative
+FP16 encodings as possible totals (negative totals follow by symmetry).
+With the descriptor multiplier, no such total reaches `1.501953125`,
+the center magnitude at channel 34 on 12 rows. Totals 1153 and 1154
+give channels 33 and 35. The neighboring FP16 reciprocal controls
+`0x1555` and `0x1556` instead miss channels 31 and 32 respectively.
+This excludes storing one FP16 total followed by any of those three
+fixed multipliers under the tested rounding rules. Scaling partials
+or retaining additional precision through scaling remains possible.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads
