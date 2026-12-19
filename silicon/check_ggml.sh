@@ -2,7 +2,10 @@
 set -euo pipefail
 binary=${1:?provide test-backend-ops}
 backend=${2:?provide HW, ORACLE or RTL}
-result=$("$binary" test -b FreeANE -o MUL_MAT -p 'type_a=(f16|q8_0),type_b=f32,m=8192,n=2,k=512,' 2>&1)
+result=$("$binary" test -b FreeANE -o MUL_MAT -p 'type_a=(f16|q8_0),type_b=f32,m=8192,n=2,k=512,' 2>&1) || {
+    echo "$result" >&2
+    exit 1
+}
 echo "$result"
 grep -Eq 'type_a=f16,.*OK' <<<"$result"
 grep -Eq 'type_a=q8_0,.*OK' <<<"$result"

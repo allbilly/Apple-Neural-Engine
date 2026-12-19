@@ -14,7 +14,7 @@ async def reset(dut):
     dut.rst_n.value = 1
 
 
-async def replay(dut, w, x, expected, rng, abort=False, raw=False):
+def pack(w, x, expected, raw):
     m, k = x.shape
     n = len(w)
     pitch = max(768, k)
@@ -27,6 +27,13 @@ async def replay(dut, w, x, expected, rng, abort=False, raw=False):
     b = np.zeros((pitch, max(768, n)), 'e')
     b[:k, :n] = w.T
     ref = (expected * scale[:, None]).astype('e').view('H')
+    return a, b, ref
+
+
+async def replay(dut, w, x, expected, rng, abort=False, raw=False):
+    a, b, ref = pack(w, x, expected, raw)
+    m, pitch = a.shape
+    n = len(w)
     dut.rows.value, dut.columns.value, dut.pitch_k.value = m, n, pitch
     dut.start.value = 1
     await FallingEdge(dut.clk)

@@ -1,0 +1,28 @@
+name: Install Verilator 5.046
+description: Use the same lint and simulation release as the M1 host
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      id: cache
+      with:
+        path: ~/verilator
+        key: verilator-5.046-${{ runner.os }}-${{ runner.arch }}-ubuntu24-v1
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y autoconf flex bison help2man libfl-dev
+        git clone --depth 1 -b v5.046 https://github.com/verilator/verilator "$RUNNER_TEMP/verilator"
+        cd "$RUNNER_TEMP/verilator"
+        test "$(git rev-parse HEAD)" = 24b2ac24c721fdad89bba75a492e02c6aa63f32e
+        autoconf
+        ./configure --prefix="$HOME/verilator"
+        make -j3
+        make install
+    - shell: bash
+      run: |
+        "$HOME/verilator/bin/verilator" --version | grep -F 'Verilator 5.046 '
+        test -f "$HOME/verilator/share/verilator/verilator-config.cmake"
+        echo "CMAKE_PREFIX_PATH=$HOME/verilator${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}" >> "$GITHUB_ENV"
+        echo "$HOME/verilator/bin" >> "$GITHUB_PATH"

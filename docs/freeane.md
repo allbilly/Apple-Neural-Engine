@@ -2,17 +2,32 @@
 
 The three checkouts are `Apple-Neural-Engine`, `freeane` and `llama.cpp`
 (`freeane` branch) in sibling directories. The standalone RTL smoke test
-only requires this checkout. Use Linux, Verilator 5.036 or newer, a C++17
+only requires this checkout. Use Linux, Verilator 5.046, Tcl, a C++17
 compiler supporting `_Float16`, CMake and Python 3.11 with `requirements.txt`.
 Run from this repository with the Python environment active:
 
 ```sh
+python -m pytest -v oracle/
+make -C sim lint
+make -C sim test
 make test-m1
+make test-reduction-rtl
 make test-board
+make benchmark-bulk
+make test-jtag
 make test-runtime
 bash silicon/build_ggml.sh ../freeane ../llama.cpp RTL ../llama.cpp/build-freeane-rtl
 bash silicon/build_ggml.sh ../freeane ../llama.cpp ORACLE ../llama.cpp/build-freeane-sim
 ```
+
+Run these in order: the JTAG mock reads the AXI commands and readback
+from `test-m1` and compares against `benchmark-bulk`. These checks run
+in simulation. The reduction replay tests the experimental paper MAC.
+Neither establishes physical FPGA performance or native ANE reduction.
+
+Both workflows run on PRs to main and nightly at 03:17 UTC. The integration
+workflow runs bounded F16 and Q8_0 GGML checks on PRs and adds full
+runtime replay on schedule or dispatch. See `todo.md` for dependency pins.
 
 `test-m1` samples the recorded columns with random input stalls, a mid-stream
 reset, back-to-back dots and batch rollover. `test-runtime` builds the

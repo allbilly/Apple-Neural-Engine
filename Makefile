@@ -10,8 +10,34 @@ endif
 .PHONY: test-m1 test-runtime test-hw test-models
 test-m1:
 	$(MAKE) -C sim/freeane
+	$(MAKE) -C sim/freeane BULK=1
+	$(MAKE) test-axi
 
-.PHONY: test-board
+.PHONY: test-reduction-rtl
+test-reduction-rtl:
+	$(MAKE) -C sim/reduction
+
+.PHONY: test-axi
+test-axi:
+	python3 silicon/bulk_replay.py --image build/axi.bin --output build/axi-manifest.json
+	python3 -m silicon.bulk_axi build/axi.bin --commands build/axi.commands
+	AXI_DUMP=$(CURDIR)/build/axi.readback $(MAKE) -C sim/freeane BULK=axi
+	python3 -m silicon.bulk_axi build/axi.bin --check build/axi.readback > build/axi-report.json
+
+.PHONY: test-board bulk-sim benchmark-bulk
+bulk-sim:
+	mkdir -p build
+	verilator --cc --exe --build -j $(JOBS) --Mdir build/bulk --top-module bulk_replay \
+		-CFLAGS "-std=c++17" $(CURDIR)/sim/freeane/bulk_main.cpp rtl/freeane/*.sv rtl/core/*.sv
+
+benchmark-bulk: bulk-sim
+	python3 silicon/bulk_replay.py --sim build/bulk/Vbulk_replay --output build/bulk-report.json
+
+.PHONY: test-jtag
+test-jtag:
+	python3 -m silicon.benchmark_jtag --mock build/axi.commands build/axi.readback --output build/jtag-mock.json
+	python3 -m pytest -q sim/freeane/test_jtag.py
+
 test-board:
 	mkdir -p build
 	verilator --binary --timing -j $(JOBS) -DFREEANE_SMOKE --Mdir build/board --top-module board_tb \

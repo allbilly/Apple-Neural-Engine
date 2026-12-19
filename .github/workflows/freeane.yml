@@ -1,5 +1,9 @@
 name: FreeANE integration
 on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       runtime:
@@ -22,11 +26,11 @@ permissions:
 jobs:
   simulated:
     runs-on: ubuntu-24.04
+    env:
+      RUNTIME: ${{ inputs.runtime || '2fb695284a5e3935ee5d0cda830c4332d1551bc6' }}
+      LLAMA: ${{ inputs.llama || '7c36cef952d9fbb9c6041d88e5c613237d904ddc' }}
     steps:
       - name: Require immutable revisions
-        env:
-          RUNTIME: ${{ inputs.runtime }}
-          LLAMA: ${{ inputs.llama }}
         run: '[[ $RUNTIME =~ ^[0-9a-f]{40}$ && $LLAMA =~ ^[0-9a-f]{40}$ ]]'
       - uses: actions/checkout@v4
         with:
@@ -34,24 +38,35 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: allbilly/freeane
-          ref: ${{ inputs.runtime }}
+          ref: ${{ env.RUNTIME }}
           path: build/freeane
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: allbilly/llama.cpp
-          ref: ${{ inputs.llama }}
+          ref: ${{ env.LLAMA }}
           path: build/llama.cpp
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y verilator
-          python3 -m pip install numpy
-      - run: make test-runtime FREEANE=build/freeane
-      - run: bash silicon/build_ggml.sh build/freeane build/llama.cpp RTL build/ggml
+      - uses: ./.github/actions/verilator
+      - run: python3 -m pip install numpy
+      - shell: bash
+        run: |
+          echo "$GITHUB_SHA $RUNTIME $LLAMA" > revisions.txt
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            make test-runtime FREEANE=build/freeane 2>&1 | tee runtime.log
+          fi
+          bash silicon/build_ggml.sh build/freeane build/llama.cpp RTL build/ggml 2>&1 | tee ggml.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-${{ github.sha }}
+          path: |
+            revisions.txt
+            *.log
+            build/*/Testing/Temporary/LastTest.log
       - name: Require hardware environment reviewers
         if: inputs.hardware || inputs.fpga
         env:
@@ -62,7 +77,7 @@ jobs:
             grep -Eq '^[1-9][0-9]*$'
   physical:
     needs: simulated
-    if: inputs.hardware && github.repository == 'allbilly/Apple-Neural-Engine' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.hardware && github.repository == 'allbilly/Apple-Neural-Engine' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, ARM64, freeane-asahi]
     environment: hardware
     concurrency: freeane-asahi
@@ -88,7 +103,7 @@ jobs:
       - run: make test-models FREEANE=build/freeane LLAMA=build/llama.cpp
   board:
     needs: simulated
-    if: inputs.fpga && github.repository == 'allbilly/Apple-Neural-Engine' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.fpga && github.repository == 'allbilly/Apple-Neural-Engine' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, freeane-ypcb]
     environment: hardware
     concurrency: freeane-ypcb

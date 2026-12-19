@@ -32,13 +32,13 @@ as the reference for each operation. See [build and replay instructions](docs/fr
 - [ ] Run [hosted CI](.github/workflows/ci.yml) and dispatch
   [integration CI](.github/workflows/freeane.yml) with those SHAs.
   Confirm the x86 Linux build, exact replay and positive RTL submissions.
-  Move bounded GGML tests into PR CI once the dependencies are accessible.
+- [x] Add bounded GGML tests to PR CI with the public dependency pins.
 - [ ] Configure required reviewers on the `hardware` environment. Register
   a dedicated `self-hosted, ARM64, freeane-asahi` runner with access to
   `/dev/accel/accel0`, `~/ane.lock` and both model files. Verify
   `make test-hw` and `make test-models` on an approved main-branch dispatch.
   Keep untrusted PRs off self-hosted runners.
-- [ ] Schedule full simulator regression nightly. Keep hardware execution
+- [x] Schedule full simulator regression nightly. Keep hardware execution
   behind approval and retain mismatch reports with exact revisions.
 - [ ] Post the [base M1 findings](docs/issue-2-base-m1.md) to
   [upstream issue #2](https://github.com/123-code/Apple-Neural-Engine/issues/2).

@@ -1,21 +1,25 @@
 name: CI
 
 on:
+  schedule:
+    - cron: '17 3 * * *'
   push:
     branches: [main]
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   lint-and-sim:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Install Verilator
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y verilator
+      - uses: ./.github/actions/verilator
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -28,17 +32,49 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Python oracle tests
-        run: python -m pytest -v oracle/
+        run: python -m pytest -v oracle/ 2>&1 | tee oracle.log
+        shell: bash
 
       - name: Lint verified RTL
-        run: make -C sim lint
+        run: make -C sim lint 2>&1 | tee lint.log
+        shell: bash
 
       - name: Run cocotb simulation tests
-        run: make -C sim test
+        run: make -C sim test 2>&1 | tee cocotb.log
+        shell: bash
 
       - name: Replay base M1 linear captures with randomized stalls
-        run: make test-m1
+        run: make test-m1 2>&1 | tee m1.log
+        shell: bash
+
+      - name: Compare the experimental M1 MAC reduction with the paper oracle
+        run: make test-reduction-rtl 2>&1 | tee reduction-rtl.log
+        shell: bash
 
       - name: Simulate the YPCB FreeANE smoke bitstream source
-        run: make test-board
+        run: make test-board 2>&1 | tee board.log
+        shell: bash
+
+      - name: Verify host-packed BRAM image and injected failures
+        run: make benchmark-bulk 2>&1 | tee bulk.log
+        shell: bash
+
+      - name: Exercise JTAG benchmark against the AXI simulation
+        run: |
+          if ! command -v tclsh; then sudo apt-get update && sudo apt-get install -y tcl; fi
+          make test-jtag 2>&1 | tee jtag.log
+        shell: bash
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulation-${{ github.sha }}
+          path: |
+            *.log
+            build/bulk-report.json
+            build/axi-*.json
+            build/axi.readback
+            build/jtag-mock.json
+            build/reduction-rtl*.json
+            sim/**/results.xml
 
