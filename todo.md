@@ -5,8 +5,8 @@ for validated workloads. Keep experimental ANEC submissions disabled until
 [qualified](docs/freeane.md#driver-compatibility-gate). Kernel development
 is [out of scope](docs/freeane-driver-scope.md).
 
-The hosted compiler probe (P0) and Asahi profiling (P2) can proceed
-independently. P1 needs measured results from a physical base M1 on either OS.
+The [hosted compiler comparison](docs/freeane.md#hosted-h13-compiler-comparison)
+passed. P1 still needs measured results from a physical base M1 on either OS.
 
 ## P0 — Integration CI and hardware validation
 
@@ -23,15 +23,6 @@ independently. P1 needs measured results from a physical base M1 on either OS.
 - [ ] Post the [capture request](docs/issue-2-base-m1.md) to
   [issue #2](https://github.com/123-code/Apple-Neural-Engine/issues/2)
   and link the comment here.
-
-### Hosted macOS: compiler references
-
-- [ ] Publish and verify the [offline macOS job](.github/workflows/h13-compiler.yml).
-  Record the run URL, runner and SDK versions, and whether Apple's private
-  compiler emits H13 subtype 4 for width-64 sum, mean and max.
-- [ ] Review the [compiler reports](docs/freeane.md#hosted-h13-compiler-comparison)
-  for task, stride, BAR and register differences. Track missing local compiler
-  schedules separately from Apple target availability.
 
 ### Physical base M1: macOS and Asahi
 

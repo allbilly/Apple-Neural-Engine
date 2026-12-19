@@ -526,6 +526,16 @@ subtype other than 4, reports descriptor differences and never loads HWX
 on a device. Compare task bytes and individual fields even if container
 hashes differ.
 
+[Run 50489990548](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50489990548)
+at `46e9215` passed on arm64 macOS 15.8.3 (24H241), runner image
+`20261215.0602.1`, SDK 15.5 and ANECompiler 8.5.5. Apple's width-64 sum,
+mean and max all emitted H13 subtype 4. All three task streams were
+byte-identical to their references. Programs, surfaces, strides, BAR
+bindings and constants matched, with zero register differences. All three
+full HWX hashes differed. No hardware execution occurred.
+The [report archive](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50489990548/artifacts/17310258802)
+matched GitHub's SHA-256 `f50b59b5e1057261191f7cc8b138f5ffc26b1b34caa1cd7e1958ac71cea606ec`.
+
 On Asahi, `allbilly/mil-hwx-compiler` at `87e8db1` reported
 `h13g.legalize.unsupported-graph` for all three reductions. The workflow
 records this as missing local coverage and still tests Apple's compiler.
