@@ -77,14 +77,34 @@ make -C fpga flash
 .venv/bin/python fpga/verify.py
 ```
 
+### Xilinx YPCB / DLC10 smoke test
+A Xilinx DLC10 cable cannot program the Gowin Tang Nano bitstream. If a YPCB
+(XC7K480T) is attached instead, `fpga/ypcb/` builds the same `rtl/core` ANE
+engine for it and reads a pass/result VIO over JTAG:
+```bash
+make -C fpga ypcb-smoke
+make -C fpga ypcb-smoke-read
+# PROBE pass = 1, last_result = c900, done = 1 (9 hardware tests)
+```
+
+The **M1/H13** variant uses the restored `rtl/m1/` engine at 12.5 MHz and has
+passed the same 9-vector smoke test on the XC7K480T:
+```bash
+make -C fpga ypcb-m1-smoke
+make -C fpga ypcb-m1-read
+# HARDWARE PASS: 9/9 M1 vectors matched on xc7k480t_0
+```
+
 ---
 
 ## Repository Layout
 
 * `rtl/core/` — 5-stage M2-matched MAC + epilogue SystemVerilog modules
+* `rtl/m1/` — restored M1/H13 4-lane tile + wide-accumulator MAC and epilogue modules
 * `rtl/soc/` & `firmware/` — 4-tile `PicoRV32` RISC-V SoC and boot firmware
-* `fpga/` — Tang Nano 20K wrappers, constraints, live demo (`demo.py`), CoreML runner (`coreml_check.py`), and board verifier (`verify.py`)
+* `fpga/` — Tang Nano 20K wrappers, constraints, live demo (`demo.py`), CoreML runner (`coreml_check.py`), board verifier (`verify.py`), Xilinx YPCB M2/M1 smoke tests (`fpga/ypcb/`, `fpga/ypcb_m1/`)
 * `oracle/` — Bit-exact Python reference models (`m2_mac.py`, `m2_epilogue.py`) and test suites
 * `silicon/` — M2 Neural Engine probing scripts and ~221k measured hardware vectors (`silicon/vectors/`)
-* `sim/` — Verilator + cocotb testbenches for every module and top-level wrapper
+* `sim/` — Verilator + cocotb testbenches for every module and top-level wrapper (`sim/m1/` covers M1)
 * `docs/numerics.md` — Full breakdown of measured M2 rules vs. earlier M1 paper assumptions
+* `docs/m1_bitstream_plan.md` — Restore, pipeline, and build the M1/H13 bitstream for the XC7K480T

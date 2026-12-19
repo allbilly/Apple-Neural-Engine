@@ -3,7 +3,7 @@
 Two MAC models live in `oracle/`:
 
 - **`oracle/m2_mac.py` — measured on Apple M2 (h14g).** Replayed bit-exact against every vector in `silicon/vectors/` by `oracle/test_silicon_m2.py` (~221k outputs: probes, 196k K=1 products, random matmuls K=2..16384, five convolutions). This is the target.
-- **`oracle/ane_numerics.py` — the paper's M1 (H13) model.** The RTL in `rtl/core/` implements this one today. It matches 24/50 of the M2 probes.
+- **`oracle/ane_numerics.py` — the paper's M1 (H13) model.** It matches 24/50 of the M2 probes. The current `rtl/core/` implements the measured M2 model; the restored M1 RTL lives in `rtl/m1/` and is used by the XC7K480T M1 bitstream (`docs/m1_bitstream_plan.md`).
 
 Paper reference: Spencer H. Bryngelson, *Apple Neural Engine: Architecture, Programming, and Performance* (arXiv:2606.22283v1, Ch. 3 & Ch. 20).
 
@@ -31,7 +31,7 @@ NaN: acts as ±Inf **with its own sign** (the paper's M1 rule "NaN -> +Inf" is w
 
 Also measured: bias + scale = bias in accumulator, convert, then scale; overflow followed by an opposite-sign Inf gives +0. Not measured yet: a closed-form model of the activation tables (tried and rejected: uniform 33-knot PWL, ~40 ulp; tanh-based sigmoid; bit-segmented tables fit tanh to ~0.75 ulp only). Reproduce with `.venv/bin/python silicon/probe_m2.py`, `probe_m2_step2.py`, `probe_m2_denorm.py`, `probe_m2_epilogue.py`, `probe_m2_epilogue2.py` (needs `pip install aneforge` in `.venv`).
 
-## The paper's M1 model (`oracle/ane_numerics.py`, implemented by the RTL)
+## The paper's M1 model (`oracle/ane_numerics.py`; restored by `docs/m1_bitstream_plan.md`)
 
 ---
 
