@@ -14,14 +14,13 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   pushing `main`. Record its URL, three resolved SHAs, RTL/oracle replay,
   F16 and Q8_0 results and positive RTL submissions.
 - [ ] Review the [hosted Apple compiler reports](.github/workflows/h13-compiler.yml)
-  for the [28 additional H13 graphs](docs/freeane.md#additional-h13-compiler-probes).
+  for the [42 additional H13 graphs](docs/freeane.md#additional-h13-compiler-probes).
+  Compare all 12 matmul activation chains against their identity controls.
   Separate rejected graphs from decoded tasks. Inspect surfaces, strides,
   constants and BARs of successful candidates before hardware review.
-- [ ] Verify layer and decode checkpoint artifacts in protected CI. Reuse
-  the existing `freeane-asahi` runner where authorized. This repository's
-  workflow needs access to it and a reviewed `hardware` environment;
-  the [FreeANE run](https://github.com/allbilly/freeane/actions/runs/50457494861)
-  covers runtime and GGML, not these RTL checks.
+- [ ] Dispatch [Protected Asahi RTL replay](docs/freeane.md#reusing-the-protected-asahi-runner)
+  from `allbilly/freeane` on `main`. Record the approved run and verify
+  layer and decode checkpoint hashes in the `asahi-checkpoints-*` artifact.
 
 ## P1 — Native numerical evidence
 

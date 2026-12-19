@@ -1,8 +1,25 @@
 from types import SimpleNamespace
+import struct
 
 import pytest
 
 from silicon import h13_candidates as candidates
+
+
+@pytest.mark.parametrize('width', [1, 256])
+def test_matmul_inputs(width):
+    control = candidates.matmul_graph(width, None)
+    blob = candidates.weights_for(control)
+    assert struct.unpack_from('<IQQ', blob, 64) == (0xDEADBEEF, 2*width*width, 128)
+    assert list(struct.iter_unpack('<e', blob[128:])) == [
+        (float(i == j),) for i in range(width) for j in range(width)]
+    assert '-> (product)' in control
+    for op in ('silu', 'tanh', 'gelu', 'exp', 'erf', 'softplus'):
+        graph = candidates.matmul_graph(width, op)
+        assert graph.count(' = matmul(') == 1
+        assert f' y = {op}(x = product' in graph and '-> (y)' in graph
+        assert ('mode = string("EXACT")' in graph) == (op == 'gelu')
+        assert candidates.weights_for(graph) == blob
 
 
 @pytest.mark.parametrize('code,log,status', [
@@ -22,3 +39,16 @@ def test_wrong_chip(monkeypatch):
     monkeypatch.setattr(candidates.subprocess, 'run', run)
     with pytest.raises(ValueError, match='subtype'):
         candidates.compile_case('graph', 'bridge', True, None)
+
+
+def test_split_matmul(monkeypatch):
+    def run(cmd, **kwargs):
+        cmd[2].mkdir()
+        for i in range(2):
+            (cmd[2]/f'program-{i}.hwx').write_bytes(struct.pack('<III', i, 0, 4))
+        return SimpleNamespace(returncode=0, stdout='', stderr='')
+    monkeypatch.setattr(candidates.subprocess, 'run', run)
+    result = candidates.compile_case(candidates.matmul_graph(1, None), 'bridge', True,
+                                     lambda raw, target: dict(task_decode_errors=0,
+                                                              task_descriptors=[raw[0]]))
+    assert [i['descriptor']['task_descriptors'] for i in result['images'].values()] == [[0], [1]]

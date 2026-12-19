@@ -235,6 +235,25 @@ matched eight tokens with 1,704 submissions. macOS jobs built the software.
 This run used a different runtime revision from the local results below
 and did not run this repository's layer or decode RTL replay.
 
+#### Reusing the protected Asahi runner
+
+FreeANE's [reusable hardware workflow](https://github.com/allbilly/freeane/blob/e7c442eb69bdcde29879351ac820e61cc5bbd1a9/.github/workflows/hardware.yml)
+checks the caller's repository and default branch. A direct call from
+`Apple-Neural-Engine` skips its approval check and dependent job.
+Keep the runner registered with `allbilly/freeane`. After publishing
+`df72b02` and the FreeANE workflow, dispatch **Protected Asahi RTL replay**
+in `allbilly/freeane` on `main`. The workflow uses the same `hardware`
+environment and `freeane-asahi` concurrency group. It checks three fixed
+revisions before approval and again after checkout. No new runner or
+cross-repository write token is needed for these public repositories.
+
+The runner needs the two local models and the tools used by `test-layer`
+and `test-decode`. The default tool environment is
+`~/Apple-Neural-Engine/.venv`; set repository variable `ASAHI_RTL_VENV`
+to override it with a trusted absolute path outside the Actions workspace.
+The `asahi-checkpoints-*` artifact contains only layer and decode reports.
+Check each `verified_reference_sha256` against the matching pinned JSON.
+
 The [base M1 report](../silicon/m1-asahi-paired.json) records the two
 pinned revisions, host, compiler, matrix hashes and sampled IDs. Both the
 linked and dynamic backends passed 7 F16 and 9 Q8_0 cases with 31 device
@@ -1137,13 +1156,28 @@ Standalone and fused M1 SiLU still need independent captures.
 
 ##### Additional H13 compiler probes
 
-`silicon.h13_candidates` generates 28 offline graphs: erf, softplus,
+`silicon.h13_candidates` generates 42 offline graphs. The 28
+standalone and reduction probes cover erf, softplus,
 square and rsqrt (epsilon 0 and 1e-6) at 64 and 512 channels, plus sum,
 mean and max at widths 48, 63, 65, 1023, 1024 and 1025. Compiler `87e8db1`
 rejected all 28 for missing schedules. Reconstruction `6f46c6a` decoded
 both squares and both epsilon 1e-6 rsqrt controls. A nonzero epsilon
 changes the operation. The hosted H13 workflow collects Apple diagnostics
 and decoded descriptors under `candidates/`; it never submits them.
+
+The other 14 are two plain matmul controls and 12 matmul chains. Each
+uses 64 FP16 rows and a constant identity matrix of width 1 or 256.
+The scalar case tests `x @ [[1]]`. Each product feeds SiLU, tanh,
+exact GELU, exp, erf or softplus. Reports include MIL and weight hashes,
+control names and every decoded HWX image. Check whether the compiler
+removed the identity multiply, split the graph, or emitted a fused task.
+Compilation alone leaves `fusion_verified=false`.
+
+Local `87e8db1` rejected all 14. Reconstruction `6f46c6a` decoded
+64 images for the scalar control and one for width 256. It rejected the
+12 chains: four unsupported chains, four unsupported programs and four
+unary geometries outside its supported range. Compare these with the
+hosted Apple reports before drawing conclusions about H13 support.
 
 ##### Activation controls
 

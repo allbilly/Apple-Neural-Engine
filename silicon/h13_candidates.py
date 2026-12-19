@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -9,10 +10,48 @@ import sys
 import tempfile
 
 
+def matmul_graph(width, activation):
+    """Identity weights preserve x. The compiler may elide the matmul."""
+    shape = f'tensor<fp16, [1, 64, {width}]>'
+    weight = f'tensor<fp16, [{width}, {width}]>'
+    result = 'product'
+    lines = ['program(1.3)', '[buildInfo = dict<string, string>({})]', '{',
+             f'  func main<ios18>({shape} x) {{',
+             f'    {weight} w = const()[name = string("w"), val = {weight}'
+             '(BLOBFILE(path = string("@model_path/weights.bin"), offset = uint64(64)))];',
+             '    bool f = const()[name = string("f"), val = bool(false)];',
+             '    bool t = const()[name = string("t"), val = bool(true)];',
+             f'    {shape} product = matmul(transpose_x = f, transpose_y = t, x = x, y = w)'
+             '[name = string("product")];']
+    if activation:
+        options = ', mode = string("EXACT")' if activation == 'gelu' else ''
+        lines.append(f'    {shape} y = {activation}(x = product{options})[name = string("y")];')
+        result = 'y'
+    return '\n'.join(lines + [f'  }} -> ({result});', '}', ''])
+
+
+def weights_for(mil):
+    if 'BLOBFILE' not in mil:
+        return b''
+    match = re.search(r'tensor<fp16, \[(1|256), \1\]> w = const', mil)
+    if not match:
+        raise ValueError('unknown weight geometry')
+    width = int(match[1])
+    blob = bytearray(128 + 2*width*width)
+    struct.pack_into('<II', blob, 0, 1, 2)
+    struct.pack_into('<IQQ', blob, 64, 0xDEADBEEF, len(blob)-128, 128)
+    for i in range(width):
+        struct.pack_into('<e', blob, 128 + 2*i*(width+1), 1.)
+    return bytes(blob)
+
+
 def graphs(corpus):
     def mil(case):
         return json.loads((corpus / (case + '.json')).read_text())['mil']
 
+    for width in (1, 256):
+        for op in (None, 'silu', 'tanh', 'gelu', 'exp', 'erf', 'softplus'):
+            yield f'matmul_k{width}_{op or "control"}', matmul_graph(width, op)
     for channels in (64, 512):
         yield f'rsqrt_eps1e6_c{channels}', mil(f'unary_rsqrt_c{channels}')
         base = mil(f'unary_exp_c{channels}')
@@ -33,7 +72,7 @@ def compile_case(mil, tool, apple, parse, target='H13G'):
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         (root/'model.mil').write_text(mil)
-        (root/'weights.bin').write_bytes(b'')
+        (root/'weights.bin').write_bytes(weights_for(mil))
         out = root/'out'
         cmd = [tool, root, out, 'h13'] if apple else [
             tool, '--mil', root/'model.mil', '--model-root', root, '--target', target, '--output', out]
@@ -48,14 +87,19 @@ def compile_case(mil, tool, apple, parse, target='H13G'):
             else:
                 result['status'] = 'error'
             return result
-        image, = out.rglob('*.hwx')
-        raw = image.read_bytes()
-        if struct.unpack_from('<I', raw, 8)[0] != 4:
-            raise ValueError('not H13 subtype 4')
-        decoded = parse(raw, 'h13')
-        if decoded['task_decode_errors'] or not decoded['task_descriptors']:
-            raise ValueError('missing or undecodable tasks')
-        result.update(status='decoded', hwx_sha256=sha256(raw).hexdigest(), descriptor=decoded)
+        images = {}
+        for image in sorted(out.rglob('*.hwx')):
+            raw = image.read_bytes()
+            if struct.unpack_from('<I', raw, 8)[0] != 4:
+                raise ValueError('not H13 subtype 4')
+            decoded = parse(raw, 'h13')
+            if decoded['task_decode_errors'] or not decoded['task_descriptors']:
+                raise ValueError('missing or undecodable tasks')
+            images[str(image.relative_to(out))] = dict(hwx_sha256=sha256(raw).hexdigest(),
+                                                       descriptor=decoded)
+        if not images:
+            raise ValueError('no HWX outputs')
+        result.update(status='decoded', images=images)
         return result
 
 
@@ -72,7 +116,10 @@ def main():
     args.reports.mkdir(parents=True, exist_ok=True)
     errors = []
     for name, mil in graphs(research/'oracles/h13'):
-        report = dict(mil=mil, hardware_execution=False, mil_sha256=sha256(mil.encode()).hexdigest())
+        report = dict(mil=mil, hardware_execution=False, mil_sha256=sha256(mil.encode()).hexdigest(),
+                      weights_sha256=sha256(weights_for(mil)).hexdigest())
+        if name.startswith('matmul_'):
+            report.update(control=name.rsplit('_', 1)[0] + '_control', fusion_verified=False)
         for backend, tool in [('local', args.compiler), ('apple', args.apple)]:
             if not tool:
                 continue
