@@ -4,8 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** use the pinned descriptor strides and controlled sparse
-cancellation inputs to test whether channels actually reduce in octets.
+**Resume here:** rotate the +64 anchor and exchange the roles of the
+192-channel groups to test whether the [sparse six-plus-two split](docs/freeane.md#sparse-gpt-2-cancellation)
+tracks a lane, a group or the sign of the large operand. The proposed
+wide group sum followed by the axis-2 tree failed the follow-up (18/32).
 The [alternative trees](docs/freeane.md#alternative-gpt-2-octet-trees)
 all failed original rows 0 or 4 or the seven swap comparisons. A single FP16
 total followed by descriptor scaling cannot produce channel 34.

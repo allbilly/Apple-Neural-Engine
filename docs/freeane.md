@@ -1799,6 +1799,48 @@ scaling before the `02_11_11` merge). A different finalist matched
 comparisons. These counts include equivalent predictions. The search
 does not exhaust arbitrary trees or establish descriptor semantics.
 
+##### Sparse GPT-2 cancellation
+
+```sh
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_sparse.npz --sparse stride
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_folded.npz --sparse folded
+```
+
+Both T8103 replays passed the original fixture bitwise and retained the
+same request, command, bootstrap and constants. Destination fills agreed
+on 24,576 FP16 words per archive. Each row contains +64, −64 and a
+residual of magnitude 1/64. The 765 zero-input channels in each row
+all returned the same word, either `0x0000` or `0x8068` (−104 subnormal
+steps). With identity affine parameters, the latter indicates a positive
+center. A zero response is scored as zero; this readout cannot exclude
+an intermediate too small to register at the output.
+
+The [stride sweep](../silicon/m1_layernorm_sparse.npz) uses the descriptor's
+384-byte and 1,536-byte strides (192 and 768 FP16 channels). Rows 0–27
+put +64 at channel 192 and −64 at 767. The positive residual disappeared
+at offset −1, offsets 1–7, and offsets 191, 192 and 384. It survived at
+every sampled offset from 8 through 128. Four controls move the cancelling
+pair, probe channel 766 or reverse the residual sign. Of 21 frozen
+predictions, contiguous eight-channel sums rounded to FP16 and merged
+widely scored highest (27/32), missing rows 0, 25, 26, 27 and 31.
+
+Summing corresponding channels across four groups in binary64 before
+applying the axis-2 octet tree matched 32/32 retrospectively. The
+[follow-up](../silicon/m1_layernorm_folded.npz) froze that prediction
+before replay. It put +64 at 192, −64 at 384 + k and +1/64 at 576 + d.
+
+| k | Predicted surviving d | Measured surviving d |
+|---|---|---|
+| 0 | 0–7 | 6, 7 |
+| 1 | 0–7 | 6, 7 |
+| 3 | 6, 7 | 6, 7 |
+| 7 | none | 6, 7 |
+
+The proposed order matched 18/32 signs. The three controls predicting
+uniform survival matched 8/32 each. The six-plus-two split is specific
+to these placements. The two archives constrain the order of additions
+without establishing native octet grouping or exposing a standalone mean.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

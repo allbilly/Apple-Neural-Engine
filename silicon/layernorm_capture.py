@@ -24,8 +24,16 @@ META = dict(revision=REV, module=MODULE, hwx=GRAPHS[NAME], text=TEXT, bootstrap=
             constants=CONSTANTS, fixture=FIXTURE, baseline=BASELINE)
 
 
-def probe(swaps):
-    if swaps:
+def probe(swaps, sparse=False):
+    require(not (swaps and sparse), 'conflicting designs')
+    if sparse:
+        from silicon import layernorm_sparse
+        if sparse == 'folded':
+            data, plan = layernorm_sparse.followup(), layernorm_sparse.FOLLOW
+        else:
+            data, plan = layernorm_sparse.design(), layernorm_sparse.PLAN
+        require(layernorm_sparse.fingerprint(data) == plan, 'sparse plan changed')
+    elif swaps:
         from silicon import layernorm_swaps
         data = layernorm_swaps.design()
         require(layernorm_swaps.fingerprint(data) == layernorm_swaps.PLAN, 'swap plan changed')
@@ -36,13 +44,13 @@ def probe(swaps):
     return data
 
 
-def capture(path, root, swaps=False):
+def capture(path, root, swaps=False, sparse=False):
     require(not path.exists(), 'existing capture')
     a = replay_module(root)
     folder = a.ROOT/'aneforge/kernels'/NAME
     checked(folder/'hwx/model.hwx', GRAPHS[NAME])
     checked(folder/'fixture.npz', FIXTURE)
-    data = probe(swaps)
+    data = probe(swaps, sparse)
     with (Path.home()/'ane.lock').open('a') as lock, np.load(folder/'fixture.npz') as fixture:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with closing(a.Backend()) as backend:
@@ -105,16 +113,22 @@ def cross_check(x, y, measured):
                 remaining_words=target[:, COUNT+2:].size)
 
 
-def verify(data, swaps=False):
+def verify(data, swaps=False, sparse=False):
     require(all(str(data[key]) == value for key, value in META.items())
             and np.array_equal(data['fills'], [85, 170]), 'provenance')
-    expected = probe(swaps)
+    expected = probe(swaps, sparse)
     for key, value in expected.items():
         require(data[key].dtype == value.dtype and data[key].shape == value.shape
                 and data[key].tobytes() == value.tobytes(), key)
     pair = data['outputs']
-    measured = readout(pair)
     digest = sha256(pair[0].tobytes()).hexdigest()
+    if sparse:
+        from silicon import layernorm_sparse
+        result = layernorm_sparse.analyze(expected, pair)
+        wanted = layernorm_sparse.FOLLOW_OUTPUT if sparse == 'folded' else layernorm_sparse.OUTPUT
+        require(digest == wanted, 'unexpected sparse output')
+        return dict(output_sha256=digest, words=pair[0].size, **result)
+    measured = readout(pair)
     if swaps:
         from silicon.layernorm_swaps import analyze, OUTPUT as swap_output
         require(digest == swap_output, 'unexpected swap output')
@@ -134,9 +148,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path)
     parser.add_argument('--capture', type=Path)
+    parser.add_argument('--sparse', choices=['stride', 'folded'])
     parser.add_argument('--swaps', action='store_true', help='use the pinned single-swap design')
     args = parser.parse_args()
     if args.capture:
-        capture(args.path, args.capture.resolve(), args.swaps)
+        capture(args.path, args.capture.resolve(), args.swaps, args.sparse)
     with np.load(args.path) as data:
-        print(json.dumps(verify(data, args.swaps)))
+        print(json.dumps(verify(data, args.swaps, args.sparse)))

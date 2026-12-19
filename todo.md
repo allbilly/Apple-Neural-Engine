@@ -41,6 +41,8 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   rejects all 509,184 [tile boundary variants](docs/freeane.md#gpt-2-partial-reduction-boundaries).
   Original row 4 eliminates all nine finalists from the
   [alternative octet tree search](docs/freeane.md#alternative-gpt-2-octet-trees).
+  [Sparse cancellation](docs/freeane.md#sparse-gpt-2-cancellation) shows a
+  six-plus-two split for one anchor; the group merge remains unresolved.
   The [scratch audit](docs/freeane.md#gpt-2-scratch-visibility)
   of training programs found no observable intermediate tensors. Check
   fused affine rounding with discriminating subnormals;
