@@ -33,8 +33,7 @@ Both workflows run on PRs to main and nightly at 03:17 UTC. The integration
 workflow runs bounded F16 and Q8_0 GGML checks on PRs and adds full
 runtime replay on schedule or dispatch. The first hosted [CI run 50454898928](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50454898928)
 passed all simulation steps on x86 `ubuntu-24.04` at
-`c6cc424962b9d695a573fee8393f21b64941055b`. The integration workflow has
-not yet run; see [the plan](../todo.md) for dependency pins.
+`c6cc424962b9d695a573fee8393f21b64941055b`. See [the plan](../todo.md) for integration workflow dependency pins.
 
 `test-m1` samples the recorded columns with random input stalls, a mid-stream
 reset, back-to-back dots and batch rollover. `test-runtime` builds the
@@ -174,6 +173,26 @@ The harness requires the same shared RTL, tile order, shapes, inputs,
 expected bits, output hashes, counters and cycles. Only verified board
 runs report Verilator/JTAG latency ratios. A readback mismatch exits
 nonzero and preserves the offending dump and diagnostic in the report.
+
+## macOS and Asahi comparison references
+
+[FreeANE run 50457494861](https://github.com/allbilly/freeane/actions/runs/50457494861)
+passed the macOS 15 build and llama.cpp jobs at `ca5872efb`. Its hardware
+job used `freeane-asahi`. Verify macOS device execution separately.
+
+Prior M1 comparisons to reuse:
+
+- [mlx-ane-sd](https://github.com/allbilly/mlx-ane-sd/blob/0d6fba6/artifacts/m1-full-ane/README.md)
+  records macOS MIL and Asahi export checks against goldens. Keep executable
+  provenance separate: macOS rejected direct loading of the exports.
+- [Whisper](https://github.com/allbilly/ane/blob/ec00e48/whisper/docs/benchmark-asahi.md)
+  used byte-identical weights but offloaded different operations. Record
+  which layers ran on each device before comparing latency.
+- [Qwen3.5](https://github.com/allbilly/ane/blob/ec00e48/qwen35/macos-full-model.md)
+  reports different trace hashes. Verify input bytes before claiming parity.
+- [MIL compiler verification](https://github.com/allbilly/mil-hwx-compiler/blob/87e8db1/docs/VERIFICATION.md)
+  compares H13 descriptors across hosts. P1 still requires measured outputs
+  and placement evidence for the native reduction.
 
 ## Asahi hardware
 
