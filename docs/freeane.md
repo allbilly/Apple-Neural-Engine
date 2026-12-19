@@ -1275,6 +1275,41 @@ of a fused affine stage on additional subnormal cases.
 python3 -m silicon.whisper_products silicon/m1_whisper_products.npz
 ```
 
+#### Whisper small residual and LayerNorm capture
+
+The [small archive](../silicon/m1_whisper_small_scratch.npz) uses the
+PR3905 zero-mel diagnostic at `~/ane` revision `388a6e68`. The checkpoint,
+HWX and six payloads matched `pr3905-asahi-small-20261008.json`. The
+original 10,015-task request passed once normally and once per fill
+(`55`, `aa` hex). Each output matched the macOS fixture and 23 archived
+Asahi samples, SHA-256 `05af62d504bbb1c7ccb84ca14213dcc77f6145795ff1cf64aacba1583b97b013`.
+The mapped payload checks include the separate BAR 8 coefficients.
+
+BAR 3 contains six stable blocks of 1,152,000 FP16 words each, followed
+by 2,048 untouched words. Numbering from zero:
+
+* Task 9991 reads blocks 4 and 5 at byte offsets `0x8ca000` and `0xafc800`.
+  Task 10010 writes block 1. Decode each as `[96,1500,8]` transposed
+  to `[1500,768]`. Centering each row of the ties-away FP16 sum of blocks
+  4 and 5 and dividing by its population standard deviation gives RMSE
+  0.000475 against block 1. Using the exact sum gives 0.000509; using
+  either block alone gives 0.375 or 0.752. This supports a residual
+  connection but does not resolve native mean, variance or rsqrt arithmetic.
+* Applying the final affine parameters at `0x22800` to block 1 reproduces
+  all 1,152,000 output words under both product rounding rules, including
+  41 nonzero subnormals. The fixture cannot distinguish the rules.
+* Blocks 2 and 3 contain 12,629 distinct words, all in the M2 GELU output
+  set. Tasks 9980–9985 use matching lookup prefixes in BAR 8. They read
+  block 5 before tasks 9986–9990 reuse that space. The final snapshot
+  cannot supply the original projection inputs. Block 0 remains unresolved.
+
+```sh
+PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
+  --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads
+# Optional on the pinned Asahi setup:
+python3 -B -m silicon.whisper_scratch build/small-repeat.npz --model small --capture ~/ane
+```
+
 #### GPT-2 scratch visibility
 
 `silicon.gpt2_scratch` checked the pinned ANEForge and Orion HWX and

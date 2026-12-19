@@ -38,6 +38,20 @@ def test_whisper_base_held_out():
     assert result['unclassified_words'] == 768000
 
 
+def test_whisper_small_residual_and_affine():
+    path = Path(__file__).resolve().parents[1]/'silicon/m1_whisper_small_scratch.npz'
+    with np.load(path) as z:
+        result = verify(z)
+    assert (result['stable_words'], result['untouched_words']) == (6912000, 2048)
+    assert result['output_words'] == 1152000 and result['nonzero_subnormals'] == 41
+    assert result['direct_mismatches'] == result['extended_indices'] == []
+    err = result['normalization_rmse']
+    assert 0.00047 < err['rounded_sum'] < err['exact_sum'] < 0.00051
+    assert min(err['left'], err['right']) > 0.37
+    assert result['gelu']['words'] == 2304000 and result['gelu']['outside_m2_range'] == 0
+    assert 'exp' not in result and result['unclassified_words'] == 1152000
+
+
 def test_whisper_product_discriminators():
     with np.load(Path(__file__).resolve().parents[1]/'silicon/m1_whisper_products.npz') as z:
         data = dict(z)

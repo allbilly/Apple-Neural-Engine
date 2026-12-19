@@ -1,4 +1,4 @@
-"""PR3905 tiny and base zero-mel diagnostics. Preserve the pinned replay request."""
+"""PR3905 tiny, base and small zero-mel diagnostics. Preserve the pinned replay request."""
 import argparse
 from contextlib import closing
 from hashlib import sha256
@@ -25,7 +25,13 @@ SCRATCH_HASH = {
 PAYLOADS = '1cbcd86b0293bd63290887cb8cdec3e9116252d89b363df9c0e223e013669df8'
 AFFINE = 'e6693776d4b269d010bc227d6d8bdebf5281955999a82db5592eec79eef25fee'
 BASE_OUTPUT = 'd4e427c9dee2219036c78a38ab161d0d922e9343dc0aa6867456571bdd0f2a80'
+SMALL_OUTPUT = '05af62d504bbb1c7ccb84ca14213dcc77f6145795ff1cf64aacba1583b97b013'
 PROFILES = {
+    'small': dict(width=768, size=13828096, stable=6912000, output=SMALL_OUTPUT,
+                  affine='21f45238aaf3fde0fe0eee5f9d6ead84bb40b0781e9346b49885e417a1420faf',
+                  payloads='e70c6b5add03b6586157eaf9d0f932c01383e584676e963f6466bb6278262232',
+                  hashes={85: 'ad313a097de73a18275f8b21808e928ac1af03e33c10c4d203e95a1961183cb2',
+                          170: 'ad5edb37bd55cb1768b00fc662a93db855dc7b23ceacdb5937a129286255e9f7'}),
     'tiny': dict(width=384, size=SCRATCH, stable=STABLE, hashes=SCRATCH_HASH,
                  output=OUTPUT, affine=AFFINE, payloads=PAYLOADS, exp_end=3910272),
     'base': dict(width=512, size=9617408, stable=4784256, exp_end=4784256,
@@ -54,21 +60,35 @@ def lookup_evidence(data, folder):
     from gpt2.hwx import parse_tasks
     p = profile(data)
     specs = json.loads(str(data['payloads']))
-    commands, coeff = [(folder/f'{name}.bin').read_bytes() for name in ('commands', 'coefficients-1')]
-    for name, raw in [('commands', commands), ('coefficients-1', coeff)]:
+    small = p['width'] == 768
+    bank = 'coefficients-8' if small else 'coefficients-1'
+    commands, coeff = [(folder/f'{name}.bin').read_bytes() for name in ('commands', bank)]
+    for name, raw in [('commands', commands), (bank, coeff)]:
         require(digest(raw) == specs[name]['sha256'], name)
     tiny = p['width'] == 384
-    tasks = parse_tasks(commands, 504, 1779 if tiny else 3434)
+    tasks = parse_tasks(commands, 504, 10015 if small else 1779 if tiny else 3434)
     indices = ({'gelu': [1752, 1753], 'exp': [931, 1660]} if tiny else
                {'gelu': [3405, 3406, 3407], 'exp': [3313]})
+    if small:
+        indices = {'gelu': list(range(9980, 9986))}
+        add = tasks[9991]['registers']
+        require([add[k] for k in (0x13808, 0x1381c, 0x13814, 0x13828, 0x8800)] ==
+                [0x8ca000, 0xafc800, 0x232800, 0x232800, 0x80000] and
+                tasks[10010]['registers'][0x17804] == 0x232800 and
+                tasks[10011]['registers'][0x13808] == 0x22800, 'small residual chain')
     prefixes = {'gelu': '34540958c4c1928918d1f50b00a88a56a3b8291f13d0b010fe4646d1d7f89838',
                 'exp': 'b7b6085a1edc7def0f0bb2fc1fe345f1ba9d9a1a47e55b4516273149323b54d2'}
     for op, ids in indices.items():
         for i in ids:
             regs = tasks[i]['registers']
             offset = regs[0x1f848]
-            require([regs[k] for k in (0x13800, 0x13804, 0x13808, 0x13814)] ==
-                    [0x8880, 0x8880, 0, 0] and tasks[i]['header'][8] == 0x05823000,
+            if small:
+                cfg = {9980: 0x7bb81, 9985: 0x13901}.get(i, 0x3bb81)
+                source = [cfg, 0x8880, 0xafc800, 0x232800, 0x05823023, 0x28]
+            else:
+                source = [0x8880, 0x8880, 0, 0, 0x05823000, 0x21]
+            require([regs[k] for k in (0x13800, 0x13804, 0x13808, 0x13814)] +
+                    list(tasks[i]['header'][8:10]) == source,
                     'unexpected lookup source')
             require(regs[0xc804] == (0x121c10 if op == 'gelu' else 0x121c0c)
                     and regs[0x1f888] >= 128 and regs[0x17800] & 1
@@ -118,14 +138,37 @@ def verify(data):
         raw = scratch.tobytes()+bytes([fill])*(p['size']-scratch.nbytes)
         require(digest(raw) == expected, 'scratch reconstruction')
 
-    report = analyze(scratch, output, affine, width, p['stable'], p['size'])
     n = width*1500
-    for op, start, end in [('gelu', 2*n, 6*n), ('exp', 6*n, p['exp_end'])]:
+    small = width == 768
+    report = analyze(scratch[n:] if small else scratch, output, affine, width, p['stable'], p['size'])
+    mag = output & 0x7fff
+    report['nonzero_subnormals'] = int(np.count_nonzero((mag > 0) & (mag < 1024)))
+    if small:
+        # Task 9991 reads the last two blocks. Compare their rounded sum
+        # with the population normalization implied by task 10010.
+        def block(i):
+            v = scratch[i*n:(i+1)*n].view('<f2').reshape(width//8, 1500, 8)
+            return v.transpose(1, 0, 2).reshape(1500, width).astype('d')
+
+        left, right, measured = block(4), block(5), block(1)
+        def error(x):
+            norm = (x-x.mean(1, keepdims=True))/x.std(1, keepdims=True)
+            return float(np.sqrt(np.mean((norm-measured)**2)))
+
+        total = left+right
+        rounded = np.nextafter(total, 2*total).astype('<f2').astype('d')
+        report['normalization_rmse'] = dict(rounded_sum=error(rounded), exact_sum=error(total),
+                                            left=error(left), right=error(right))
+        regions = [('gelu', 2*n, 4*n)]
+        report['unclassified_words'] = n
+    else:
+        regions = [('gelu', 2*n, 6*n), ('exp', 6*n, p['exp_end'])]
+        report['unclassified_words'] = n + p['stable'] - p['exp_end']
+    for op, start, end in regions:
         region = scratch[start:end]
         table = reference(op)['standalone']
         report[op] = dict(start_word=start, words=region.size, distinct=int(np.unique(region).size),
                           outside_m2_range=int(np.count_nonzero(~np.isin(region, table))))
-    report['unclassified_words'] = n + p['stable'] - p['exp_end']
     return report
 
 
@@ -153,9 +196,8 @@ def analyze(scratch, output, affine, width, stable, size):
 
 
 def capture(root, path, model='tiny'):
-    require(model in ('tiny', 'base'), 'unsupported model')
-    tasks, size, expected = ((1779, SCRATCH, OUTPUT) if model == 'tiny' else
-                             (3434, 9617408, BASE_OUTPUT))
+    tasks, size, expected = {'tiny': (1779, SCRATCH, OUTPUT), 'base': (3434, 9617408, BASE_OUTPUT),
+                             'small': (10015, 13828096, SMALL_OUTPUT)}[model]
     git = ['git', '-C', root]
     require(subprocess.check_output(git+['rev-parse', 'HEAD']).decode().strip() == REV and
             not subprocess.check_output(git+['status', '--porcelain', '--', 'gpt2', 'whisper', 'qwen35']),
@@ -187,7 +229,7 @@ def capture(root, path, model='tiny'):
         for suffix in (('', '-rerun', '-profiled') if model == 'tiny' else ('',)):
             r = json.loads((w/f'results/pr3905-asahi-{model}{suffix}-20261008.json').read_text())
             check = r['zero_mel_check']
-            sampled = bool(suffix) or model == 'base'
+            sampled = bool(suffix) or model != 'tiny'
             hashes = ([s['output_sha256'] for s in check['samples']] if sampled
                       else check['output_sha256'])
             require(r['status'] == 'PASS_ZERO_MEL_DIAGNOSTIC_TIMING' and
@@ -199,9 +241,15 @@ def capture(root, path, model='tiny'):
 
         def unchanged():
             require(bytes(enc.request) == request, 'request changed')
-            for name, buf, start in [('commands', b[0], 0), ('constants', b[2], 0),
-                                     ('bootstrap', enc.bootstrap, 0),
-                                     ('coefficients-1', b[0], p['command_bytes'])]:
+            buffers = [('commands', b[0], 0), ('constants', b[2], 0),
+                       ('bootstrap', enc.bootstrap, 0),
+                       ('coefficients-1', b[0], p['command_bytes'])]
+            if model == 'small':
+                buffers.append(('coefficients-8', b[8], 0))
+            pos = p['ports']['positions']
+            require(digest(port_view(b[pos['replay_bank']].map, pos).tobytes()) ==
+                    zero['positions']['sha256'], 'positions')
+            for name, buf, start in buffers:
                 spec = p['payloads'][name]
                 require(digest(buf.map[start:start+spec['bytes']]) == spec['sha256'], name)
 
@@ -226,7 +274,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('path', type=Path)
     parser.add_argument('--capture', type=Path)
-    parser.add_argument('--model', choices=('tiny', 'base'), default='tiny')
+    parser.add_argument('--model', choices=('tiny', 'base', 'small'), default='tiny')
     parser.add_argument('--compact', type=Path, help='save verified raw archive in compact form')
     parser.add_argument('--constants', type=Path, help='original constants.bin for compaction')
     parser.add_argument('--payloads', type=Path, help='check lookup prefixes with pinned gpt2.hwx')
@@ -244,6 +292,8 @@ if __name__ == '__main__':
                 require(args.payloads, 'verify descriptors with --payloads before inverse analysis')
                 tables = {}
                 for op in ('gelu', 'exp'):
+                    if op not in result:
+                        continue
                     item = result[op]
                     start = item['start_word']
                     pairs = conditional_pairs(z['scratch'][start:start+item['words']], op)

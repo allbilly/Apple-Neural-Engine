@@ -1,5 +1,6 @@
 The final encoder LayerNorm parameters in m1_whisper_scratch.npz,
-m1_whisper_base_scratch.npz and m1_whisper_products.npz derive from OpenAI Whisper tiny and base
+m1_whisper_base_scratch.npz, m1_whisper_small_scratch.npz and
+m1_whisper_products.npz derive from OpenAI Whisper tiny, base and small
 (https://github.com/openai/whisper).
 
 MIT License

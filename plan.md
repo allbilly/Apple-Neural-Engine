@@ -4,8 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** seek a qualified graph with independently observable
-activation inputs or a distinct affine fixture with subnormal outputs.
+**Resume here:** analyze [Whisper small](docs/freeane.md#whisper-small-residual-and-layernorm-capture)
+task 9992 and block 0 offline for residual layout and rounding. Blocks
+4 and 5 predict block 1 closely. Both affine rules matched all 41 nonzero
+subnormal outputs. Seek a discriminating fixture before more captures.
 [Whisper lookup analysis](docs/freeane.md#whisper-lookup-inputs-and-independent-product-rounding)
 yielded conditional pairs only. Standalone PE multiplication independently
 matched extended rounding on 64 discriminators.

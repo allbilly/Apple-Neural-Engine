@@ -36,7 +36,9 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   [standalone multiplication](docs/freeane.md#whisper-lookup-inputs-and-independent-product-rounding)
   matched extended rounding on 64 discriminators.
   [Whisper base](docs/freeane.md#whisper-base-validation-and-scratch-regions)
-  matched both rules. [GPT-2 prefill](docs/freeane.md#gpt-2-prefill-attention-scratch-capture)
+  and [small](docs/freeane.md#whisper-small-residual-and-layernorm-capture)
+  matched both rules. Small also exposes candidate residual operands.
+  [GPT-2 prefill](docs/freeane.md#gpt-2-prefill-attention-scratch-capture)
   exposed only Q and V. Obtain independently captured
   stages or qualified graphs with explicit stage outputs. Compare intermediate
   words against the [measured square](docs/freeane.md#measured-m1-elementwise-square),
