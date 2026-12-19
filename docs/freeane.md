@@ -1158,6 +1158,49 @@ python3 -m silicon.prefill_scratch silicon/m1_prefill_scratch.npz
 ~/ane/gpt2/.venv/bin/python -B -m silicon.prefill_scratch build/prefill.npz --capture /path/to/model.safetensors
 ```
 
+#### Whisper tiny final LayerNorm scratch capture
+
+At `~/ane` revision `388a6e68`, the PR3905 tiny zero-mel checkpoint,
+HWX and five reconstructed payloads matched the original, rerun and
+profiled Asahi diagnostic receipts (48 matching archived outputs).
+The macOS fixture manifest supplied the zero input, position and output
+hashes. This is a zero-mel diagnostic only; the separate local full-logit
+accuracy gate failed. No general accuracy claim follows.
+
+The unmodified 1,779-task request on the baseline M1 driver passed once
+with normal initialization, then with BAR 3 and BAR 6 filled with `55`
+and `aa` hex. Commands, bootstrap, constants, coefficients and request
+were checked before and after replay. All three output SHA-256 values
+were `2fcb97e0034e5bf845c3797802fa154eb4463a148ac07b173ea26eaaa942b3eb`.
+BAR 3 had 4,006,272 identical words followed by 40,576 untouched words.
+The [archive](../silicon/m1_whisper_scratch.npz) stores the shared prefix
+and output once. The verifier restores each tail and checks both original
+scratch hashes. The 768 affine words derive from [Whisper](../silicon/m1_whisper_scratch.LICENSE).
+
+Task 1775 (zero-based) writes 1,152,000 bytes at offset zero. Unpack
+the first 576,000 words as `[48,1500,8]`, transpose to `[1500,48,8]`
+and flatten the channel groups. Across 1,500 rows of 384 values the
+largest absolute mean was 0.000471 or less and the largest deviation of
+population standard deviation from one was below 0.001347. Task 1776
+references constants at `0x6000`; the pinned packing recipe identifies
+the final encoder LayerNorm `beta/gamma` and `gamma` arrays. These
+observations and the following replay identify the pre-affine tensor.
+
+Round `x + beta/gamma` to FP16 with ties away, then multiply by gamma.
+Direct ties-away FP16 storage of the product misses one word: row 657,
+channel 152, `0x83d3` predicted versus `0x83d4` measured. The exact
+product is `-979.34375 * 2^-24`. Rounding first to 11 significant bits
+with extended exponent range, then to FP16, matches all 576,000 words.
+This hypothesis was selected on this fixture and needs independent
+validation. The remaining stable scratch is unclassified. This capture
+does not isolate mean, variance, rsqrt, RMSNorm or softmax probabilities.
+
+```sh
+python3 -m silicon.whisper_scratch silicon/m1_whisper_scratch.npz
+# Optional on the pinned Asahi setup, with the original external checkpoint:
+python3 -B -m silicon.whisper_scratch build/whisper-repeat.npz --capture ~/ane
+```
+
 #### GPT-2 scratch visibility
 
 `silicon.gpt2_scratch` checked the pinned ANEForge and Orion HWX and

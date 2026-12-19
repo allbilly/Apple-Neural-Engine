@@ -4,8 +4,9 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** review the Whisper scratch candidate in T5 for an exact
-validated replay and baseline fixture before any dual-fill submission.
+**Resume here:** test the [Whisper pre-affine reconstruction](docs/freeane.md#whisper-tiny-final-layernorm-scratch-capture)
+against an independent validated fixture. Preserve the subnormal prediction
+before comparison and investigate remaining scratch regions offline.
 Phase A tooling and timing review are complete. T2 remains the highest
 hardware priority once a qualified width-64 path is available.
 Continue the local work below while native width-64 execution is unavailable.
@@ -142,7 +143,8 @@ compact arithmetic implementations.
 - [Training scratch](docs/freeane.md#gpt-2-scratch-visibility) retained its
   fills. [GPT-2 prefill](docs/freeane.md#gpt-2-prefill-attention-scratch-capture)
   exposed only Q and V. Do not repeat those captures without new evidence.
-- Next scratch candidate: [Whisper encoders](docs/freeane.md#inference-scratch-candidates).
+- PR3905 tiny zero-mel scratch exposed pre-affine LayerNorm. For other
+  [Whisper encoders](docs/freeane.md#inference-scratch-candidates):
   Verify exact replay payloads and baseline fixture first. Use dual fills
   on validated paths only. Identify stable words against independent references.
 - Reuse the 198-stage corpus. For RMSNorm capture square, mean square,
