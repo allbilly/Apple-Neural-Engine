@@ -2002,6 +2002,45 @@ model matches every bit. The two 20-bit serial rules fail under this
 reconstruction. The measurements leave both the internal merge and
 the arithmetic on small normalized values unresolved.
 
+##### Joint blank and residual center constraints
+
+`python3 -m silicon.layernorm_centers > build/layernorm-centers.json`
+verifies the two multiple-residual archives and enumerates every finite
+FP16 center, collapsing signed zeros after the final +0 bias. The fixed
+input-derived gain is `0.30615234375`. For every accepted center, FP16
+subtraction preserves ±64 and the corresponding measured outputs equal
+±64 times this gain. The power-of-two product is exact at this magnitude.
+
+Filter candidates by the 744 blank outputs, then by the 22 equal residual
+outputs. Every retained center reproduces all 768 words of its row.
+Direct and extended product rounding admit identical sets. Ten rows
+have unique centers (four power, six follow-up); the other 54 admit two
+or three. Reported center values are in units of `2^-24`.
+
+| Follow-up rows | Forward 24-bit center | Compatible centers |
+|---|---:|---|
+| 1, 2, 9, 17, 18, 25 | 0 | 1 |
+| 3, 4, 19, 20 | 4 | 2 or 3 |
+| 13, 29 | 2 | 3 or 4 |
+
+These 12 incompatible centers account for all 264 errors. On the power
+sweep rows 5, 6 and 14 account for 66 numerical errors. The residual
+subtractions are exact for the blank-compatible FP16 centers. At the
+forward model's FP16 centers, switching subtraction among ties-away,
+ties-even and binary64 and testing both product rules leaves the counts
+unchanged. Even retaining the unrounded quotient and subtracting widely
+leaves at least 242 follow-up errors. Under this gain and output model,
+the forward merge's predicted centers need correction. The experiment
+does not distinguish the two product rules or directly measure a center.
+
+An exploratory search sums consecutive blocks of 1–12 octets exactly,
+testing every starting offset with zero padding, then merges the blocks
+in either direction at 20–27 significant bits, ties away. Of 1,248
+configurations, 48 satisfy the center sets and reproduce all 49,152
+multiple-residual words. All 48 also reproduce the 49,152 words of the
+earlier distinct and precision captures. Five run forward and 43 backward.
+These correlated sparse probes leave the physical grouping ambiguous.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads
