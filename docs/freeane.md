@@ -2248,6 +2248,77 @@ way, merging `(0+1)+2`. Both fail the irregular, multiple and
 multiple_bias captures, including 1,576 errors each on multiple_bias.
 The seven-archive comparison rejects all 24 exploratory orders.
 
+##### Regional tree and independent M1 replay
+
+```sh
+python3 -m silicon.layernorm_regional > build/layernorm-regional.json
+python3 -m silicon.layernorm_capture silicon/m1_layernorm_regional.npz --sparse regional
+```
+
+**Scope.** Each local octet has at most one nonzero operand across the
+four 192-channel groups. Channel `c` belongs to local octet `(c % 192) // 8`.
+The 24 octet values split into consecutive regions 0–7, 8–15 and 16–23.
+The measured graph uses the original GPT-2 LayerNorm program, gain one
+and bias zero. The native mean itself remains unobserved.
+
+One tree reproduces all eight archives within the tested family. Let
+`a + b` below mean addition rounded to 24 significant bits, ties away.
+For each region, number its octets locally from 0 through 7:
+
+```text
+even = ((x0 + x2) + x4) + x6
+odd  = ((x1 + x3) + x5) + x7
+region = even + odd
+total = (region0 + region1) + region2
+```
+
+The two accumulators restart at each region. Divide the total by 768
+and round to FP16 ties away. Use the same input-derived normalization
+gain, FP16 subtraction, extended product and +0 bias as before. These
+inputs do not test the order of additions inside an occupied octet or
+determine the physical reciprocal and variance implementation.
+
+**Search.** Allow an independent binary tree in each region. There are
+135,135 trees per region after identifying exchanged children. Test
+all three first pairings of regions and 20–27 significant bits, uniform
+across additions. For every subset of leaves, monotone rounded addition
+gives bounds by combining the extrema of every disjoint bipartition.
+Measured words outside the attainable interval eliminate 23 of the
+24 precision/merge choices. Only 24 bits with `(0+1)+2` remains.
+Enumerate local trees and group identical regional output vectors.
+At most two regions vary per row on these inputs, so pairwise checks
+can prune incompatible triples. Require zero bit errors in the final
+full-row lookup for each surviving triple.
+
+| Evidence | Exact tree triples | Distinct regional vector triples | Repeated trees |
+|---|---:|---:|---:|
+| Seven prior archives, 172,032 words | 27,437 | 2,941 | 1 |
+| Including holdout, 196,608 words | 1 | 1 | 1 |
+
+The sole repeated tree has enumeration ID 108578. No triple of perfect
+three-level trees fits. The ID is local to `silicon.layernorm_regional`.
+An independent integer implementation verifies the reduction on all
+256 rows and reproduces every word with the same normalization model.
+
+**Prospective check.** From 4,096 fresh signed-residual candidates,
+select the first 32 for which the repeated tree and a wide sum predict
+different centers. The predicted outputs differ on every row. Both
+Python environments reproduced plan SHA-256
+`cd17240314859186328545829d523e7b1d5cf02149173dcfff2ebd9b8f463e35`
+before submission. The [T8103 holdout](../silicon/m1_layernorm_regional.npz)
+passed fixture, request and mapped payload checks. Both fills agreed
+on 24,576 words. The repeated tree missed zero words; the wide sum
+missed 7,657. The holdout was used to narrow the region-specific
+alternatives only after checking the frozen repeated-tree prediction.
+
+**Public evidence.** Apple's [planar reduction patent, figures 7–8](https://patents.google.com/patent/US11537864B2/en)
+describes reducing work units and accumulating results across cycles,
+which motivates testing a repeated tree. Its illustrative sizes do
+not specify the T8103 ordering. The [ANE guide's cancellation probe](https://github.com/sbryngelson/ane-guide/blob/5af1ce4710ba550059ac65e5bdaa1479717942d5/part-1-machine/03-numerics.md)
+uses matmul against ones. Its reported grouping cannot be transferred
+directly to this planar reduction. The [H13 width-64 compiler record](https://github.com/joshuaswarren/mil-hwx-compiler/blob/2d0814fec2ea808680cea1ba76f3b68c216c9116/research/oracles/h13/reduce_probe_sum_ax3_1x1x1x64.json)
+provides descriptors but no independent hardware output for that task.
+
 ```sh
 PYTHONPATH=~/ane python3 -B -m silicon.whisper_scratch silicon/m1_whisper_small_scratch.npz \
   --payloads ~/ane/whisper/build/pr3905-asahi-small-20261008/payloads

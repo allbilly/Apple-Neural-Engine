@@ -4,10 +4,10 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** test alternative trees within the three eight-octet
-regions against all seven sparse archives. [Paired residual probes](docs/freeane.md#paired-residual-rounding-probes)
-reject uniform serial block rounding. Two exploratory regional orders
-fit both new captures but fail three older ones. The
+**Resume here:** hold the [regional tree](docs/freeane.md#regional-tree-and-independent-m1-replay)
+fixed and test how multiple operands merge within a local octet using
+the earlier aligned and crossing captures. The sparse model matched
+196,608 words, including 24,576 frozen holdout predictions. The
 [exhaustive binary search](docs/freeane.md#exhaustive-binary-octet-assignments)
 excluded every fixed two-lane assignment for the 16 surviving variants.
 Avoid tuning masks to the 19 remaining errors of the best screened fit.

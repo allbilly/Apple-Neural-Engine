@@ -9,6 +9,7 @@ from silicon.gpt2_scratch import require
 from silicon.layernorm_design import vectors
 from silicon.layernorm_irregular import design as irregular
 from silicon.layernorm_pairs import design as pairs, regions
+from silicon.layernorm_regional import holdout
 from silicon.whisper_center import half
 
 PLAN = 'db7193b9caeb102790b40c0f8e3e518543e657af7c0c4d6515aef8380a97bd0a'
@@ -257,7 +258,11 @@ PAIRS_OUTPUT = '221da2c606c277bc57cf76c38b76fd6733c653c64bb9a3ab908da889a2249331
 REGIONS = '9058ddd1550bd19d3270d77232af32c2a08e47959d930a743c2734d373656c7e'
 REGIONS_OUTPUT = '0824481bbe2d53da8e925116a5812cd724ae0cae7293314df4939bd3cd911f3b'
 
+REGIONAL = 'cd17240314859186328545829d523e7b1d5cf02149173dcfff2ebd9b8f463e35'
+REGIONAL_OUTPUT = 'd655f9b8984098104615fe04546b7f4d1a211143802271b0d33f8cf6eee381f8'
+
 PROBES = {
+    'regional': (holdout, REGIONAL, REGIONAL_OUTPUT),
     'regions': (regions, REGIONS, REGIONS_OUTPUT),
     'pairs': (pairs, PAIRS, PAIRS_OUTPUT),
     'irregular': (irregular, IRREGULAR, IRREGULAR_OUTPUT),
