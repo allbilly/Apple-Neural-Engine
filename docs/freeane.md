@@ -1014,7 +1014,8 @@ make test-sum32
 
 Run the offline inventory with the pinned `~/ane` checkout, local Whisper
 payloads and archived Asahi receipt. It opens no device. The JSON is keyed
-by full command SHA-256; task rows contain byte offset, size, enabled BAR
+by SHA-256 of the stored program (GPT-2 template before packing, Whisper
+reconstructed commands); task rows contain byte offset, size, enabled BAR
 selectors, `0x17800` and `0x17810`. Each use records its layout and evidence.
 
 ```sh
@@ -1048,6 +1049,34 @@ metric. Both tiny.en encoders have macOS replay proofs; the fast Asahi
 report failed its full-logit gate. The three PR3905 receipts used here
 cover zero-mel timing only. The 24 paired projections share a passing
 Asahi Python gate. These receipts concern complete programs only.
+
+#### GPT-2 prefill attention scratch capture
+
+On base M1 the original `prefill_attn_L0` fixture passed before the two
+probe submissions. The pinned replay packed the template into command
+SHA-256 `04768539847f5f854eab3f2e47f5acf61d67c8da0e3a8588a30bb90682e9403b`.
+The 69-task stream and standard bootstrap stayed byte-identical across
+submissions. BARs 3–6 were filled with `55` then `aa` hex; BAR 7 held the
+same fixture input. Hidden, K and V matched all 73,728 reference words
+per fill. All 49,152 scratch words were stable after completion.
+
+For logical `[head, channel, position] = [12,64,32]` in row-major order:
+
+* BAR 3 bytes 0–49151: Q stored as `[position // 8, head, channel, position % 8]`.
+  Unpacking matched all 24,576 words of `decode_proj_L0/q16.bin` with
+  byte-identical input and matching K and V fixtures.
+* Bytes 49152–98303: V stored as `[11-head, channel // 8, position, channel % 8]`.
+  Unpacking matched all 24,576 BAR 6 words.
+
+This accounts for the entire completed buffer on this fixture. No softmax
+probabilities, normalization stages or native reduction outputs were
+exposed. The layouts do not establish the timing of earlier writes.
+
+```sh
+python3 -m silicon.prefill_scratch silicon/m1_prefill_scratch.npz
+# Optional pinned physical replay:
+~/ane/gpt2/.venv/bin/python -B -m silicon.prefill_scratch build/prefill.npz --capture /path/to/model.safetensors
+```
 
 #### GPT-2 scratch visibility
 
