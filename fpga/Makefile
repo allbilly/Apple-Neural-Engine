@@ -65,7 +65,10 @@ ypcb-m1-smoke:
 ypcb-m1-read:
 	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/program_read.tcl
 
-.PHONY: freeane-smoke freeane-read
+.PHONY: freeane-smoke freeane-read freeane-bulk
+freeane-bulk:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/build_bulk.tcl
+
 freeane-smoke:
 	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/build.tcl -tclargs freeane
 
