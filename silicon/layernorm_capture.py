@@ -24,7 +24,14 @@ META = dict(revision=REV, module=MODULE, hwx=GRAPHS[NAME], text=TEXT, bootstrap=
             constants=CONSTANTS, fixture=FIXTURE, baseline=BASELINE)
 
 
-def probe(swaps, sparse=False, matched=False):
+def probe(swaps, sparse=False, matched=False, affine=None):
+    if affine:
+        from silicon import layernorm_affine
+        require(not swaps and not sparse and not matched, 'conflicting designs')
+        data = layernorm_affine.design(affine)
+        require(layernorm_affine.fingerprint(data) == layernorm_affine.PLANS[affine],
+                'affine plan changed')
+        return data
     if matched:
         from silicon import layernorm_dx
         require(not swaps and not sparse, 'conflicting designs')
@@ -55,13 +62,13 @@ def probe(swaps, sparse=False, matched=False):
     return data
 
 
-def capture(path, root, swaps=False, sparse=False, matched=False):
+def capture(path, root, swaps=False, sparse=False, matched=False, affine=None):
     require(not path.exists(), 'existing capture')
     a = replay_module(root)
     folder = a.ROOT/'aneforge/kernels'/NAME
     checked(folder/'hwx/model.hwx', GRAPHS[NAME])
     checked(folder/'fixture.npz', FIXTURE)
-    data = probe(swaps, sparse, matched)
+    data = probe(swaps, sparse, matched, affine)
     with (Path.home()/'ane.lock').open('a') as lock, np.load(folder/'fixture.npz') as fixture:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with closing(a.Backend()) as backend:
@@ -105,8 +112,12 @@ def capture(path, root, swaps=False, sparse=False, matched=False):
                 require(np.isfinite(y).all(), 'nonfinite output')
                 pair.append(y)
     require(pair[0].tobytes() == pair[1].tobytes(), 'dual fill')
+    extra = {}
+    if affine:
+        from silicon import layernorm_affine
+        extra['plan_sha256'] = layernorm_affine.PLANS[affine]
     with path.open('xb') as f:
-        np.savez_compressed(f, **META, **data, fills=[85, 170], outputs=np.stack(pair))
+        np.savez_compressed(f, **META, **extra, **data, fills=[85, 170], outputs=np.stack(pair))
 
 
 def cross_check(x, y, measured):
@@ -127,7 +138,11 @@ def cross_check(x, y, measured):
                 remaining_words=target[:, COUNT+2:].size)
 
 
-def verify(data, swaps=False, sparse=False, matched=False):
+def verify(data, swaps=False, sparse=False, matched=False, affine=None):
+    if affine:
+        from silicon import layernorm_affine
+        require(not swaps and not sparse and not matched, 'conflicting designs')
+        return layernorm_affine.verify_capture(data, split=affine)
     require(all(str(data[key]) == value for key, value in META.items())
             and np.array_equal(data['fills'], [85, 170]), 'provenance')
     expected = probe(swaps, sparse, matched)
@@ -178,9 +193,10 @@ if __name__ == '__main__':
     match.add_argument('--matched', action='store_true')
     match.add_argument('--equal-variance', dest='matched', action='store_const', const='variance')
     match.add_argument('--witness', dest='matched', action='store_const', const='witness')
+    parser.add_argument('--affine', choices=('discovery', 'holdout'))
     parser.add_argument('--swaps', action='store_true', help='use the pinned single-swap design')
     args = parser.parse_args()
     if args.capture:
-        capture(args.path, args.capture.resolve(), args.swaps, args.sparse, args.matched)
+        capture(args.path, args.capture.resolve(), args.swaps, args.sparse, args.matched, args.affine)
     with np.load(args.path) as data:
-        print(json.dumps(verify(data, args.swaps, args.sparse, args.matched)))
+        print(json.dumps(verify(data, args.swaps, args.sparse, args.matched, args.affine)))
