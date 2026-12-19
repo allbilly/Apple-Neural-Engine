@@ -48,3 +48,4 @@ def require_compatible(fd, package):
         raise RuntimeError(f'cannot verify ANE device identity: {exc}') from exc
     if (*identity, sha256(package).hexdigest()) not in QUALIFIED:
         raise RuntimeError('no hardware qualification for this ANE driver and package')
+    return identity

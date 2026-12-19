@@ -1,6 +1,7 @@
 """Width-64 transport tests: no accelerator or real ioctl."""
 from hashlib import sha256
 import os
+import json
 from pathlib import Path
 import struct
 
@@ -9,6 +10,92 @@ import pytest
 
 from silicon import anec_reduction as r
 from silicon import anec_compat
+
+
+@pytest.fixture
+def minimal(tmp_path, monkeypatch):
+    raw = package('sum', monkeypatch)
+    identity = ('simulated', '0'*40, (1, 0, 0))
+    monkeypatch.setattr(anec_compat, 'driver_identity', lambda fd: identity)
+    calls, offsets = [], []
+    state = dict(word=0x6c10, fault=None)
+
+    def intercept(fd, request, buf):
+        if request == 0xc0186441:
+            size = 16384 if offsets else 32768
+            offset = os.fstat(fd).st_size
+            offsets.append(offset)
+            os.ftruncate(fd, offset+size)
+            struct.pack_into('<IIQQ', buf, 0, len(offsets), 0, size, offset)
+            return 0
+        assert request == 0xc0986443
+        assert struct.unpack('<QII34I', buf) == (504, 1, 504, 1, 0, 0, 0, 3, 4, *([0]*26), 2, 0)
+        index = len(calls)
+        first = 1 if index < 2 else 4096
+        fill = (0x55, 0xaa)[index % 2]
+        assert os.pread(fd, 16384, offsets[3]) == struct.pack('<64e', first, *([1]*63))+bytes(16256)
+        assert os.pread(fd, 16384, offsets[2]) == bytes([fill])*16384
+        calls.append((first, fill))
+        fault = state['fault']
+        if fault == 'timeout':
+            raise TimeoutError
+        if fault == 'ioctl':
+            return 1
+        if fault in ('command', 'bootstrap', 'source', 'overrun'):
+            slot = {'command': 0, 'bootstrap': 1, 'source': 3, 'overrun': 2}[fault]
+            os.pwrite(fd, b'\xff', offsets[slot]+64)
+        word = 0x5400 if index < 2 else state['word']
+        if fault == 'control' or (fault == 'disagree' and index == 3):
+            word ^= 1
+        os.pwrite(fd, struct.pack('<H', word), offsets[2])
+        return 0
+
+    monkeypatch.setattr(r.fcntl, 'ioctl', intercept)
+    with (tmp_path/'mapped').open('w+b') as device:
+        fd = device.fileno()
+        monkeypatch.setattr(anec_compat, 'QUALIFIED', frozenset())
+        with pytest.raises(RuntimeError, match='qualification'):
+            r.capture_minimal(raw, fd)
+        monkeypatch.setattr(anec_compat, 'QUALIFIED', frozenset([(*identity, r.PACKAGES['sum'])]))
+        with pytest.raises(ValueError, match='unreviewed'):
+            r.capture_minimal(raw[:-1], fd)
+        assert not offsets
+        yield raw, fd, calls, state
+
+
+@pytest.mark.parametrize('word,match', [(0x6c10, 'wide'), (0x6c0f, 'paper-mac'), (0x6c11, 'neither')])
+def test_minimal_receipt(minimal, word, match):
+    raw, fd, calls, state = minimal
+    state['word'] = word
+    receipt = json.loads(json.dumps(r.capture_minimal(raw, fd)))
+    assert calls == [(1, 85), (1, 170), (4096, 85), (4096, 170)]
+    assert r.verify_minimal(raw, receipt) == dict(submissions=4, control='0x5400',
+                                                 discriminator=hex(word), matches=match)
+    runs = receipt['runs']
+    for bad in [dict(receipt, runs=runs[:-1]), dict(receipt, runs=runs[::-1]),
+                dict(receipt, build='bad'), dict(receipt, descriptor='bad')]:
+        with pytest.raises(ValueError):
+            r.verify_minimal(raw, bad)
+    for key in runs[0]:
+        with pytest.raises(ValueError):
+            r.verify_minimal(raw, dict(receipt, runs=[dict(runs[0], **{key: None}), *runs[1:]]))
+    for index, message in [(0, 'control'), (3, 'disagreement')]:
+        altered = runs.copy()
+        output = bytes(64)
+        altered[index] = dict(runs[index], output=output.hex(), output_sha256=sha256(output).hexdigest())
+        with pytest.raises(ValueError, match=message):
+            r.verify_minimal(raw, dict(receipt, runs=altered))
+
+
+@pytest.mark.parametrize('fault,error', [('timeout', TimeoutError), ('ioctl', RuntimeError),
+    ('command', RuntimeError), ('bootstrap', RuntimeError), ('source', ValueError),
+    ('overrun', ValueError), ('control', ValueError), ('disagree', ValueError)])
+def test_minimal_stops(minimal, fault, error):
+    raw, fd, calls, state = minimal
+    state['fault'] = fault
+    with pytest.raises(error):
+        r.capture_minimal(raw, fd)
+    assert len(calls) == (4 if fault == 'disagree' else 1)
 
 
 def package(op, monkeypatch):

@@ -91,9 +91,9 @@ def view(buf, dims):
 
 
 @contextmanager
-def _mapped_task(device, package, alloc, task_size):
+def _mapped_task(device, package, alloc, task_size, *, check_commands=False):
     """Allocate the audited single-task ABI after operation-specific validation."""
-    anec_compat.require_compatible(device, package)
+    identity = anec_compat.require_compatible(device, package)
     with ExitStack() as stack:
         handles = [0]*32
 
@@ -121,6 +121,10 @@ def _mapped_task(device, package, alloc, task_size):
             dst[:] = bytes([fill])*alloc
             if fcntl.ioctl(device, SUBMIT_IOCTL, bytearray(request)):
                 raise RuntimeError('ANE submission failed')
+            if check_commands and (cmd[:] != package[4096:].ljust(command_size, b'\0')
+                                   or boot[:] != package[4096:4096+task_size].ljust(TILE, b'\0')):
+                raise RuntimeError('ANE command or bootstrap modified')
+            return identity
 
         yield src, dst, submit
 

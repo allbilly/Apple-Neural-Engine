@@ -8,6 +8,7 @@ import struct
 
 import numpy as np
 
+from silicon import anec_compat
 from silicon.anec_activation import TILE, _mapped_task
 from silicon.audit_h13 import PACKETS, require
 from silicon.reduction import FILLS, predict_row
@@ -71,6 +72,75 @@ def capture_pair(op, package, device, rows):
     return pair
 
 
+def minimal_sequence():
+    for values in ([1]*64, [4096]+[1]*63):
+        row = np.asarray(values, dtype='<f2').tobytes()
+        for fill in FILLS:
+            yield row, fill
+
+
+def _header(package, identity):
+    kernel, build, drm = identity
+    return dict(format='sum64-minimal-v1', device='apple,t8103/accel0',
+                kernel=kernel, build=build, drm=list(drm), anec=PACKAGES['sum'],
+                descriptor=sha256(package[4096:4600]).hexdigest())
+
+
+def _entry(index, row, fill, raw):
+    return dict(sequence=index, input=row.hex(), input_sha256=sha256(row).hexdigest(),
+                fill=fill, ioctl_return=0, output=raw.hex(),
+                output_sha256=sha256(raw).hexdigest())
+
+
+def _check_word(index, raw, previous):
+    word = int.from_bytes(raw[:2], 'little')
+    if index < 2:
+        require(word == 0x5400, 'incorrect ones control')
+    if index % 2:
+        require(word == previous, 'destination fill disagreement')
+    return word
+
+
+def capture_minimal(package, device):
+    package = bytes(package)
+    validate('sum', package)
+    runs = []
+    previous = None
+    with _mapped_task(device, package, TILE, 504, check_commands=True) as (src, dst, submit):
+        for index, (row, fill) in enumerate(minimal_sequence()):
+            src[:] = row.ljust(TILE, b'\0')
+            identity = submit(fill)
+            require(src[:] == row.ljust(TILE, b'\0') and
+                    dst[64:] == bytes([fill])*(TILE-64), 'unexpected memory modification')
+            raw = dst[:64]
+            previous = _check_word(index, raw, previous)
+            runs.append(_entry(index, row, fill, raw))
+    return dict(_header(package, identity), runs=runs)
+
+
+def verify_minimal(package, receipt):
+    validate('sum', package)
+    require(isinstance(receipt, dict), 'invalid receipt')
+    runs = receipt.get('runs')
+    require(isinstance(runs, list) and len(runs) == 4, 'expected four submissions')
+    header = {k: v for k, v in receipt.items() if k != 'runs'}
+    require(any(digest == PACKAGES['sum'] and json.dumps(header, sort_keys=True) ==
+                json.dumps(_header(package, (kernel, build, drm)), sort_keys=True)
+                for kernel, build, drm, digest in anec_compat.QUALIFIED), 'unqualified receipt')
+    previous = None
+    for index, (row, fill) in enumerate(minimal_sequence()):
+        entry = runs[index]
+        require(isinstance(entry, dict) and isinstance(entry.get('output'), str)
+                and len(entry['output']) == 128, 'invalid output')
+        raw = bytes.fromhex(entry['output'])
+        expected = _entry(index, row, fill, raw)
+        require(json.dumps(entry, sort_keys=True) == json.dumps(expected, sort_keys=True),
+                'invalid submission receipt')
+        previous = _check_word(index, raw, previous)
+    return dict(submissions=4, control='0x5400', discriminator=f'0x{previous:04x}',
+                matches={0x6c0f: 'paper-mac', 0x6c10: 'wide'}.get(previous, 'neither'))
+
+
 def compare(data):
     op = str(data['op'])
     x = inputs()
@@ -96,24 +166,39 @@ def compare(data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     cmds = parser.add_subparsers(dest='command', required=True)
+    for name in ('minimal', 'verify-minimal'):
+        sub = cmds.add_parser(name)
+        sub.add_argument('package', type=Path)
+        sub.add_argument('path', type=Path)
     cap = cmds.add_parser('capture')
     cap.add_argument('op', choices=PACKAGES)
     cap.add_argument('package', type=Path)
     cap.add_argument('path', type=Path)
     cmds.add_parser('compare').add_argument('path', type=Path)
     args = parser.parse_args()
-    if args.command == 'capture':
+    if args.command == 'verify-minimal':
+        print(json.dumps(verify_minimal(args.package.read_bytes(), json.loads(args.path.read_text()))))
+        return
+    if args.command in ('capture', 'minimal'):
+        minimal = args.command == 'minimal'
         package = args.package.read_bytes()
-        validate(args.op, package)
+        validate('sum' if minimal else args.op, package)
         if args.path.exists():
             parser.error('capture exists')
-        rows = inputs()
         with (Path.home()/'ane.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             with open('/dev/accel/accel0', 'r+b', buffering=0) as device:
                 try:
+                    if minimal:
+                        receipt = capture_minimal(package, device.fileno())
+                        report = verify_minimal(package, receipt)
+                        with args.path.open('x') as f:
+                            json.dump(receipt, f, indent=2)
+                        print(json.dumps(report))
+                        return
+                    rows = inputs()
                     pair = capture_pair(args.op, package, device.fileno(), rows)
-                except RuntimeError as exc:
+                except (RuntimeError, ValueError, OSError) as exc:
                     parser.error(str(exc))
         with args.path.open('xb') as f:
             np.savez_compressed(f, op=args.op, anec_sha256=PACKAGES[args.op], fills=FILLS,

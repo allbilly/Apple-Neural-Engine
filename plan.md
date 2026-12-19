@@ -4,8 +4,8 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** implement the gated two-row width-64 probe and test it with
-a simulated submitter. No hardware submission is needed for this step.
+**Resume here:** compare reduction hypotheses and select discriminating
+vectors (Phase A, step 2). The minimal probe passed simulated transport tests.
 Continue the local work below while native width-64 execution is unavailable.
 
 ## Scope and evidence
@@ -41,10 +41,10 @@ Continue the local work below while native width-64 execution is unavailable.
 
 ## Phase A — local work in order
 
-1. **T2: minimal capture.** Add a separate mode to
+1. **T2: minimal capture (implemented, simulation only).** Separate mode in
    [anec_reduction.py](silicon/anec_reduction.py) and matching receipt validation.
-   Exercise exactly two rows × two destination fills. Preserve the strict
-   1,096-row mode. Test rejected packages, wrong control, timeout, fill
+   Exercises exactly two rows × two destination fills. Preserves the strict
+   1,096-row mode. Tests cover rejected packages, wrong control, timeout, fill
    disagreement, incomplete receipts and an unexpected stable discriminator.
 2. **T3: discriminate numerical models.** Compare sequential FP16, FP32,
    FP64, paper MAC, measured linear arithmetic, pairwise, grouped,
@@ -93,6 +93,21 @@ device and driver identity, submission counts, completion and kernel logs.
 Stop on faults, timeout, unexpected writes, incorrect control or inconsistent
 fills. Preserve a third stable result. Expand only after reviewing all four
 submissions.
+
+The `minimal` command requires the same driver/package qualification as
+the full capture. Use only after qualification:
+
+```sh
+python3 -m silicon.anec_reduction minimal sum.anec sum64-minimal.json
+python3 -m silicon.anec_reduction verify-minimal sum.anec sum64-minimal.json
+```
+
+The JSON records the admitted driver identity, package and descriptor hashes,
+ordered input bytes, fill, successful ioctl return and full 64-byte destination
+row per submission. Only the first two output bytes are logical FP16 data.
+The offline verifier rechecks the current allowlist and receipt consistency;
+hashes alone cannot authenticate execution. Keep kernel diagnostics separately.
+Failure stops the sequence without producing a successful receipt.
 
 ### T3 — reduction discovery
 
