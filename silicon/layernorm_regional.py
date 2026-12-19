@@ -245,5 +245,33 @@ def evaluate(include_holdout=False):
                 shared_errors=dict(zip(labels, wrong.reshape(len(labels), -1).sum(1).tolist())))
 
 
+def export_hex(out_path):
+    """Export 256 verified sparse/regional octet rows for Verilator replay."""
+    x, y = captures(include_holdout=True)
+    terms = x.reshape(len(x), 4, 24, 8).sum((1, 3))
+    gain = half(1/np.sqrt(x.var(1, keepdims=True)+1e-5))
+    centers = shared(terms)
+    wrong = int((output(half(x-centers[:, None]), gain, True).view('<u2') != y).sum())
+    require(wrong == 0, f'shared tree mismatch: {wrong} words')
+    # Every octet sum must be exactly representable in FP16 for the RTL port.
+    terms_f16 = terms.astype('<f2')
+    require(np.array_equal(terms_f16.astype('d'), terms), 'non-FP16 octet sum')
+    terms_u16 = terms_f16.view('<u2')
+    centers_u16 = centers.astype('<f2').view('<u2')
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open('w') as f:
+        for i in range(len(x)):
+            # Pack lane 0 in LSB (x[15:0]) to match SystemVerilog x[i*16 +: 16].
+            lane_hex = ''.join(f'{int(terms_u16[i, j]):04x}' for j in range(23, -1, -1))
+            f.write(f'{lane_hex}{int(centers_u16[i]):04x}\n')
+    return len(x)
+
+
 if __name__ == '__main__':
-    print(json.dumps(dict(original=evaluate(), combined=evaluate(True))))
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == '--hex':
+        n = export_hex(sys.argv[2])
+        print(f'exported {n} regional rows (0/196608 archive errors) to {sys.argv[2]}')
+    else:
+        print(json.dumps(dict(original=evaluate(), combined=evaluate(True))))

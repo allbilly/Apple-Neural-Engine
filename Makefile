@@ -21,7 +21,7 @@ build/profile.so: silicon/profile_runtime.py $(FREEANE)/src/freeane.cpp $(wildca
 	mkdir -p build
 	python3 silicon/profile_runtime.py $(FREEANE) $@
 
-.PHONY: test-reduction-rtl test-pe-square test-sum32
+.PHONY: test-reduction-rtl test-pe-square test-sum32 test-pe-affine test-pe-relu test-ln-regional test-pe-sigmoid test-gpt2-gelu
 test-reduction-rtl: test-pe-square test-sum32
 	$(MAKE) -C sim/reduction
 
@@ -41,6 +41,37 @@ test-pe-square:
 	python3 -c "import numpy as np; y=np.load('silicon/m1_elementwise.npz')['sq']; assert y.shape==(65536,); np.savetxt('build/pe_square.hex', y, fmt='%04x')"
 	verilator --binary --timing -j $(JOBS) --Mdir build/pe-square --top-module pe_square_tb sim/pe_square_tb.sv rtl/m1/pe_square.sv
 	build/pe-square/Vpe_square_tb
+
+test-pe-affine:
+	mkdir -p build
+	python3 -m silicon.layernorm_affine --split discovery --hex silicon/m1_layernorm_affine_discovery.npz build/pe_affine_discovery.hex
+	python3 -m silicon.layernorm_affine --split holdout --hex silicon/m1_layernorm_affine_holdout.npz build/pe_affine_holdout.hex
+	verilator --binary --timing -j $(JOBS) --Mdir build/pe-affine --top-module pe_affine_tb sim/pe_affine_tb.sv rtl/m1/pe_affine.sv
+	build/pe-affine/Vpe_affine_tb
+
+test-pe-relu:
+	mkdir -p build
+	python3 -c "import numpy as np; y=np.load('silicon/m1_activations.npz')['relu']; assert y.shape==(65536,); np.savetxt('build/pe_relu.hex', y, fmt='%04x')"
+	verilator --binary --timing -j $(JOBS) --Mdir build/pe-relu --top-module pe_relu_tb sim/pe_relu_tb.sv rtl/m1/pe_relu.sv
+	build/pe-relu/Vpe_relu_tb
+
+test-ln-regional:
+	mkdir -p build
+	python3 -m silicon.layernorm_regional --hex build/ln_regional.hex
+	verilator --binary --timing -j $(JOBS) --Mdir build/ln-regional --top-module ln_regional_tb sim/ln_regional_tb.sv rtl/m1/ln_regional.sv
+	build/ln-regional/Vln_regional_tb
+
+test-pe-sigmoid:
+	mkdir -p build
+	python3 -c "import numpy as np; y=np.load('silicon/m1_activations.npz')['sigmoid']; assert y.shape==(65536,); np.savetxt('build/pe_sigmoid.hex', y, fmt='%04x')"
+	verilator --binary --timing -j $(JOBS) --Mdir build/pe-sigmoid --top-module pe_sigmoid_tb sim/pe_sigmoid_tb.sv rtl/m1/pe_sigmoid.sv
+	build/pe-sigmoid/Vpe_sigmoid_tb
+
+test-gpt2-gelu:
+	mkdir -p build
+	python3 -m silicon.h13_lut --gelu-hex build/gpt2_gelu.hex
+	verilator --binary --timing -j $(JOBS) --Mdir build/gpt2-gelu --top-module gpt2_gelu_tb sim/gpt2_gelu_tb.sv rtl/m1/gpt2_gelu.sv
+	build/gpt2-gelu/Vgpt2_gelu_tb
 
 .PHONY: test-axi
 test-axi:
