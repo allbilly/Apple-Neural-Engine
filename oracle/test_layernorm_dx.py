@@ -60,3 +60,21 @@ def test_equal_variance():
         moved = verify(data, move=True)
         assert moved['errors'] == dict(placement=0, row=3072)
         assert np.array_equal(moved['scale_bits'], np.roll(bits, 3, axis=1))
+
+
+def test_equal_forward():
+    with np.load(Path(__file__).parents[1]/'silicon/m1_layernorm_equal_forward.npz') as data:
+        report = verify_forward(data, matched='variance')
+        assert len(np.unique(data['predicted'], axis=0)) == 6
+        assert report['transfer_errors'] == []
+        assert report['errors'] == dict(backward=0, invariant=768, wide=16704, square=17472,
+                                        serial32=16704, serial192=15744)
+        assert report['aligned_differences'] == [[0, 0, 0]]*2+[[0, 0, 384]]*2
+        x = data['x'].reshape(32, 768)
+        y = data['outputs'][0].reshape(32, 768)
+        for row in (20, 28):
+            # Independently match by signed input value instead of quartet index.
+            i, j = np.argsort(x[row]), np.argsort(x[row+3])
+            assert np.array_equal(x[row, i], x[row+3, j])
+            delta = abs(y[row+3, j]).view('<u2').astype(int)-abs(y[row, i]).view('<u2')
+            assert np.bincount(delta).tolist() == [384, 384]

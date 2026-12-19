@@ -34,7 +34,7 @@ and `allbilly/llama.cpp` `7c36cef952d9fbb9c6041d88e5c613237d904ddc`.
   for native mean, max, rsqrt, RMSNorm and softmax. [GPT-2 graph outputs](docs/freeane.md#measured-gpt-2-graph-outputs)
   and [inferred GPT-2 centers](docs/freeane.md#nested-fp16-segment-trees)
   leave local rounding unresolved. Separate variance rounding from rsqrt
-  in the [order-sensitive gradient scales](docs/freeane.md#equal-variance-gradient-controls).
+  in the [order-sensitive forward and gradient scales](docs/freeane.md#equal-variance-forward-replay).
   Check fused affine rounding with
   discriminating subnormals. Predict all 1,500 [Whisper centers and scales](docs/freeane.md#whisper-small-centering-and-scaling)
   from residual inputs alone. Obtain independently captured

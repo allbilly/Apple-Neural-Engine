@@ -3163,6 +3163,25 @@ approximation applied to exact variance plus fixed epsilon cannot alone
 explain this. The graph still hides centering, variance reduction and
 gradient corrections, so the responsible operation remains unresolved.
 
+#### Equal-variance forward replay
+
+`python3 -m silicon.layernorm_capture silicon/m1_layernorm_equal_forward.npz --equal-variance`
+verifies the [forward capture](../silicon/m1_layernorm_equal_forward.npz).
+Reuse the distribution sweep's input bytes with unit gain and positive
+zero bias. Both Python environments reproduced the six-prediction plan
+`dc0ebdd745cf6479b8c044afc5fdb44b329668afe1b22442b4c142e2d1e8b091`
+before submission. The original fixture, command and input checks passed.
+Both fills and the measured gradient scale prediction agreed on all
+24,576 words. The invariant-scale control missed 768 words.
+
+Undo the quartet permutation for each of three distributions at each
+of four RMS values. All 12 input pairs match bitwise. Only rows 20 vs
+23 and 28 vs 31 differ in output, exactly as predicted. At both RMS 1
+and 8, clustering increased 384 magnitudes by one FP16 step and left
+384 unchanged. Sorting by signed input independently confirms the counts.
+The forward graph has no gradient corrections, so they cannot explain
+the effect. The graph does not directly expose its center or variance.
+
 #### Importing independent base M1 normalization traces
 
 ```sh

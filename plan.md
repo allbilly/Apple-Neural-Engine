@@ -13,8 +13,10 @@ The [softmax gradient readout](docs/freeane.md#softmax-gradient-axis-3-readout)
 matched 384 inferred width-32 axis-3 sums. The [LayerNorm gradient](docs/freeane.md#layernorm-gradient-scale-readout)
 isolated 16 effective scales that [predicted every matched forward word](docs/freeane.md#matched-forward-and-backward-scales).
 [Equal-variance controls](docs/freeane.md#equal-variance-gradient-controls)
-show channel-order sensitivity at RMS 1 and 8. Next test whether the
-forward graph reproduces this permutation effect without gradient corrections.
+show channel-order sensitivity at RMS 1 and 8. The [forward replay](docs/freeane.md#equal-variance-forward-replay)
+confirmed the effect without gradient corrections. Next test whether
+adding zero-valued witness channels exposes a nonzero center for the
+same order-sensitive patterns while preserving equal variance across layouts.
 
 T5 checkpoint: [nested FP16 trees](docs/freeane.md#nested-fp16-segment-trees)
 match six overlap archives but at most 52/64 dense GPT-2 centers.

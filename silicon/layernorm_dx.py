@@ -11,6 +11,8 @@ from silicon.sum32 import MODULE, REV, replay_module
 from silicon.whisper_center import half
 
 NAME = 'layernorm_32_768_backward_dx'
+EQUAL_PLAN = 'dc0ebdd745cf6479b8c044afc5fdb44b329668afe1b22442b4c142e2d1e8b091'
+EQUAL_OUTPUT = '8ff021152db10baa04447002267a4c4621729ae98a287fe0891c7c73004d2c2b'
 MOVE_PLAN = '073d5db32020111ea3024cb38edaea847eb6fe38d851a7008ca81aeb0c8212d4'
 MOVE_OUTPUT = 'c4a7770cae237e7de868b9e18b2ace529572d31f7d0bd1a4062467f9963fdb11'
 VAR_PLAN = '8e9be4883527fcfbd09e70d72cd9446000ac233738449d425a444ca6a95c471b'
@@ -169,10 +171,11 @@ def verify(data, equal=False, move=False):
                 errors=dict(zip(d['names'].tolist(), errors.tolist())))
 
 
-def forward():
+def forward(equal=False):
     from silicon.whisper_center import scale
-    with np.load(Path(__file__).with_name('m1_layernorm_dx.npz')) as d:
-        verify(d)
+    archive = 'm1_layernorm_variance.npz' if equal else 'm1_layernorm_dx.npz'
+    with np.load(Path(__file__).with_name(archive)) as d:
+        verify(d, equal=equal)
         x, gain = d['x'], d['gain']
         grad = d['grad'].reshape(32, 768)
         scales = np.concatenate([d['outputs'][:1].reshape(1, 32, 768), d['predicted']])*grad
@@ -181,12 +184,24 @@ def forward():
     return dict(x=x, gain=gain, bias=np.zeros_like(gain), names=names, predicted=y)
 
 
-def compare(d, pair):
+def aligned_errors(rows):
+    # Convert 24 cycles of eight quartets into eight runs of 24 quartets.
+    groups = rows.reshape(4, 8, 768)
+    cycling = groups[:, 2:5].reshape(4, 3, 24, 8, 4)
+    aligned = cycling.swapaxes(2, 3).reshape(4, 3, 768)
+    return (aligned.view('<u2') != groups[:, 5:].view('<u2')).sum(2)
+
+
+def compare(d, pair, equal=False):
     require(pair.shape == (2, *SHAPE) and pair.dtype == '<f2' and np.isfinite(pair).all()
             and pair[0].tobytes() == pair[1].tobytes(), 'dual fill')
     actual = pair[0].reshape(32, 768)
     wrong = d['predicted'].view('<u2') != actual.view('<u2')
-    return dict(words=actual.size, errors=dict(zip(d['names'].tolist(), wrong.sum((1, 2)).tolist())),
+    extra = {}
+    if equal:
+        require(not aligned_errors(d['x']).any(), 'unmatched input permutations')
+        extra['aligned_differences'] = aligned_errors(actual).tolist()
+    return dict(**extra, words=actual.size, errors=dict(zip(d['names'].tolist(), wrong.sum((1, 2)).tolist())),
                 transfer_errors=np.flatnonzero(wrong[0].any(1)).tolist(),
                 first_bits=actual[:, 0].view('<u2').tolist())
 
