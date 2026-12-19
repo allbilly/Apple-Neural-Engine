@@ -4,8 +4,9 @@ This is the execution plan for the five open questions in [todo.md](todo.md).
 Keep measurements and reproduction commands in [the research guide](docs/freeane.md).
 Update this plan when a result changes the next experiment or removes a blocker.
 
-**Resume here:** separate standalone and fused activation acquisition
-(Phase A, step 3). The minimal probe and model comparison passed offline tests.
+**Resume here:** implement incremental normalization trace validation
+(Phase A, step 4). Steps 1–3 passed offline tests; physical qualification
+remains separate.
 Continue the local work below while native width-64 execution is unavailable.
 
 ## Scope and evidence
@@ -50,7 +51,7 @@ Continue the local work below while native width-64 execution is unavailable.
    FP64, paper MAC, measured linear arithmetic, pairwise, grouped,
    interleaved and hierarchical sums. Select a small set of rows that
    distinguish predictions. Reserve independent vectors before fitting.
-3. **T4: separate acquisition modes.** Allow standalone-only, fused-only
+3. **T4: separate acquisition modes (implemented, simulated transport).** Allow standalone-only, fused-only
    and paired captures in [activation_probe.py](silicon/activation_probe.py).
    Validate provenance independently and compare compatible archives later.
 4. **T5: incremental trace import.** Keep the strict 396-array check in

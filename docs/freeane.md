@@ -1502,6 +1502,25 @@ For a future reviewed base M1 adapter:
 python3 -m silicon.activation_probe capture silu build/silu.npz --adapter "$ADAPTER" --sha256 "$REVIEWED_SHA256"
 ```
 
+For the six research operations the default is `--mode paired`. ReLU and
+sigmoid controls remain standalone only. When the two paths are reviewed
+separately, capture them independently:
+
+```sh
+python3 -m silicon.activation_probe capture silu build/silu-direct.npz --mode standalone --adapter "$DIRECT" --sha256 "$DIRECT_SHA256"
+python3 -m silicon.activation_probe capture silu build/silu-fused.npz --mode fused_after_matmul --adapter "$FUSED" --sha256 "$FUSED_SHA256"
+python3 -m silicon.activation_probe compare build/silu-direct.npz
+python3 -m silicon.activation_probe compare build/silu-direct.npz build/silu-fused.npz
+```
+
+Single-mode archives explicitly declare their mode and geometry. `passed`
+on one archive covers only its supplied tables. Two archives must provide
+complementary modes for the same operation on T8103, with the exact raw
+input order, fills and direct or scalar identity geometry. The report
+retains each adapter digest and computes `fused_vs_raw` only when both
+tables pass the fill check. Legacy paired archives and standalone controls
+remain readable. A missing table in a legacy pair is an error.
+
 The probe holds `~/ane.lock`. It invokes the executable with operation,
 `standalone` or `fused_after_matmul`, and decimal fill byte (85 or 170).
 Read 131,072 bytes of little-endian FP16 from stdin in ascending bit order,

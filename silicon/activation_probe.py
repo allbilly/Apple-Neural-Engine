@@ -18,6 +18,7 @@ OPS = ('silu', 'tanh', 'gelu', 'exp', 'erf', 'softplus')
 MODES = ('standalone', 'fused_after_matmul')
 X = np.arange(65536, dtype='<u2')
 FILLS = (0x55, 0xaa)
+GEOMETRY = {'standalone': 'fp16-direct', 'fused_after_matmul': 'fp16-k1-weight-one'}
 
 
 def words(a):
@@ -63,10 +64,24 @@ def offline():
                 mac_changes=diff(mac, X), operations=report)
 
 
-def acquire(op, adapter, digest, examples):
+def modes_for(op, mode):
+    if op not in (*OPS, *hashes):
+        raise ValueError('unexpected operation')
+    if mode is None:
+        return MODES[:1] if op in hashes else MODES
+    if mode == 'paired' and op in OPS:
+        return MODES
+    if mode not in MODES or (op in hashes and mode != 'standalone'):
+        raise ValueError('unsupported activation mode')
+    return (mode,)
+
+
+def acquire(op, adapter, digest, examples, mode=None):
+    modes = modes_for(op, mode)
     if b'apple,t8103' not in Path('/proc/device-tree/compatible').read_bytes().split(b'\0'):
         raise RuntimeError('base M1 required')
-    tables = dict(x=X, op=op, device='apple,t8103', fills=FILLS)
+    tables = dict(x=X, op=op, device='apple,t8103', fills=FILLS,
+                  modes=modes, geometry=[GEOMETRY[m] for m in modes])
     with (Path.home()/'ane.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if op in hashes:
@@ -78,7 +93,7 @@ def acquire(op, adapter, digest, examples):
             if not adapter or hashlib.sha256(adapter.read_bytes()).hexdigest() != digest:
                 raise ValueError('reviewed activation adapter and matching SHA256 required')
             tables['adapter_sha256'] = digest
-            for mode in MODES:
+            for mode in modes:
                 pair = []
                 for fill in FILLS:
                     raw = subprocess.run([adapter.resolve(), op, mode, str(fill)],
@@ -89,7 +104,9 @@ def acquire(op, adapter, digest, examples):
     return tables
 
 
-def compare(data):
+def _validate(data):
+    if not {'x', 'fills', 'op', 'device', 'adapter_sha256'}.issubset(data):
+        raise ValueError('missing capture metadata')
     validate_x(data['x'])
     if not np.array_equal(data['fills'], FILLS):
         raise ValueError('expected destination fills 0x55 and 0xaa')
@@ -101,22 +118,49 @@ def compare(data):
         raise ValueError('invalid adapter hash')
     if op in hashes and digest != hashes[op]:
         raise ValueError('unknown control script')
-    refs = reference(op)
-    report = dict(op=op, device=str(data['device']), adapter_sha256=digest, passed=True)
-    for mode in (MODES[:1] if op in hashes else MODES):
+    modes = tuple(m for m in MODES if m in data)
+    if 'modes' in data or 'geometry' in data:
+        if (not modes or 'modes' not in data or 'geometry' not in data
+                or not np.array_equal(data['modes'], modes)
+                or not np.array_equal(data['geometry'], [GEOMETRY[m] for m in modes])
+                or (op in hashes and modes != MODES[:1])):
+            raise ValueError('incompatible modes or geometry')
+    elif modes != modes_for(op, None):
+        # Legacy captures never supported partial acquisition.
+        raise ValueError('incomplete legacy capture')
+    tables = {}
+    for mode in modes:
         pair = data[mode]
-        if pair.shape != (2, len(X)):
+        if pair.shape != (2, len(X)) or pair.dtype != X.dtype:
             raise ValueError('both destination fills required')
+        tables[mode] = (digest, pair)
+    return op, tables
+
+
+def compare(data, other=None):
+    op, tables = _validate(data)
+    if other is not None:
+        other_op, extra = _validate(other)
+        if other_op != op or tables.keys() & extra.keys():
+            raise ValueError('expected complementary modes of the same operation')
+        tables.update(extra)
+    refs = reference(op)
+    report = dict(op=op, device=str(data['device']), passed=True,
+                  paired=len(tables) == 2)
+    if other is None:
+        report['adapter_sha256'] = str(data['adapter_sha256'])
+    for mode, (digest, pair) in tables.items():
         fills = diff(*pair)
-        report[mode] = dict(fill_mismatches=fills, vs_m2=diff(pair[0], refs[mode]))
+        report[mode] = dict(adapter_sha256=digest, geometry=GEOMETRY[mode],
+                            fill_mismatches=fills, vs_m2=diff(pair[0], refs[mode]))
         if fills['count']:
             report['passed'] = False
     if op in hashes:
         report['vs_archived_m1'] = diff(data['standalone'][0], control(op))
         if report['vs_archived_m1']['count']:
             report['passed'] = False
-    else:
-        report['fused_vs_raw'] = diff(data[MODES[1]][0], data[MODES[0]][0])
+    elif report['paired'] and report['passed']:
+        report['fused_vs_raw'] = diff(tables[MODES[1]][1][0], tables[MODES[0]][1][0])
     return report
 
 
@@ -130,7 +174,10 @@ def main():
     capture.add_argument('--examples', type=Path, default=Path.home()/'ane/examples')
     capture.add_argument('--adapter', type=Path)
     capture.add_argument('--sha256')
-    commands.add_parser('compare').add_argument('path', type=Path)
+    capture.add_argument('--mode', choices=(*MODES, 'paired'))
+    comparison = commands.add_parser('compare')
+    comparison.add_argument('path', type=Path)
+    comparison.add_argument('other', type=Path, nargs='?')
     args = parser.parse_args()
     if args.command == 'offline':
         report = offline()
@@ -139,11 +186,13 @@ def main():
         if args.command == 'capture':
             if args.path.exists():
                 parser.error('capture already exists')
-            tables = acquire(args.op, args.adapter, args.sha256, args.examples)
+            tables = acquire(args.op, args.adapter, args.sha256, args.examples, args.mode)
             with args.path.open('xb') as f:
                 np.savez_compressed(f, **tables)
-        with np.load(args.path) as data:
-            report = compare(data)
+        with contextlib.ExitStack() as stack:
+            data = stack.enter_context(np.load(args.path))
+            other = stack.enter_context(np.load(args.other)) if getattr(args, 'other', None) else None
+            report = compare(data, other)
     print(json.dumps(report, indent=2))
     if not report['passed']:
         raise SystemExit(1)
