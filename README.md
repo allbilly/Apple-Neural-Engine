@@ -113,3 +113,9 @@ make -C fpga ypcb-m1-read
 * `sim/` — Verilator + cocotb testbenches for every module and top-level wrapper (`sim/m1/` covers M1)
 * `docs/numerics.md` — Full breakdown of measured M2 rules vs. earlier M1 paper assumptions
 * `docs/m1_bitstream_plan.md` — Restore, pipeline, and build the M1/H13 bitstream for the XC7K480T
+
+## ANE Research References
+
+* [sbryngelson/ane-guide](https://github.com/sbryngelson/ane-guide) — MAC rounding experiments, accumulator precision, and a catalog of hardware performance counters.
+* [allbilly/AArch64-Explore-ANE](https://github.com/allbilly/AArch64-Explore-ANE/blob/main/vol7_ANE.md) — Volume 7 interprets Apple’s patents on the planar engine and its reduction trees. We [tested grouping hypotheses from both references](docs/freeane.md#within-octet-overlap-and-external-grouping-hypotheses) against M1 LayerNorm captures.
+* [joshuaswarren/ane-linux-experiments](https://github.com/joshuaswarren/ane-linux-experiments) — Linux ANE experiments, Parakeet encoder descriptors, and composed SiLU and softmax implementations. See our [descriptor checks and numerical comparison](docs/freeane.md#linux-ane-experiments-composed-controls).
