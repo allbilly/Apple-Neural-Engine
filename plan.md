@@ -14,9 +14,9 @@ matched 384 inferred width-32 axis-3 sums. The [LayerNorm gradient](docs/freeane
 isolated 16 effective scales that [predicted every matched forward word](docs/freeane.md#matched-forward-and-backward-scales).
 [Equal-variance controls](docs/freeane.md#equal-variance-gradient-controls)
 show channel-order sensitivity at RMS 1 and 8. The [forward replay](docs/freeane.md#equal-variance-forward-replay)
-confirmed the effect without gradient corrections. Next test whether
-adding zero-valued witness channels exposes a nonzero center for the
-same order-sensitive patterns while preserving equal variance across layouts.
+confirmed the effect without gradient corrections. [Zero-input witnesses](docs/freeane.md#zero-input-centering-witnesses)
+show no visible center shift. Separate variance accumulation from rsqrt
+using independent stage evidence before accepting a native model.
 
 T5 checkpoint: [nested FP16 trees](docs/freeane.md#nested-fp16-segment-trees)
 match six overlap archives but at most 52/64 dense GPT-2 centers.

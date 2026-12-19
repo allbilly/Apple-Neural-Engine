@@ -7,6 +7,19 @@ from silicon.layernorm_dx import design, verify
 from silicon.layernorm_capture import verify as verify_forward
 
 
+def test_center_witnesses():
+    with np.load(Path(__file__).parents[1]/'silicon/m1_layernorm_witness.npz') as data:
+        r = verify_forward(data, matched='witness')
+        x = data['x'].astype('d').reshape(32, 768)
+        assert np.all(x.mean(1) == 0)
+        assert np.array_equal(x.var(1), np.repeat([1, 64], 16))
+        assert np.all((x == 0).sum(1) == 12)
+        assert r['witnesses'] == 384 and r['witness_bits'] == [0]
+        assert r['errors'] == dict(transfer=0, uniform=6048, exact=24192,
+                                   positive=18496, negative=18496)
+        assert r['changed'] == [372, 372, 372, 384, 384, 384, 372, 384]*2
+
+
 def test_scale_isolation():
     d = design()
     x, g = d['x'].astype('d'), d['grad'].astype('d')

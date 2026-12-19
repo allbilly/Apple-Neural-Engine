@@ -28,6 +28,11 @@ def probe(swaps, sparse=False, matched=False):
     if matched:
         from silicon import layernorm_dx
         require(not swaps and not sparse, 'conflicting designs')
+        if matched == 'witness':
+            from silicon import layernorm_witness as w
+            data = w.design()
+            require(layernorm_dx.fingerprint(data) == w.PLAN, 'witness plan changed')
+            return data
         equal = matched == 'variance'
         data = layernorm_dx.forward(equal)
         plan = layernorm_dx.EQUAL_PLAN if equal else layernorm_dx.FORWARD_PLAN
@@ -133,6 +138,10 @@ def verify(data, swaps=False, sparse=False, matched=False):
     digest = sha256(pair[0].tobytes()).hexdigest()
     if matched:
         from silicon import layernorm_dx
+        if matched == 'witness':
+            from silicon import layernorm_witness as w
+            require(digest == w.OUTPUT, 'unexpected witness output')
+            return w.compare(expected, pair)
         equal = matched == 'variance'
         wanted = layernorm_dx.EQUAL_OUTPUT if equal else layernorm_dx.FORWARD_OUTPUT
         require(digest == wanted, 'unexpected matched output')
@@ -168,6 +177,7 @@ if __name__ == '__main__':
     match = parser.add_mutually_exclusive_group()
     match.add_argument('--matched', action='store_true')
     match.add_argument('--equal-variance', dest='matched', action='store_const', const='variance')
+    match.add_argument('--witness', dest='matched', action='store_const', const='witness')
     parser.add_argument('--swaps', action='store_true', help='use the pinned single-swap design')
     args = parser.parse_args()
     if args.capture:

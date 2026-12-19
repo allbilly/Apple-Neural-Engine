@@ -3182,6 +3182,22 @@ and 8, clustering increased 384 magnitudes by one FP16 step and left
 The forward graph has no gradient corrections, so they cannot explain
 the effect. The graph does not directly expose its center or variance.
 
+#### Zero-input centering witnesses
+
+`python3 -m silicon.layernorm_capture silicon/m1_layernorm_witness.npz --witness`
+checks the [T8103 replay](../silicon/m1_layernorm_witness.npz). For each
+of the eight magnitudes in the sensitive distribution replace four
+equal sign-balanced quartets with one doubled quartet and three zero
+quartets. This preserves zero mean and RMS 1 or 8. Freeze five predictions
+(`silicon.layernorm_witness.PLAN`) before running both layouts.
+
+Both fills agreed on 24,576 words. All 384 zero inputs produced positive
+zero. All 16 aligned pairs differed (6,048 words total), exactly as
+predicted by the previous cycling and clustered scales with zero center.
+Centers of ±RMS/2048 each missed 18,496 words. No observable center
+shift is needed. The witnesses cannot exclude offsets lost to rounding
+or directly identify the variance or rsqrt implementation.
+
 #### Importing independent base M1 normalization traces
 
 ```sh
