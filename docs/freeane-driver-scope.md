@@ -535,6 +535,14 @@ range holds; the 68 MiB value (67,560 ticks) is 4% above the frozen
 68 MiB repeats (65,312 and 69,809 ticks) lie above that range, so this is a
 consistent session shift, not one outlier.
 
+Interleaved E1 (`m1_tm_sweep_interleaved.json`, one repeat alternating 64 MiB
+with every other shape) recorded 12 jobs with no stale records and both lines
+agreeing. Cost per MiB is 575-577 through 64 MiB, then 663 at 65, 757 at 66 and
+946 at 68. The 64 MiB frozen range holds; the 68 MiB point is now just below it
+(946 vs 951-956) rather than above it as in the sequential capture, so the
+68 MiB discrepancy is session-dependent and remains reported as outside the
+frozen range, not widened.
+
 Three follow-up TM captures agree with the host-timed results:
 
 - **K = 3072 sweep** (`m1_tm_sweep_3072.json`): 10 jobs. Cost per MiB is

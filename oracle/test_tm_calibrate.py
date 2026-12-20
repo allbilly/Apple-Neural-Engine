@@ -571,6 +571,29 @@ def test_physical_tm_sweep_knee():
     assert predictions[8704]['within_range'] is False
 
 
+def test_physical_tm_interleaved_sweep():
+    root = Path(tm.__file__).parent
+    result = tm.analyze_sweep(*tm.verify_archive(
+        json.loads((root / 'm1_tm_sweep_interleaved.json').read_text()),
+        tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    assert result['jobs'] == 12 and result['stale_records'] == 0
+    assert result['lines_agree'] == {'first': 12, 'terminal': 12}
+    rows = {row['n']: row for row in result['shape_summary']}
+    # Flat through 64 MiB, then rising.
+    assert max(rows[n]['ticks_per_MiB']
+               for n in (7680, 7936, 8064, 8192)) < 590
+    assert rows[8320]['ticks_per_MiB'] > 650
+    assert rows[8448]['ticks_per_MiB'] > 750
+    assert rows[8704]['ticks_per_MiB'] > 900
+    # The 64 MiB frozen range holds; the 68 MiB one is still outside it.
+    predictions = {row['n']: row for row in result['predictions']}
+    assert predictions[8192]['within_range'] is True
+    assert predictions[8704]['within_range'] is False
+    # Execution order alternates the 64 MiB reference with every other shape.
+    assert [(row['n'], row['iteration']) for row in result['tiles']][:6] == [
+        (8192, 0), (7680, 0), (8192, 1), (7936, 0), (8192, 2), (8064, 0)]
+
+
 def test_physical_tm_k3072_sweep_keeps_the_knee():
     root = Path(tm.__file__).parent
     result = tm.analyze_sweep(*tm.verify_archive(

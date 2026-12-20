@@ -113,6 +113,7 @@ ARCHIVE_GROUPS = {
         'm1_cap_geometry.json',
         'm1_tm_sweep.json',
         'm1_tm_sweep_3072.json',
+        'm1_tm_sweep_interleaved.json',
         'm1_tm_factorization.json',
         'm1_tm_density.json',
         'm1_tm_reuse.json',

@@ -148,6 +148,9 @@ RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_tm_sweep_3072.json': dict(
         status='timing-data',
         note='T6 physical TM fine sweep at K=3072; knee stays at 64 MiB'),
+    'm1_tm_sweep_interleaved.json': dict(
+        status='timing-data',
+        note='T6 physical TM interleaved E1 sweep; 64 MiB knee, 68 MiB outside frozen range'),
     'm1_tm_factorization.json': dict(
         status='timing-data',
         note='T6 physical TM equal-byte factorizations; split geometry is 2.2x cheaper'),
