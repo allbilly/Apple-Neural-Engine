@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+import numpy as np
 
 from silicon import tm_calibrate as tm
 
@@ -150,7 +151,8 @@ def calibration_archive():
 
 def attribution_archive(shapes=tm.SHAPES, repeats=tm.ATTRIBUTION_REPEATS,
                         warmups=tm.ATTRIBUTION_WARMUPS,
-                        runtimes=tm.ATTRIBUTION_RUNTIMES):
+                        runtimes=tm.ATTRIBUTION_RUNTIMES,
+                        input_modes=('default',)):
     ring = Ring()
     cases = []
     total_jobs = 0
@@ -162,25 +164,27 @@ def attribution_archive(shapes=tm.SHAPES, repeats=tm.ATTRIBUTION_REPEATS,
             for label in order:
                 plan = plans[label]
                 count = plan['tile_count']
-                ring.ns += count * 100_000
-                total_jobs += count
-                call_start = ring.ns
-                call_end = call_start + count * 100_000
-                for slot in range(count):
-                    ring.add_job(call_start + slot * 100_000)
-                total_jobs += count
-                call = dict(
-                    run_ns=count * 2000, submissions=count,
-                    profile=[profile_record() for _ in range(count)],
-                    host_start_ns=call_start, host_end_ns=call_end,
-                )
-                ring.ns = call_end + 100_000
-                cases.append(dict(
-                    runtime=label, n=n, k=k, iteration=iteration,
-                    storage_MiB=2 * n * k / 2**20, plan=deepcopy(plan), call=call,
-                    warmup_submissions=count, output_verified=True,
-                    output_sha256='b' * 64,
-                ))
+                for mode in input_modes:
+                    ring.ns += count * 100_000
+                    total_jobs += count
+                    call_start = ring.ns
+                    call_end = call_start + count * 100_000
+                    for slot in range(count):
+                        ring.add_job(call_start + slot * 100_000)
+                    total_jobs += count
+                    call = dict(
+                        run_ns=count * 2000, submissions=count,
+                        profile=[profile_record() for _ in range(count)],
+                        host_start_ns=call_start, host_end_ns=call_end,
+                    )
+                    ring.ns = call_end + 100_000
+                    cases.append(dict(
+                        runtime=label, n=n, k=k, iteration=iteration,
+                        input=mode, storage_MiB=2 * n * k / 2**20,
+                        plan=deepcopy(plan), call=call,
+                        warmup_submissions=count, output_verified=True,
+                        output_sha256=sha256(mode.encode()).hexdigest(),
+                    ))
     assert len(ring.records) <= tm.TM_SLOTS, 'test archive exceeds the physical ring'
     capture = dict(
         schema=tm.ATTRIBUTION_SCHEMA, kernel='test-kernel', device='apple,t8103',
@@ -188,7 +192,7 @@ def attribution_archive(shapes=tm.SHAPES, repeats=tm.ATTRIBUTION_REPEATS,
         libraries={label: dict(library_sha256=tm.RUNTIME_LIBRARIES[label][1])
                    for label in runtimes},
         shapes=[list(shape) for shape in shapes],
-        repeats=repeats, warmups=warmups,
+        repeats=repeats, warmups=warmups, input_modes=list(input_modes),
         cases=cases, stats_before=stats_text(0, 0),
         stats_after=stats_text(total_jobs, total_jobs * 12_345),
     )
@@ -370,6 +374,49 @@ def test_capped_plan_validation_uses_the_k_dependent_cap(n, k):
         if width != 8192:
             with pytest.raises(ValueError, match='capped tile plan'):
                 tm.validate_plan('capped', bad, n, k)
+
+
+def test_input_vectors_dense_and_single_row():
+    weights = np.array([[1, -1, 1], [-1, -1, 1]], dtype='<f2')
+    x = np.zeros((32, 3), '<f4')
+    x[:, 0] = 1
+    expected = np.zeros((32, 2), '<f4')
+    dense_x, dense_expected = tm.input_vectors(weights, x, expected, 'dense')
+    assert (dense_x == 1).all()
+    assert (dense_expected[:, 0] == 1).all() and (dense_expected[:, 1] == -1).all()
+    row_x, row_expected = tm.input_vectors(weights, x, expected, 'single-row')
+    assert row_x[0].tolist() == [1, 1, 1] and not row_x[1:].any()
+    assert row_expected[0].tolist() == [1, -1] and not row_expected[1:].any()
+    same_x, same_expected = tm.input_vectors(weights, x, expected, 'default')
+    assert same_x is x and same_expected is expected
+
+
+def test_density_analysis_uses_input_modes():
+    archive = attribution_archive(shapes=tm.E3_SHAPES, repeats=tm.E3_REPEATS,
+                                  runtimes=tm.E3_RUNTIMES,
+                                  input_modes=tm.E3_INPUT_MODES)
+    capture, before, events = tm.verify_archive(
+        json.loads(json.dumps(archive)), tm.ATTRIBUTION_ARCHIVE_SCHEMA,
+        tm.ATTRIBUTION_SCHEMA)
+    result = tm.analyze_density(capture, before, events)
+    assert result['schema'] == 'freeane-m1-tm-density-analysis-v1'
+    assert len(result['tiles']) == tm.E3_REPEATS * len(tm.E3_INPUT_MODES)
+    assert result['density']['median_final_ticks'] == {
+        'dense': 240, 'single-row': 240}
+    assert result['density']['dense_over_single_row'] == 1
+    assert result['density']['within_bandwidth_band'] is True
+    with pytest.raises(ValueError, match='capture identity'):
+        tm.analyze_attribution(capture, before, events)
+
+
+def test_density_analysis_requires_both_modes():
+    archive = attribution_archive(shapes=tm.E3_SHAPES, repeats=tm.E3_REPEATS,
+                                  runtimes=tm.E3_RUNTIMES,
+                                  input_modes=('dense',))
+    capture, before, events = tm.verify_archive(
+        archive, tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
+    with pytest.raises(ValueError, match='capture identity'):
+        tm.analyze_density(capture, before, events)
 
 
 @pytest.mark.parametrize('shapes, repeats, runtimes, match', [

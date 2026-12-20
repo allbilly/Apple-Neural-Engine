@@ -501,10 +501,11 @@ ticks and ticks per MiB, and checks the frozen 64-72 MiB ranges only on the
 exact shapes they were recorded on. E2 uses the same capture path with
 `SWEEP_SHAPES` edited to the listed shapes. `validate_plan` derives the capped
 tile width from `64 MiB / (2 K)`, so K = 3072 and K = 2048 plans are checked
-against the cap they actually use. E3 needs the input vector varied in the
-capture loop, and E4/E5 need their own call schedules; none of those three is
-implemented. E5 can avoid a new FreeANE build by running separate prepared
-calls, at the cost of extra dispatch overhead that must be reported.
+against the cap they actually use. E3 is wired to `capture-density` and
+`analyze-density`, which report the dense/single-row median ratio and whether
+it stays in the ±3% bandwidth band. E4/E5 need their own call schedules and
+are not implemented. E5 can avoid a new FreeANE build by running separate
+prepared calls, at the cost of extra dispatch overhead that must be reported.
 
 ## Earlier prototype
 

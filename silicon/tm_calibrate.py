@@ -57,6 +57,12 @@ SWEEP_SHAPES = ((8192, 4096), (7680, 4096), (7936, 4096), (8064, 4096),
 SWEEP_RUNTIMES = ('matched-uncapped',)
 SWEEP_MIN_SHAPES = 3
 SWEEP_MAX_WEIGHT_BYTES = 128 * 2**20
+# E3: input density at fixed weights, 72 MiB uncapped.
+INPUT_MODES = ('default', 'dense', 'single-row')
+E3_SHAPES = ((9216, 4096),)
+E3_REPEATS = 8
+E3_RUNTIMES = ('matched-uncapped',)
+E3_INPUT_MODES = ('dense', 'single-row')
 WORKLOAD = (32, 768, 768)
 ROUNDS = 5
 JOBS_PER_PHASE = 3
@@ -511,11 +517,15 @@ def analyze_calibration(capture, before_text, events_text):
 
 def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
                         repeats=ATTRIBUTION_REPEATS, warmups=ATTRIBUTION_WARMUPS,
-                        runtimes=ATTRIBUTION_RUNTIMES):
+                        runtimes=ATTRIBUTION_RUNTIMES,
+                        input_modes=('default',)):
     shapes = tuple(tuple(shape) for shape in shapes)
     runtimes = tuple(runtimes)
+    input_modes = tuple(input_modes)
     require(runtimes and len(set(runtimes)) == len(runtimes) and
             set(runtimes) <= set(RUNTIME_LIBRARIES), 'runtime selection')
+    require(input_modes and len(set(input_modes)) == len(input_modes) and
+            set(input_modes) <= set(INPUT_MODES), 'input mode selection')
     require(capture['schema'] == ATTRIBUTION_SCHEMA and
             capture['driver_build_id'] == T6_BUILD_ID and
             capture['profile_submit'] == 'enabled' and
@@ -524,7 +534,8 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
             isinstance(capture['kernel'], str) and capture['kernel'] and
             capture['shapes'] == [list(shape) for shape in shapes] and
             capture['repeats'] == repeats and
-            capture['warmups'] == warmups,
+            capture['warmups'] == warmups and
+            tuple(capture.get('input_modes', ('default',))) == input_modes,
             'capture identity')
     require(set(capture['libraries']) == set(runtimes), 'runtime set')
     for label in runtimes:
@@ -534,28 +545,32 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
     jobs = parse_records(events_text)
     cases = sorted(capture['cases'], key=lambda case: case['call']['host_start_ns'])
     expected_order = [
-        (n, k, label, iteration)
+        (n, k, label, iteration, mode)
         for n, k in shapes
         for iteration in range(repeats)
         for label in (runtimes if iteration % 2 == 0
                       else tuple(reversed(runtimes)))
+        for mode in input_modes
     ]
-    seen = {(case['n'], case['k'], case['runtime'], case['iteration'])
+    seen = {(case['n'], case['k'], case['runtime'], case['iteration'],
+             case.get('input', 'default'))
             for case in cases}
-    expected_cases = {(n, k, label, iteration)
+    expected_cases = {(n, k, label, iteration, mode)
                       for n, k in shapes for label in runtimes
-                      for iteration in range(repeats)}
+                      for iteration in range(repeats) for mode in input_modes}
     require(seen == expected_cases and len(cases) == len(expected_cases),
             'incomplete attribution matrix')
-    require([(case['n'], case['k'], case['runtime'], case['iteration'])
+    require([(case['n'], case['k'], case['runtime'], case['iteration'],
+              case.get('input', 'default'))
              for case in cases] == expected_order, 'attribution case order')
     by_shape = {}
     for case in cases:
         label, n, k = case['runtime'], case['n'], case['k']
+        mode = case.get('input', 'default')
         require(case['storage_MiB'] == 2 * n * k / 2**20 and
                 case['output_verified'] is True and
                 len(case['output_sha256']) == 64, 'case identity')
-        by_shape.setdefault((n, k), set()).add(case['output_sha256'])
+        by_shape.setdefault((n, k, mode), set()).add(case['output_sha256'])
         plan = validate_plan(label, case['plan'], n, k)
         call = case['call']
         require(call['host_start_ns'] <= call['host_end_ns'] and
@@ -566,7 +581,9 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
         for profile in call['profile']:
             check_profile(profile)
     require(all(len(hashes) == 1 for hashes in by_shape.values()) and
-            set(by_shape) == set(shapes), 'inconsistent attribution outputs')
+            set(by_shape) == {(n, k, mode) for n, k in shapes
+                              for mode in input_modes},
+            'inconsistent attribution outputs')
     ordered = []
     for case in cases:
         for tile in range(case['call']['submissions']):
@@ -588,7 +605,8 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
         profile = call['profile'][tile]
         plan_tile = case['plan']['tiles'][tile]
         rows.append(dict(runtime=case['runtime'], n=case['n'], k=case['k'],
-                         iteration=case['iteration'], tile=tile,
+                         iteration=case['iteration'],
+                         input=case.get('input', 'default'), tile=tile,
                          tile_n=plan_tile['n'],
                          padded_weight_bytes=plan_tile['padded_weight_bytes'],
                          wait_ns=profile['wait_ns'],
@@ -606,7 +624,7 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
     # Shape setup can exceed a wrap at the conservative 10 GHz ceiling.
     # Bound the same clock on the first (single-tile) shape before
     # checking every transition, including the gaps between shapes.
-    count = max(3, repeats * len(runtimes))
+    count = max(3, repeats * len(runtimes) * len(input_modes))
     require(count <= len(jobs), 'clock calibration needs three jobs')
     seed = clock_interval(jobs, list(range(count)))
     clock = clock_interval(jobs, list(range(len(jobs))), math.ceil(seed['max_hz']))
@@ -649,9 +667,12 @@ def analyze_sweep(capture, before_text, events_text):
     require(isinstance(libraries, dict) and libraries, 'sweep runtimes')
     runtimes = tuple(label for label in ATTRIBUTION_RUNTIMES if label in libraries)
     require(set(runtimes) == set(libraries), 'sweep runtimes')
+    input_modes = tuple(capture.get('input_modes', ('default',)))
+    require(input_modes and set(input_modes) <= set(INPUT_MODES), 'sweep input modes')
     result = analyze_attribution(capture, before_text, events_text, shapes=shapes,
                                  repeats=capture['repeats'],
-                                 warmups=capture['warmups'], runtimes=runtimes)
+                                 warmups=capture['warmups'], runtimes=runtimes,
+                                 input_modes=input_modes)
     result['shape_summary'] = shape_summary(result['tiles'])
     result['predictions'] = check_predictions(result['shape_summary'])
     result['schema'] = 'freeane-m1-tm-sweep-analysis-v1'
@@ -662,22 +683,23 @@ def shape_summary(tiles):
     """Median final-interval ticks and cost per MiB for each shape and runtime."""
     calls = {}
     for row in tiles:
-        key = (row['runtime'], row['n'], row['k'], row['iteration'])
+        key = (row['runtime'], row['n'], row['k'], row['iteration'], row['input'])
         call = calls.setdefault(key, dict(ticks=0, bytes=0, tiles=0))
         call['ticks'] += row['final_tick_span']
         call['bytes'] += row['padded_weight_bytes']
         call['tiles'] += 1
     grouped = {}
-    for (label, n, k, _), call in calls.items():
-        grouped.setdefault((label, n, k), []).append(call)
+    for (label, n, k, _, mode), call in calls.items():
+        grouped.setdefault((label, n, k, mode), []).append(call)
     summary = []
-    for (label, n, k), entries in sorted(
-            grouped.items(), key=lambda item: (item[0][0], item[0][1] * item[0][2])):
+    for (label, n, k, mode), entries in sorted(
+            grouped.items(), key=lambda item: (item[0][0], item[0][1] * item[0][2],
+                                               item[0][3])):
         require(len({(e['bytes'], e['tiles']) for e in entries}) == 1,
                 'inconsistent sweep call')
         ticks = median(e['ticks'] for e in entries)
         mib = entries[0]['bytes'] / 2**20
-        summary.append(dict(runtime=label, n=n, k=k, storage_MiB=mib,
+        summary.append(dict(runtime=label, n=n, k=k, input=mode, storage_MiB=mib,
                             tiles=entries[0]['tiles'], median_final_ticks=ticks,
                             ticks_per_MiB=ticks / mib))
     return summary
@@ -698,7 +720,8 @@ def check_predictions(summary):
     for entry in summary:
         key = (entry['n'], entry['k'])
         predicted = FROZEN_PREDICTIONS.get(key)
-        if predicted is None or entry['runtime'] != 'matched-uncapped' or entry['tiles'] != 1:
+        if (predicted is None or entry['runtime'] != 'matched-uncapped' or
+                entry['tiles'] != 1 or entry['input'] != 'default'):
             continue
         lo, hi = predicted
         rows.append(dict(n=entry['n'], k=entry['k'],
@@ -707,6 +730,28 @@ def check_predictions(summary):
                          predicted_ticks=[lo, hi],
                          within_range=lo <= entry['median_final_ticks'] <= hi))
     return rows
+
+
+def density_summary(summary):
+    """Dense versus single-active-row medians at fixed weights (E3)."""
+    by_mode = {entry['input']: entry['median_final_ticks']
+               for entry in summary if entry['runtime'] == E3_RUNTIMES[0]}
+    require(set(by_mode) == set(E3_INPUT_MODES) and
+            all(ticks > 0 for ticks in by_mode.values()), 'density modes')
+    ratio = by_mode['dense'] / by_mode['single-row']
+    return dict(median_final_ticks=by_mode, dense_over_single_row=ratio,
+                within_bandwidth_band=0.97 <= ratio <= 1.03)
+
+
+def analyze_density(capture, before_text, events_text):
+    """Validate E3 and report the input-density ratio."""
+    result = analyze_attribution(capture, before_text, events_text,
+                                 shapes=E3_SHAPES, repeats=E3_REPEATS,
+                                 runtimes=E3_RUNTIMES,
+                                 input_modes=E3_INPUT_MODES)
+    result['density'] = density_summary(shape_summary(result['tiles']))
+    result['schema'] = 'freeane-m1-tm-density-analysis-v1'
+    return result
 
 
 def make_archive(schema, capture, files):
@@ -914,6 +959,22 @@ def capture_calibration():
                         {'before': before_text, 'events': events_text})
 
 
+def input_vectors(weights, x, expected, mode):
+    """Input matrix and expected output for one E3 input mode."""
+    if mode == 'default':
+        return x, expected
+    if mode == 'dense':
+        return np.ones_like(x), np.tile(weights.sum(axis=1, dtype='<f4'),
+                                       (x.shape[0], 1))
+    if mode == 'single-row':
+        row = np.zeros_like(x)
+        row[0] = 1
+        wanted = np.zeros_like(expected)
+        wanted[0] = weights.sum(axis=1, dtype='<f4')
+        return row, wanted
+    raise ValueError(f'unknown input mode {mode!r}')
+
+
 def planned_submissions(label, n, k):
     """Upper bound on submissions for one prepared call of this runtime."""
     if label != 'capped':
@@ -924,12 +985,16 @@ def planned_submissions(label, n, k):
 
 def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
                         warmups=ATTRIBUTION_WARMUPS,
-                        runtimes=ATTRIBUTION_RUNTIMES):
+                        runtimes=ATTRIBUTION_RUNTIMES,
+                        input_modes=('default',)):
     shapes = tuple(tuple(shape) for shape in shapes)
     runtimes = tuple(runtimes)
+    input_modes = tuple(input_modes)
     require(runtimes and len(set(runtimes)) == len(runtimes) and
             set(runtimes) <= set(RUNTIME_LIBRARIES), 'runtime selection')
-    expected_submissions = repeats * sum(
+    require(input_modes and len(set(input_modes)) == len(input_modes) and
+            set(input_modes) <= set(INPUT_MODES), 'input mode selection')
+    expected_submissions = repeats * len(input_modes) * sum(
         planned_submissions(label, n, k) for n, k in shapes for label in runtimes)
     require(expected_submissions <= MAX_RECORDED_JOBS,
             f'ring capacity: {expected_submissions} measured submissions exceed '
@@ -953,6 +1018,7 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
         poll_sleep_us=state['poll_sleep_us'],
         shapes=[list(shape) for shape in shapes],
         repeats=repeats, warmups=warmups,
+        input_modes=list(input_modes),
         libraries={}, cases=[],
     )
     try:
@@ -965,6 +1031,8 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
         report['stats_before'] = STATS.read_text()
         for n, k in shapes:
             weights, x, expected = vectors(n, k)
+            inputs = {mode: input_vectors(weights, x, expected, mode)
+                      for mode in input_modes}
             plans, outputs, infos = {}, {}, {}
             try:
                 for label in runtimes:
@@ -979,27 +1047,29 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
                     for label in order:
                         runtime = instances[label]
                         plan, y = plans[label], outputs[label]
-                        set_profile_events(0)
-                        warm = call_runtime(runtime, plan, x, y, expected)
-                        require(warm['submissions'] == infos[label]['tile_count'],
-                                'warmup submission count')
-                        for profile in warm['profile']:
-                            check_profile(profile)
-                        set_profile_events(1)
-                        call = call_runtime(runtime, plan, x, y, expected)
-                        require(call['submissions'] == infos[label]['tile_count'],
-                                'measured submission count')
-                        for profile in call['profile']:
-                            check_profile(profile)
-                        report['cases'].append(dict(
-                            runtime=label, n=n, k=k, iteration=iteration,
-                            storage_MiB=2 * n * k / 2**20,
-                            plan=dict(infos[label]),
-                            call=call,
-                            warmup_submissions=warm['submissions'],
-                            output_verified=True,
-                            output_sha256=sha256(expected.tobytes()).hexdigest(),
-                        ))
+                        for mode in input_modes:
+                            x, expected = inputs[mode]
+                            set_profile_events(0)
+                            warm = call_runtime(runtime, plan, x, y, expected)
+                            require(warm['submissions'] == infos[label]['tile_count'],
+                                    'warmup submission count')
+                            for profile in warm['profile']:
+                                check_profile(profile)
+                            set_profile_events(1)
+                            call = call_runtime(runtime, plan, x, y, expected)
+                            require(call['submissions'] == infos[label]['tile_count'],
+                                    'measured submission count')
+                            for profile in call['profile']:
+                                check_profile(profile)
+                            report['cases'].append(dict(
+                                runtime=label, n=n, k=k, iteration=iteration,
+                                input=mode, storage_MiB=2 * n * k / 2**20,
+                                plan=dict(infos[label]),
+                                call=call,
+                                warmup_submissions=warm['submissions'],
+                                output_verified=True,
+                                output_sha256=sha256(expected.tobytes()).hexdigest(),
+                            ))
             finally:
                 for label, plan in plans.items():
                     instances[label].free_plan(plan)
@@ -1022,9 +1092,11 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ('capture-calibration', 'capture-attribution', 'capture-sweep'):
+    for name in ('capture-calibration', 'capture-attribution', 'capture-sweep',
+                 'capture-density'):
         commands.add_parser(name)
-    for name in ('analyze-calibration', 'analyze-attribution', 'analyze-sweep'):
+    for name in ('analyze-calibration', 'analyze-attribution', 'analyze-sweep',
+                 'analyze-density'):
         sub = commands.add_parser(name)
         sub.add_argument('archive', type=Path)
     args = parser.parse_args()
@@ -1034,6 +1106,10 @@ def main():
         result = capture_attribution()
     elif args.command == 'capture-sweep':
         result = capture_attribution(shapes=SWEEP_SHAPES, runtimes=SWEEP_RUNTIMES)
+    elif args.command == 'capture-density':
+        result = capture_attribution(shapes=E3_SHAPES, repeats=E3_REPEATS,
+                                     runtimes=E3_RUNTIMES,
+                                     input_modes=E3_INPUT_MODES)
     else:
         archive = json.loads(args.archive.read_text())
         if args.command == 'analyze-calibration':
@@ -1044,6 +1120,10 @@ def main():
             capture, before, events = verify_archive(
                 archive, ATTRIBUTION_ARCHIVE_SCHEMA, ATTRIBUTION_SCHEMA)
             result = analyze_sweep(capture, before, events)
+        elif args.command == 'analyze-density':
+            capture, before, events = verify_archive(
+                archive, ATTRIBUTION_ARCHIVE_SCHEMA, ATTRIBUTION_SCHEMA)
+            result = analyze_density(capture, before, events)
         else:
             capture, before, events = verify_archive(
                 archive, ATTRIBUTION_ARCHIVE_SCHEMA, ATTRIBUTION_SCHEMA)
