@@ -10,7 +10,7 @@ physical M1 submissions, **4,159,344** raw FP16 output words, dual fills
 (`~/ane_driver` `92f1005`). Hardware acquisition for Batches B–D is complete.
 **Numerical replay:** all captured Batch B–D outputs and the 1,500 Whisper
 small normalization rows match. See [replay methods and limits](docs/freeane.md#native-h13-replay-after-physical-capture).
-Next: run `bash silicon/t6_calibrate.sh` once interactively for T6 calibration and matched attribution; keep GGML reductions on CPU.
+Next: identify independent hardware counters for T6; keep GGML reductions on CPU.
 
 ## Scope and rules
 
@@ -48,11 +48,11 @@ Next: run `bash silicon/t6_calibrate.sh` once interactively for T6 calibration a
 | B · T2/T3 reductions | ✅ Bit-exact replay | `m1_reduce_w64.npz`, `m1_reduce_widths.npz`, `m1_reduce_batch_b.npz` (162 graphs). |
 | C · T4 activations | ✅ Bit-exact RTL | `m1_activations_batch_c.npz` (26 graphs, 1,703,936 words). |
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
-| E · T6 internal timing | Evidence pending | Calibrate event timestamps and validate counter sources before collecting new timings. |
+| E · T6 internal timing | Counter sources pending | TM spans measured; independent DMA, compute and stall counters still needed. |
 
-Current archive coverage (`silicon/oracle_rtl_coverage.py`): **56 total** —
+Current archive coverage (`silicon/oracle_rtl_coverage.py`): **58 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
-**1** prefill layout diagnostic and **8** timing. Includes calibration data.
+**1** prefill layout diagnostic and **10** timing. Includes calibration data.
 Tiny and base Whisper replay starts at normalized scratch; small also
 reconstructs the normalized tensor from residual inputs.
 
@@ -97,15 +97,13 @@ whole softmax uses the GPT-2 table.
   with loss counts and Coreglass statistics. [Trial procedure](docs/freeane-driver-scope.md#coreglass-integration-and-bounded-trial).
 - [x] **T6 · First physical trial:** [30 submissions, 165 records, no overwrites](docs/freeane-driver-scope.md#first-physical-tm-trial).
   Both lines support 24 MHz. Baseline restored.
-- [ ] **T6 · Calibration:** validate wrap and suspend behavior, event meaning
-  and recording overhead with repeated interleaved trials. Capture/analysis
-  is prepared in `silicon/tm_calibrate.py` and `silicon/t6_calibrate.sh`;
-  awaiting one operator-run privileged capture.
+- [x] **T6 · Calibration:** [suspend, wrap and five interleaved recording trials](docs/freeane-driver-scope.md#matched-runtime-comparison-and-physical-calibration)
+  passed with 19 recorded jobs and no lost records.
+- [x] **T6 · Matched event spans:** both IRQ lines agreed on 16 jobs.
+  The slowdown appears inside first-to-terminal TM spans above 64 MiB.
 - [ ] **T6 · Attribution:** validate independent DMA traffic, compute activity
   and stall counters before attributing the slowdown to a hardware mechanism.
-  Matched new-runtime capped/uncapped cliffs are archived with actual tile
-  metadata; matched telemetry attribution is prepared in the same capture
-  script. No independent DMA, compute or stall counters exist yet.
+  The precise internal meaning of intermediate TM events remains unresolved.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
 
 ## Offline verification

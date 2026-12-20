@@ -100,6 +100,7 @@ ARCHIVE_GROUPS = {
         'm1_tm_trial.json',
         'm1_tm_cliff_historical.json',
         'm1_tm_cliff_matched.json',
+        'm1_tm_calibration.json', 'm1_tm_attribution.json',
         'm1_latency.csv',
         'm1_driver_timing.csv',
         'm1_weight_split_1.json',

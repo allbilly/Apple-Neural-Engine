@@ -263,7 +263,7 @@ unresolved. Coreglass's 20.6% describes host windows in this short run.
 Neither the event codes nor this fraction identify DMA utilization,
 bank conflicts or the cause of the large-weight slowdown.
 
-### Matched runtime comparison and prepared calibration capture
+### Matched runtime comparison and physical calibration
 
 Two matched cliff archives extend the host-window evidence without claiming
 internal counters. [The matched archive](../silicon/m1_tm_cliff_matched.json)
@@ -274,16 +274,15 @@ retains the earlier comparison against old runtime `2fb6952`. All calls
 verified exact outputs; each archive records actual tile metadata,
 submission counts and per-submission driver stages. Matched median totals
 were 2107.18 vs 2062.04 µs, 2482.72 vs 3371.57 µs and 2577.45 vs 4814.36 µs
-(capped uncapped-over-capped ratios 1.022, 0.736, 0.535). The historical
+(capped/uncapped ratios 1.022, 0.736, 0.535). The historical
 0.487/0.430/0.378 ratios are confounded by runtime revisions and extra
 host time outside submission wait (about 2.27 ms at 64 MiB: old uncapped
 total 4332.99 versus new uncapped control 2062.04 µs at nearly equal wait
 medians). The matched comparison isolates the tile-cap cliff and removes
 that confound.
 
-`silicon/tm_calibrate.py` and `silicon/t6_calibrate.sh` prepare one
-operator-run capture that restores unit `92f1005` on exit and restores the
-original runtime-PM control. Run `bash silicon/t6_calibrate.sh` in an
+`silicon/t6_calibrate.sh` restores baseline `92f1005` on exit and restores the
+original runtime-PM control. To repeat, run `bash silicon/t6_calibrate.sh` in an
 interactive terminal on the idle host. After loading trial `c1af35e...`,
 it executes two unrecorded warmups and five alternating off/on rounds of
 three `(32,768,768)` submissions each, then brackets a 6 s idle gap
@@ -297,11 +296,40 @@ cliff shapes, leaving warmups unrecorded and recording 16 measured jobs
 in the 256-record ring. Analysis validates complete snapshots, exact
 archive digests, paired recording overhead, fitted clock intervals from
 short jobs and gap wrap counts; it reports discontinuities rather than
-repairing them. A capture has not yet run because module replacement
-requires the operator's sudo password. The loaded module remains baseline
-`92f1005` (build ID `46e9cc2b70e1c4949554e69d556865e735bd5482`). The TM
-stream still supplies no independent DMA-transfer, compute-activity or
-stall counter; those questions remain open.
+repairing them. The baseline build ID was verified after capture.
+
+The [calibration](../silicon/m1_tm_calibration.json) recorded 209 records
+without loss. Both IRQ lines agreed on the first and terminal ticks for all
+19 jobs. The 15 short jobs bounded the clock at 23.989447–24.011267 MHz.
+All four checks per gap were consistent with continuous ticks: zero extra
+32-bit periods during suspend and one during the active gap. The median
+paired change in blocking time with recording enabled was −0.125 µs
+(rounds ranged from −7.542 to +5.416 µs). Five rounds show no consistent
+direction for this effect.
+
+The [attribution capture](../silicon/m1_tm_attribution.json) recorded 176
+records without loss and both lines agreed for all 16 jobs. Shape setup
+took up to 430 ms, longer than a 32-bit period at the conservative 10 GHz
+ceiling. Assuming a stable clock, the first four 64 MiB jobs bound its
+upper rate to 24.005655 MHz (rounded up). Rechecking all 16 jobs with
+that ceiling gives 24.000476–24.000618 MHz relative to host time, within
+the calibration interval but slightly above nominal 24 MHz.
+
+| MiB | Capped ticks, two calls | Uncapped ticks, two calls |
+| ---: | ---: | ---: |
+| 64 | 37076, 36884 | 37067, 37063 |
+| 68 | 40506, 40473 | 64876, 65204 |
+| 72 | 43101, 42821 | 98758, 98030 |
+
+Each entry sums first-to-terminal TM spans across the call's tiles,
+excluding time between submissions. The slowdown above 64 MiB appears
+inside these spans. Independent DMA, compute and stall counters would be
+needed to identify its cause.
+
+```sh
+.venv/bin/python -m silicon.tm_calibrate analyze-calibration silicon/m1_tm_calibration.json
+.venv/bin/python -m silicon.tm_calibrate analyze-attribution silicon/m1_tm_attribution.json
+```
 
 ## Earlier prototype
 

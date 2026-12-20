@@ -500,7 +500,13 @@ def analyze_attribution(capture, before_text, events_text):
     require(stats_before['in_flight'] == stats_after['in_flight'] == 0 and
             stats_after['jobs'] - stats_before['jobs'] == expected_jobs,
             'attribution stats delta')
-    clock = clock_interval(jobs, list(range(len(jobs))))
+    # Shape setup can exceed a wrap at the conservative 10 GHz ceiling.
+    # Bound the same clock on the first (single-tile) shape before
+    # checking every transition, including the gaps between shapes.
+    count = ATTRIBUTION_REPEATS * len(ATTRIBUTION_RUNTIMES)
+    seed = clock_interval(jobs, list(range(count)))
+    clock = clock_interval(jobs, list(range(len(jobs))), math.ceil(seed['max_hz']))
+    clock['initial_interval'] = seed
     summaries = []
     for case in cases:
         summaries.append(dict(runtime=case['runtime'], n=case['n'], k=case['k'],

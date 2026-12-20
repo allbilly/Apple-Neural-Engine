@@ -1,6 +1,7 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
+from pathlib import Path
 
 import pytest
 
@@ -205,6 +206,23 @@ def test_calibration_archive_round_trip():
     assert wrap['wraps'] == [1]
     assert wrap['host_min_ns'] >= tm.GAP_NS
     assert 'stats_before' not in wrap['capture_state']
+
+
+def test_physical_capture_across_long_shape_setup():
+    root = Path(tm.__file__).parent
+    cal = tm.analyze_calibration(*tm.verify_archive(
+        json.loads((root / 'm1_tm_calibration.json').read_text()),
+        tm.CALIBRATION_ARCHIVE_SCHEMA, tm.CALIBRATION_SCHEMA))
+    assert cal['gaps']['suspend']['wraps'] == [0]
+    assert cal['gaps']['wrap']['wraps'] == [1]
+    result = tm.analyze_attribution(*tm.verify_archive(
+        json.loads((root / 'm1_tm_attribution.json').read_text()),
+        tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    assert result['lines_agree'] == {'first': 16, 'terminal': 16}
+    clock = result['clock']
+    assert clock['initial_interval']['ranges'][0]['samples'] == 4
+    assert all(r['samples'] == 16 for r in clock['ranges'])
+    assert cal['clock']['min_hz'] <= clock['min_hz'] <= clock['max_hz'] <= cal['clock']['max_hz']
 
 
 def test_attribution_archive_round_trip():
