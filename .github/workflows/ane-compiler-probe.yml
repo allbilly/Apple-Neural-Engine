@@ -25,10 +25,108 @@ jobs:
       - name: Dump stats-related ANECompiler strings
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p build
-          python3 silicon/probe_ane_compiler.py | tee build/probe.txt
+          rm -f build/probe.txt
+          # Ventura+ keeps the split cache here; /System/Cryptexes/OS is equivalent.
+          cache=
+          for candidate in \
+            /System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld/dyld_shared_cache_arm64e \
+            /System/Cryptexes/OS/System/Library/dyld/dyld_shared_cache_arm64e \
+            /System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld/dyld_shared_cache_arm64e* \
+            /System/Cryptexes/OS/System/Library/dyld/dyld_shared_cache_arm64e* \
+            /System/Library/dyld/dyld_shared_cache_arm64e* \
+            /System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e*; do
+            if [ -e "$candidate" ]; then cache=$candidate; break; fi
+          done
+          echo "cache=${cache:-not found}" >&2
+          binary=
+          if command -v ipsw >/dev/null 2>&1 || brew install blacktop/tap/ipsw; then
+            if [ -n "$cache" ] && ipsw dyld extract "$cache" ANECompiler -o build/ane-extract; then
+              binary=$(find build/ane-extract -type f -name 'ANECompiler*' -print -quit)
+            fi
+          fi
+          if [ -n "$binary" ] && strings -a "$binary" > build/ane-strings.txt; then
+            {
+              echo "source=ipsw cache=$cache binary=$binary"
+              grep -Ei 'enable-summary-performance-stats|Summary|StatsMask|PerfStats|PerfCtr|initStatsBufferSection|stats-descriptor' build/ane-strings.txt || true
+            } | tee build/probe.txt
+          else
+            echo "ipsw extraction unavailable; falling back to the dyld cache scan" >&2
+            python3 silicon/probe_ane_compiler.py | tee -a build/probe.txt
+          fi
           test -s build/probe.txt
+      - name: Probe the runner kernelcache for H13 ANE counter symbols
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          # Best effort only: every command is tolerant and the step ends on a
+          # successful echo, so a missing kernelcache or kext cannot fail the job.
+          set -uo pipefail
+          mkdir -p build
+          echo '=== kernelcache probe ===' | tee -a build/probe.txt || true
+          uname -m | tee -a build/probe.txt || true
+          sysctl -n machdep.cpu.brand_string 2>&1 | tee -a build/probe.txt || true
+          sysctl -n hw.model 2>&1 | tee -a build/probe.txt || true
+          ls -l /System/Library/Kernels/ 2>&1 | tee -a build/probe.txt || true
+          kernel=
+          for candidate in /System/Library/Kernels/kernel.release.* /System/Library/Kernels/kernel*; do
+            if [ -f "$candidate" ]; then kernel=$candidate; break; fi
+          done
+          echo "kernelcache=${kernel:-not found}" | tee -a build/probe.txt || true
+          ipsw kernel --help 2>&1 | tee -a build/probe.txt || true
+          if [ -n "$kernel" ]; then
+            ipsw kernel extract "$kernel" AppleH11ANEInterface -o build/kext 2>&1 | tee -a build/probe.txt || true
+          fi
+          kext=$(find build/kext -type f -iname '*AppleH11ANEInterface*' -print -quit 2>/dev/null || true)
+          if [ -z "$kext" ] && [ -n "$kernel" ]; then
+            {
+              python3 - "$kernel" <<'PY'
+          import struct
+          import sys
+          from pathlib import Path
+
+          data = Path(sys.argv[1]).read_bytes()
+          magic, _, _, _, ncmds, _, _, _ = struct.unpack_from('<8I', data)
+          print(f'kernelcache_magic=0x{magic:08x} bytes={len(data)}')
+          if magic != 0xcafef00d:
+              raise SystemExit('not an MH_FILESET')
+          cursor = 32
+          entries = []
+          for _ in range(ncmds):
+              cmd, size = struct.unpack_from('<2I', data, cursor)
+              if size < 8:
+                  raise SystemExit('bad load command size')
+              if cmd == 0x35 and size >= 32:
+                  _, _, _, fileoff, nameoff, _ = struct.unpack_from('<2IQQII', data, cursor)
+                  end_name = data.find(b'\0', cursor + nameoff)
+                  name = data[cursor + nameoff:end_name].decode('ascii', 'replace')
+                  entries.append((name, fileoff))
+              cursor += size
+          entries.sort(key=lambda item: item[1])
+          for index, (name, fileoff) in enumerate(entries):
+              print(f'fileset_entry[{index}] {name} fileoff=0x{fileoff:x}')
+          for index, (name, fileoff) in enumerate(entries):
+              if 'AppleH11ANEInterface' not in name:
+                  continue
+              end = entries[index+1][1] if index+1 < len(entries) else len(data)
+              out = Path('build/kext')
+              out.mkdir(parents=True, exist_ok=True)
+              (out/'AppleH11ANEInterface').write_bytes(data[fileoff:end])
+              print(f'carved {name} 0x{fileoff:x}..0x{end:x} -> {out/"AppleH11ANEInterface"} ({end-fileoff} bytes)')
+              break
+          else:
+              print('AppleH11ANEInterface not found in fileset entries')
+          PY
+            } 2>&1 | tee -a build/probe.txt || true
+            kext=$(find build/kext -type f -name AppleH11ANEInterface -print -quit 2>/dev/null || true)
+          fi
+          echo "kext=${kext:-not found}" | tee -a build/probe.txt || true
+          if [ -n "$kext" ]; then
+            nm -a "$kext" 2>&1 | grep -Ei 'ANEH13_PerfCtr|PerfCtrConfig|initStatsBufferSection|StartPerformanceCounters|ReadPerformanceCounters|statsMask|__debug_info' | tee -a build/probe.txt || true
+            strings -a "$kext" 2>&1 | grep -Ei 'ANEH13_PerfCtr|PerfCtrConfig|initStatsBufferSection|StartPerformanceCounters|ReadPerformanceCounters|statsMask|__debug_info' | tee -a build/probe.txt || true
+          fi
+          echo '=== kernelcache probe done ===' | tee -a build/probe.txt || true
       - uses: actions/upload-artifact@v4
         with:
           name: ane-compiler-probe-${{ matrix.os }}
