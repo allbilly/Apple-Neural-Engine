@@ -10,8 +10,11 @@ physical M1 submissions, **4,159,344** raw FP16 output words, dual fills
 (`~/ane_driver` `92f1005`). Hardware acquisition for Batches B–D is complete.
 **Numerical replay:** all captured Batch B–D outputs and the 1,500 Whisper
 small normalization rows match. See [replay methods and limits](docs/freeane.md#native-h13-replay-after-physical-capture).
-Next: T6 hardware attribution is blocked pending a validated independent
-base-M1 counter source; keep GGML reductions on CPU.
+**Open:** T6 timing evidence is complete and Apple's compiler now emits the H13
+debug section (`0f6a4a1`), but no validated independent counter source reaches
+the ANE from Linux; GGML reductions stay on CPU. Hosted macOS compiler work is
+listed below, ANE execution on macOS is in [macos-run.md](macos-run.md), and
+FPGA work stays on `feat/fpga`.
 
 ## Scope and rules
 
@@ -26,7 +29,8 @@ base-M1 counter source; keep GGML reductions on CPU.
   before viewing holdouts. Label compiler reports, simulations, physical
   measurements, and hypotheses distinctly.
 - Use GitHub Actions for Apple's compiler (macOS 26 default); run Verilator
-  and oracle tests locally.
+  and oracle tests locally. Compiler-only and runtime-macOS steps are listed in
+  [macos-run.md](macos-run.md).
 - Keep standalone ANEC allowlist empty (`anec_compat.QUALIFIED == ()`);
   Apple HWX captures ran via `silicon/h13_capture.py` on the confined driver.
 
@@ -39,7 +43,7 @@ base-M1 counter source; keep GGML reductions on CPU.
 | T3 | Which reduction arithmetic generalizes? | ✅ Captured schedules exact | Two measured 32-lane trees, octet tails and separate patch merges. |
 | T4 | How do standalone and fused activations differ? | ✅ Bit-exact RTL | All six ops and both controls pass; fused equals `A(M(x))`. |
 | T5 | How do RMSNorm, LayerNorm, and softmax round? | ✅ Captured graphs exact | Fused gain calibration, graph-specific reciprocals and input-only Whisper small. |
-| T6 | Which internal events explain the bandwidth drop above 64 MiB? | TM spans measured; attribution blocked | 24 MHz fits both lines; the slowdown lies inside first-to-terminal spans above 64 MiB. No validated DMA, compute or stall counter source; intermediate codes unresolved. |
+| T6 | Which internal events explain the bandwidth drop above 64 MiB? | TM spans measured; debug HWX confirmed; attribution blocked | 24 MHz fits both lines; the slowdown lies inside first-to-terminal spans above 64 MiB. No validated DMA, compute or stall counter source; the compiler debug section is no longer the blocker. |
 
 ## Oracle batches
 
@@ -49,7 +53,7 @@ base-M1 counter source; keep GGML reductions on CPU.
 | B · T2/T3 reductions | ✅ Bit-exact replay | `m1_reduce_w64.npz`, `m1_reduce_widths.npz`, `m1_reduce_batch_b.npz` (162 graphs). |
 | C · T4 activations | ✅ Bit-exact RTL | `m1_activations_batch_c.npz` (26 graphs, 1,703,936 words). |
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
-| E · T6 internal timing | Blocked on hardware counters | TM spans measured; no validated independent DMA, compute or stall counter source on base M1. |
+| E · T6 internal timing | Blocked on hardware counters | TM spans measured; `0f6a4a1` emits `__DEBUG,__debug_info` (2,232 bytes, +16 KiB); no validated independent DMA, compute or stall counter source on base M1. |
 
 Current archive coverage (`silicon/oracle_rtl_coverage.py`): **71 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
@@ -87,6 +91,47 @@ whole softmax uses the GPT-2 table.
   Native FP16 differs from CPU on two cancellation rows and its ioctl alone
   costs more than CPU graph execution. Leave offload disabled.
 
+### macOS compiler experiments (hosted CI; no ANE)
+
+The [H13 stats probe](silicon/h13_stats_probe.py) at `0f6a4a1` confirmed that
+`CompileANEProgramForDebugging=YES` in the flags dictionary adds
+`__DEBUG,__debug_info` to the H13 HWX: the width-64 sum grew 49,152 → 65,536
+bytes, with a 2,232-byte debug section at offset 16,384 and no other section
+changed (both images decode as one program and one task, zero decode errors).
+The first run at `67a90bd` emitted nothing because the keys were in the I/O
+dictionary. The 16 KiB growth matches the public report that the debug flag
+grows an H13 program by one page.
+
+- [ ] Summary-stats matrix: the option probe recovered
+  `enable-summary-performance-stats`/`EnableSummaryPerformanceStats` from
+  ANECompiler on macOS 15 and 26. Add `EnableSummaryPerformanceStats` to the
+  flags dictionary and run default / debug / summary / debug+summary. Record
+  for each: HWX size, section table, debug-section size and hash, decode errors.
+- [ ] Archive both HWX images (not just the section table) in the CI artifact
+  so the debug payload can be parsed offline.
+- [ ] Parse `__DEBUG,__debug_info`: header, record count, record types,
+  strings and any counter descriptors. Compare against the 24-counter list in
+  the ANE-REFERENCE gist.
+- [ ] If two runs of the same request return identical debug payloads, repeat
+  with a per-trial MIL salt to rule out the ANECompiler cache.
+- [ ] Dump ANECompiler strings around `EnableSummaryPerformanceStats` to find
+  sibling keys and the `h13g` options-plist structure.
+- [ ] Compare macOS 15 and 26 payloads for the same graph (compiler drift).
+- [ ] Kernel extension: the option probe at `0f6a4a1` found no `MH_FILESET` in
+  the runner kernelcache. The old inline parser compared the Mach-O magic
+  against `0xcafef00d`; `MH_FILESET` is a file type (`0xc`) and the magic is
+  `0xfeedfacf`. The probe now uses
+  [silicon/kernelcache_ane.py](silicon/kernelcache_ane.py), which checks the
+  file type, prefers `kernel.release.t8103` and searches
+  `/System/Library/KernelCollections/*.kc`. Run it where a T8103 kernel
+  collection exists, archive `AppleH11ANEInterface`, and dump
+  `ANEH13_PerfCtr`, `initStatsBufferSection`, `StartPerformanceCounters`,
+  `ReadPerformanceCounters`, `statsMask` and `__debug_info`.
+
+Public workflow artifacts can be fetched without a token through
+`https://nightly.link/allbilly/Apple-Neural-Engine/actions/artifacts/<id>.zip`;
+verify the SHA-256 against the GitHub artifact `digest` before use.
+
 ### Independent hardware work
 - [x] **T6 · Mitigation:** [FreeANE caps padded FP16 weight tiles at 64 MiB](https://github.com/allbilly/freeane/commit/1f6a92b).
   [Independent split tests](docs/freeane.md#large-weight-buffers-on-base-m1) confirm the benefit above the threshold.
@@ -102,6 +147,12 @@ whole softmax uses the GPT-2 table.
   passed with 19 recorded jobs and no lost records.
 - [x] **T6 · Matched event spans:** both IRQ lines agreed on 16 jobs.
   The slowdown appears inside first-to-terminal TM spans above 64 MiB.
+- [ ] **T6 · Interleaved repeat:** one repeat of the interleaved E1 sweep is
+  captured (`silicon/m1_tm_sweep_interleaved.json`). A second repeat needs a
+  privileged reload: `sudo -n` reports "a password is required" and
+  `/sys/kernel/debug` is root-only. With sudo, capture and analyze with
+  `capture-sweep --interleaved --repeats 2` and `analyze-sweep`
+  (`silicon.tm_calibrate`), archiving the JSON.
 - [ ] **T6 · Attribution:** the final TM interval carries most of each span
   (over 99% for 64–72 MiB tiles, over 90% for 4–8 MiB remainder tiles) and its
   cost per MiB is flat to 64 MiB (573–590 ticks) then rises (951–956 at
@@ -131,11 +182,16 @@ whole softmax uses the GPT-2 table.
   64 MiB factorizations within 4%; 72 MiB split 2.2× cheaper; density ratio
   0.996). The TM reuse and composition captures agree: alternating buffers show
   no on-device penalty (ratio 0.996) and 72 MiB split three ways costs
-  0.430–0.441 of one tile, additive per part. The interleaved E1 sweep is
-  captured at one repeat; two repeats still needs splitting across module
-  loads. Hardware-counter attribution stays blocked: the ANE counter block
-  exists but is gated behind a stats-descriptor section and macOS `aned`, with
-  no reachable independent source from Linux. Resume it only with one.
+  0.430–0.441 of one tile, additive per part.
+  Hardware-counter attribution stays blocked: the ANE counter block exists but
+  is gated behind a stats-descriptor section and macOS `aned`, with no
+  reachable independent source from Linux. The compiler-side prerequisite is
+  now confirmed: at `0f6a4a1` the debug compile adds `__DEBUG,__debug_info`
+  (2,232 bytes, +16 KiB; the first run at `67a90bd` emitted none because the
+  flags were in the I/O dictionary), and the option probe recovered
+  `enable-summary-performance-stats`. Remaining compiler steps are under
+  [macOS compiler experiments](#macos-compiler-experiments-hosted-ci-no-ane);
+  runtime steps are in [macos-run.md](macos-run.md).
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
 
 ## Offline verification

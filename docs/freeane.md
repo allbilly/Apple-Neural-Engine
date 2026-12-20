@@ -984,6 +984,41 @@ On Asahi, `allbilly/mil-hwx-compiler` at `87e8db1` reported
 records this as missing local coverage and still tests Apple's compiler.
 The reconstruction below uses a different compiler revision.
 
+#### H13 stats-descriptor probe
+
+The [stats probe](../silicon/h13_stats_probe.py) compiles
+`reduce_probe_sum_ax3_1x1x1x64` twice through the
+[bridge](../silicon/h13_bridge.mm), the second time with
+`CompileANEProgramForDebugging=YES` and `DebugMask=0x7fffffff`, then walks the
+HWX `LC_SEGMENT_64` section records for `__DEBUG,__debug_info`, the section
+the runtime's stats-buffer sizing reads. It writes `stats_probe.json` and
+fails only if the debug compile itself fails. No HWX is loaded into a device.
+
+The first run (`67a90bd`, macOS 26.7.3, ANECompiler 9.510.0) exited 0 in both
+modes but emitted no `__DEBUG,__debug_info`. Both images were 49,152 bytes
+with identical section tables (`__FVMLIB,__const` 128, `__FVMLIB,__data` 64,
+`__TEXT,__text` 504, `__TEXT,__const` 16,384), no added or removed sections and
+`hwx_size_delta: 0`; only the full-image SHA-256s differed. Those two keys were
+in the I/O dictionary rather than the compiler flags dictionary.
+
+`0f6a4a1` moves them. The rerun (macOS 26.7.3, ANECompiler 9.510.0) exited 0
+in both modes: default 49,152 bytes, debug 65,536 bytes,
+`hwx_size_delta: 16,384`, with `__DEBUG,__debug_info` added as a 2,232-byte
+section at offset 16,384 and no other section changed. Both images decode as
+one program and one task with zero decode errors. The 16 KiB growth matches
+the public report that `CompileANEProgramForDebugging=YES` grows an H13
+program by one page. ANECompiler caches compiled programs, so a payload that
+is bit-identical across runs should be repeated with a per-trial MIL salt.
+
+The option probe separately recovered `enable-summary-performance-stats` and
+`EnableSummaryPerformanceStats` from ANECompiler on both macOS 15 and 26.
+Testing that option, preserving the HWX images and parsing the debug payload
+are tracked in
+[todo.md](../todo.md#macos-compiler-experiments-hosted-ci-no-ane); runtime
+steps are in [macos-run.md](../macos-run.md). Even the confirmed debug
+section satisfies only the compiler prerequisite: a non-zero stats mask, a
+mapped stats buffer and a driver path are still required.
+
 #### H13 compiler probe audit
 
 ```sh

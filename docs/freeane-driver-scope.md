@@ -207,23 +207,46 @@ any way to arm the block from our stack. The compiled program needs a
 stats-descriptor section that our compiler does not emit; `aned` zeroes the
 mask for third-party clients, and forcing a non-zero mask makes the program
 load fail. Apple's compiler does expose a related switch: our HWX samples
-embed `--enable-summary-performance-stats=false`, and one macOS-26 sample
-carries `__DEBUG/__debug_info`; FreeANE's compiler source emits no stats
-section. The option key that flips that flag is not public. What public
-sources do give is the runtime mask key `kANEFPerformanceStatsMask` (with
-`_ANEPerformanceStats driverMaskForANEFMask:` mapping 0→0, 1→1, 2→4, 4→8,
-8→2 and anything above 0xF→0) and the compiler options channel
+embed `--enable-summary-performance-stats=false`, and the option probe
+recovered its key as `EnableSummaryPerformanceStats` from ANECompiler on
+macOS 15 and 26. FreeANE's compiler source emits no stats section. What
+public sources do give is the runtime mask key `kANEFPerformanceStatsMask`
+(with `_ANEPerformanceStats driverMaskForANEFMask:` mapping 0→0, 1→1, 2→4,
+4→8, 8→2 and anything above 0xF→0) and the compiler options channel
 (`optionsPlist:`, a two-level plist keyed by `h13g`, or
 `ANECCreateCompilerOptionsCFString`). The macOS CI job (`h13-compiler.yml`)
-could dump ANECompiler's strings for a stats/summary key and test candidates,
-but has no ANE to run or arm them. Community reports in `maderix/ANE`
+can test the recovered option, but has no ANE to run or arm it. Community
+reports in `maderix/ANE`
 [issue #57](https://github.com/maderix/ANE/issues/57) confirm that the
 `ANECCompile` flags dictionary is the channel that works (`optionsPlist` has
 no effect) and that ~220 option names can be recovered from the framework's
 strings; [PR #2](https://github.com/maderix/ANE/pull/2) confirms the macOS
 arming surface is `_ANEModel.perfStatsMask` feeding `_ANEPerformanceStats`.
-Neither gives a Linux path or the stats-descriptor option key. The readable
-whole-engine channels are aggregate, not
+Neither gives a Linux path, and neither shows how to arm the mask from Linux.
+
+We acted on the compiler half: `silicon/h13_stats_probe.py` compiles the
+width-64 sum twice through the bridge, once with
+`CompileANEProgramForDebugging=YES` and `DebugMask=0x7fffffff`, and diffs the
+HWX `LC_SEGMENT_64` section tables. The first hosted run (`67a90bd`, macOS
+26.7.3, ANECompiler 9.510.0) exited 0 in both modes but emitted no
+`__DEBUG,__debug_info`. Both images were 49,152 bytes with identical sections
+(128 const, 64 data, 504 text, 16,384 const), no added or removed sections and
+`hwx_size_delta: 0`, although the full-image SHA-256s differed. Those two keys
+had been placed in the I/O dictionary. `0f6a4a1` moves them into the flags
+dictionary, and the rerun now emits `__DEBUG,__debug_info`: the width-64 sum
+grew 49,152 → 65,536 bytes (+16,384), with a 2,232-byte debug section at
+offset 16,384 and every other section unchanged. Both images decode as one
+program and one task with zero decode errors. The option probe also recovered
+`enable-summary-performance-stats`/`EnableSummaryPerformanceStats` from
+ANECompiler on macOS 15 and 26. The gist warns that ANECompiler caches
+compiled programs, so a bit-identical payload across runs should be repeated
+with a per-trial MIL salt. Even the confirmed debug section satisfies only the
+compiler prerequisite: nothing here arms a stats mask or maps a stats buffer;
+compiler next steps are in
+[todo.md](../todo.md#macos-compiler-experiments-hosted-ci-no-ane) and runtime
+steps in [macos-run.md](../macos-run.md).
+
+The readable whole-engine channels are aggregate, not
 per-descriptor; [freedomtan's
 ane_pmu_profiler](https://github.com/freedomtan/ane_pmu_profiler) reaches the
 29-register PMU on macOS through `aned` and CoreML. [m1n1's
@@ -243,6 +266,11 @@ accessible counter path with documented semantics is a macOS boot on the same
 M1: IOReport whole-engine DRAM byte counters around a CoreML workload could
 test whether above-cap work re-reads weights, but they cannot bracket our
 Linux submissions and need a separate measurement session.
+
+A survey of public Linux ANE drivers (`eiln/ane`, `hitori-chan/libane`,
+`awesome-os/omarchy-ane`) found no stats-mask or stats-buffer interface;
+`omarchy-ane` exposes only PMU power-state addresses, and those are for
+T6022/T8112.
 
 The ANE-REFERENCE gist adds the only public identification of the stats
 section: `initStatsBufferSection` sizes the buffer from
