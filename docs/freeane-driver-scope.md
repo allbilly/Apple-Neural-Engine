@@ -565,7 +565,9 @@ two prepared calls of identical shape and geometry.
 **E5, split composition at fixed total (needs a runtime build):** 72 MiB as
 64 + 8 (existing), 36 + 36 and 4 × 18. H1 predicts every split total close to
 the sum of the linear per-tile costs; H2 predicts all equal to the single-tile
-time. The 36 MiB cap requires a FreeANE build that is not present locally.
+time. The 36 MiB cap requires a FreeANE build that is not present locally;
+the implemented capture runs separate prepared calls instead, so dispatch
+overhead is part of each split total.
 
 Frozen predictions from the existing archives, in final-interval ticks at
 24 MHz: 4 MiB 2,492–2,505; 8 MiB 4,817–4,836; 64 MiB 36,672–37,777; 68 MiB
@@ -622,9 +624,12 @@ K = 3072 it plans 10912+352 and 10912+1376 columns (63.94 MiB tiles) instead
 of 8192+columns, while K = 4096 plans 8192+512. E3 is wired to
 `capture-density` and
 `analyze-density`, which report the dense/single-row median ratio and whether
-it stays in the ±3% bandwidth band. E4/E5 need their own call schedules and
-are not implemented. E5 can avoid a new FreeANE build by running separate
-prepared calls, at the cost of extra dispatch overhead that must be reported.
+it stays in the ±3% bandwidth band. E4 and E5 are wired to
+`capture-reuse`/`capture-composition` (and `--reuse`/`--composition` in the
+wrapper): E4 records 11 repeats of each buffer schedule and E5 two repeats of
+the four split configurations, both within the 23-submission ring. E5 uses
+separate prepared calls rather than a capped build, so dispatch overhead is
+included in its totals.
 
 ## Earlier prototype
 

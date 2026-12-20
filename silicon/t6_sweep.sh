@@ -11,22 +11,35 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 [[ $EUID != 0 && $(uname -r) == 7.1.13+ ]]
-density=0
-if [[ ${1:-} == --density ]]; then
-    density=1
-    shift
-fi
-if (( density )); then
-    cmd=capture-density
-    analyze=analyze-density
-    name=density
-    extra=()
-else
-    cmd=capture-sweep
-    analyze=analyze-sweep
-    name=sweep
-    extra=("$@")
-fi
+mode=sweep
+case ${1:-} in
+    --density) mode=density; shift ;;
+    --reuse) mode=reuse; shift ;;
+    --composition) mode=composition; shift ;;
+esac
+case $mode in
+    sweep)
+        cmd=capture-sweep
+        analyze=analyze-sweep
+        extra=("$@")
+        ;;
+    density)
+        cmd=capture-density
+        analyze=analyze-density
+        extra=()
+        ;;
+    reuse)
+        cmd=capture-reuse
+        analyze=analyze-reuse
+        extra=()
+        ;;
+    composition)
+        cmd=capture-composition
+        analyze=analyze-composition
+        extra=()
+        ;;
+esac
+name=$mode
 base="$HOME/ane_driver/ane.ko"
 trial="$PWD/build/t6-8626092/ane.ko"
 params=/sys/module/ane/parameters

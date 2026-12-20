@@ -22,11 +22,11 @@ class Ring:
         self.id = 0
         self.records = []
 
-    def add_job(self, base):
+    def add_job(self, base, extra_ns=0):
         self.id += 1
         nid, tasks = 0x40, 4
         first = tick_at(base + 10_000)
-        terminal = tick_at(base + 50_000)
+        terminal = tick_at(base + 50_000 + extra_ns)
         rows = [
             ('B', -1, 0, 0, base + 1_000),
             ('P', -1, 0, 0, base + 5_000),
@@ -197,6 +197,77 @@ def attribution_archive(shapes=tm.SHAPES, repeats=tm.ATTRIBUTION_REPEATS,
         stats_after=stats_text(total_jobs, total_jobs * 12_345),
     )
     return tm.make_archive(tm.ATTRIBUTION_ARCHIVE_SCHEMA, capture,
+                           {'before': empty_ring(), 'events': ring_text(ring.records)})
+
+
+def reuse_archive():
+    ring = Ring()
+    cases = []
+    plan = plan_for('matched-uncapped', *tm.REUSE_SHAPE)
+    for iteration in range(tm.REUSE_REPEATS):
+        order = (('single', 'alternating') if iteration % 2 == 0
+                 else ('alternating', 'single'))
+        for mode in order:
+            ring.ns += 100_000
+            start = ring.ns
+            ring.add_job(start, extra_ns=0 if mode == 'single' else 6_000)
+            end = start + 100_000
+            ring.ns = end + 100_000
+            cases.append(dict(
+                mode=mode, iteration=iteration, warmup_submissions=1,
+                output_sha256='d' * 64,
+                call=dict(run_ns=2000, submissions=1, profile=[profile_record()],
+                          host_start_ns=start, host_end_ns=end)))
+    jobs = len(cases) * 2
+    capture = dict(
+        schema=tm.REUSE_SCHEMA, kernel='test-kernel', device='apple,t8103',
+        driver_build_id=tm.T6_BUILD_ID, profile_submit='enabled', poll_sleep_us=1,
+        shape=list(tm.REUSE_SHAPE), repeats=tm.REUSE_REPEATS,
+        warmups=tm.REUSE_WARMUPS, modes=['single', 'alternating'],
+        library_sha256=tm.RUNTIME_LIBRARIES['matched-uncapped'][1],
+        plan=plan, cases=cases, stats_before=stats_text(0, 0),
+        stats_after=stats_text(jobs, jobs * 12_345))
+    return tm.make_archive(tm.REUSE_ARCHIVE_SCHEMA, capture,
+                           {'before': empty_ring(), 'events': ring_text(ring.records)})
+
+
+def composition_extras():
+    return {'whole': (20_000,), '64+8': (8_000, 1_000),
+            '36+36': (6_000, 6_000), '4x18': (2_000,) * 4}
+
+
+def composition_archive():
+    ring = Ring()
+    cases = []
+    extras = composition_extras()
+    for iteration in range(tm.COMPOSITION_REPEATS):
+        rotation = iteration % len(tm.COMPOSITION_CONFIGS)
+        order = tm.COMPOSITION_CONFIGS[rotation:] + tm.COMPOSITION_CONFIGS[:rotation]
+        for name, widths in order:
+            for part, width in enumerate(widths):
+                ring.ns += 100_000
+                start = ring.ns
+                ring.add_job(start, extra_ns=extras[name][part])
+                end = start + 100_000
+                ring.ns = end + 100_000
+                cases.append(dict(
+                    config=name, iteration=iteration, part=part, width=width,
+                    plan=plan_for('matched-uncapped', width, tm.COMPOSITION_SHAPE[1]),
+                    warmup_submissions=1, output_sha256='e' * 64,
+                    call=dict(run_ns=2000, submissions=1,
+                              profile=[profile_record()],
+                              host_start_ns=start, host_end_ns=end)))
+    jobs = len(cases) * 2
+    capture = dict(
+        schema=tm.COMPOSITION_SCHEMA, kernel='test-kernel', device='apple,t8103',
+        driver_build_id=tm.T6_BUILD_ID, profile_submit='enabled', poll_sleep_us=1,
+        shape=list(tm.COMPOSITION_SHAPE), repeats=tm.COMPOSITION_REPEATS,
+        warmups=tm.COMPOSITION_WARMUPS,
+        configs=[[name, list(widths)] for name, widths in tm.COMPOSITION_CONFIGS],
+        library_sha256=tm.RUNTIME_LIBRARIES['matched-uncapped'][1],
+        cases=cases, stats_before=stats_text(0, 0),
+        stats_after=stats_text(jobs, jobs * 12_345))
+    return tm.make_archive(tm.COMPOSITION_ARCHIVE_SCHEMA, capture,
                            {'before': empty_ring(), 'events': ring_text(ring.records)})
 
 
@@ -533,6 +604,34 @@ def test_physical_tm_density_matches_host_timing():
     assert result['jobs'] == 16 and result['stale_records'] == 0
     assert result['density']['within_bandwidth_band'] is True
     assert 0.97 <= result['density']['dense_over_single_row'] <= 1.03
+
+
+def test_reuse_archive_round_trip():
+    capture, before, events = tm.verify_archive(
+        json.loads(json.dumps(reuse_archive())), tm.REUSE_ARCHIVE_SCHEMA,
+        tm.REUSE_SCHEMA)
+    result = tm.analyze_reuse(capture, before, events)
+    assert result['jobs'] == 22
+    assert result['medians_ticks'] == {'single': 240, 'alternating': 384}
+    assert result['ratio_median'] == 384 / 240
+    assert all(row['ratio'] > 1 for row in result['paired'])
+    assert len(result['paired']) == tm.REUSE_REPEATS
+
+
+def test_composition_archive_round_trip():
+    capture, before, events = tm.verify_archive(
+        json.loads(json.dumps(composition_archive())),
+        tm.COMPOSITION_ARCHIVE_SCHEMA, tm.COMPOSITION_SCHEMA)
+    result = tm.analyze_composition(capture, before, events)
+    assert result['jobs'] == 18
+    summary = {row['config']: row for row in result['summary']}
+    assert summary['whole']['median_total_ticks'] == 720
+    assert summary['64+8']['median_total_ticks'] == 696
+    assert summary['36+36']['median_total_ticks'] == 768
+    assert summary['4x18']['median_total_ticks'] == 1152
+    assert summary['whole']['whole_ratio'] == 1
+    assert summary['64+8']['whole_ratio'] < 1 < summary['4x18']['whole_ratio']
+    assert summary['4x18']['per_part_median_ticks'] == [288] * 4
 
 
 def test_parse_records_accepts_pre_push_stale_event():

@@ -63,6 +63,19 @@ E3_SHAPES = ((9216, 4096),)
 E3_REPEATS = 8
 E3_RUNTIMES = ('matched-uncapped',)
 E3_INPUT_MODES = ('dense', 'single-row')
+# E4/E5 TM schedules that fit the 256-record ring: 22 and 18 measured jobs.
+REUSE_SHAPE = (4096, 4096)
+REUSE_REPEATS = 11
+REUSE_WARMUPS = 1
+COMPOSITION_SHAPE = (9216, 4096)
+COMPOSITION_CONFIGS = (('whole', (9216,)), ('64+8', (8192, 1024)),
+                       ('36+36', (4608, 4608)), ('4x18', (2304, 2304, 2304, 2304)))
+COMPOSITION_REPEATS = 2
+COMPOSITION_WARMUPS = 1
+REUSE_SCHEMA = 'freeane-m1-tm-reuse-capture-v1'
+REUSE_ARCHIVE_SCHEMA = 'freeane-m1-tm-reuse-archive-v1'
+COMPOSITION_SCHEMA = 'freeane-m1-tm-composition-capture-v1'
+COMPOSITION_ARCHIVE_SCHEMA = 'freeane-m1-tm-composition-archive-v1'
 WORKLOAD = (32, 768, 768)
 ROUNDS = 5
 JOBS_PER_PHASE = 3
@@ -767,6 +780,304 @@ def analyze_density(capture, before_text, events_text):
     return result
 
 
+def final_tick_span(job):
+    """Ticks in the last line-1 interval, from the final phase to the terminal."""
+    final = [phase for phase in phase_spans(job)[1]
+             if phase['from_info'] == FINAL_PHASE_INFO and
+             phase['to_info'] == TERMINAL_INFO]
+    require(len(final) == 1, 'final phase')
+    return final[0]['tick_span']
+
+
+def capture_identity(capture, schema, shape, repeats, warmups):
+    require(capture['schema'] == schema and
+            capture['driver_build_id'] == T6_BUILD_ID and
+            capture['profile_submit'] == 'enabled' and
+            capture['poll_sleep_us'] == 1 and capture['device'] == 'apple,t8103' and
+            isinstance(capture['kernel'], str) and capture['kernel'] and
+            capture['shape'] == list(shape) and
+            capture['repeats'] == repeats and capture['warmups'] == warmups and
+            capture['library_sha256'] == RUNTIME_LIBRARIES['matched-uncapped'][1],
+            'capture identity')
+
+
+def stats_delta(capture):
+    stats_before, stats_after = (parse_stats(capture['stats_before']),
+                                 parse_stats(capture['stats_after']))
+    expected = sum(case['call']['submissions'] + case['warmup_submissions']
+                   for case in capture['cases'])
+    require(stats_before['in_flight'] == stats_after['in_flight'] == 0 and
+            stats_after['jobs'] - stats_before['jobs'] == expected,
+            'capture stats delta')
+
+
+def analyze_reuse(capture, before_text, events_text):
+    """Validate an E4 reuse capture and pair the two buffer schedules."""
+    capture_identity(capture, REUSE_SCHEMA, REUSE_SHAPE, REUSE_REPEATS, REUSE_WARMUPS)
+    require(capture['modes'] == ['single', 'alternating'], 'capture identity')
+    validate_plan('matched-uncapped', capture['plan'], *REUSE_SHAPE)
+    require(parse_records(before_text) == [], 'ring not empty at start')
+    jobs = parse_records(events_text)
+    cases = sorted(capture['cases'], key=lambda case: case['call']['host_start_ns'])
+    expected = [(iteration, mode) for iteration in range(REUSE_REPEATS)
+                for mode in (('single', 'alternating') if iteration % 2 == 0
+                             else ('alternating', 'single'))]
+    require([(case['iteration'], case['mode']) for case in cases] == expected,
+            'reuse case order')
+    require(len(jobs) == len(cases), 'reuse ring job count')
+    rows = []
+    for case, job in zip(cases, jobs):
+        call = case['call']
+        require(call['host_start_ns'] <= job['b_ns'] <= job['f_ns'] <=
+                call['host_end_ns'], 'ring job outside host call')
+        require(call['submissions'] == 1 == len(call['profile']) and
+                case['warmup_submissions'] == 1 and len(case['output_sha256']) == 64,
+                'reuse call plan mismatch')
+        check_profile(call['profile'][0])
+        rows.append(dict(mode=case['mode'], iteration=case['iteration'],
+                         final_tick_span=final_tick_span(job),
+                         wait_ns=call['profile'][0]['wait_ns'],
+                         blocking_ns=call['profile'][0]['blocking_ns']))
+    stats_delta(capture)
+    clock = clock_interval(jobs, list(range(len(jobs))))
+    by_mode = {mode: [row['final_tick_span'] for row in rows if row['mode'] == mode]
+               for mode in ('single', 'alternating')}
+    paired = []
+    for iteration in range(REUSE_REPEATS):
+        single = next(row['final_tick_span'] for row in rows
+                      if row['iteration'] == iteration and row['mode'] == 'single')
+        alternating = next(row['final_tick_span'] for row in rows
+                           if row['iteration'] == iteration and row['mode'] == 'alternating')
+        paired.append(dict(iteration=iteration, single=single,
+                           alternating=alternating, ratio=alternating/single))
+    return dict(schema='freeane-m1-tm-reuse-analysis-v1', jobs=len(jobs),
+                stale_records=sum(len(job['stale']) for job in jobs),
+                kernel=capture['kernel'], clock=clock,
+                event_lines=event_line_distribution(jobs),
+                medians_ticks={mode: median(values)
+                               for mode, values in by_mode.items()},
+                ratio_median=median(row['ratio'] for row in paired),
+                paired=paired, rows=rows)
+
+
+def analyze_composition(capture, before_text, events_text):
+    """Validate an E5 split-composition capture and compare its totals."""
+    capture_identity(capture, COMPOSITION_SCHEMA, COMPOSITION_SHAPE,
+                     COMPOSITION_REPEATS, COMPOSITION_WARMUPS)
+    configs = tuple((name, tuple(widths)) for name, widths in capture['configs'])
+    require(configs == COMPOSITION_CONFIGS, 'composition configs')
+    require(all(sum(widths) * COMPOSITION_SHAPE[1] * 2 == 72 * 2**20
+                for _, widths in configs), 'composition weight bytes')
+    require(parse_records(before_text) == [], 'ring not empty at start')
+    jobs = parse_records(events_text)
+    cases = sorted(capture['cases'], key=lambda case: case['call']['host_start_ns'])
+    expected = []
+    for iteration in range(COMPOSITION_REPEATS):
+        rotation = iteration % len(configs)
+        for name, widths in configs[rotation:] + configs[:rotation]:
+            for part in range(len(widths)):
+                expected.append((iteration, name, part))
+    require([(case['iteration'], case['config'], case['part'])
+             for case in cases] == expected, 'composition case order')
+    require(len(jobs) == len(cases), 'composition ring job count')
+    rows = []
+    widths_by_config = dict(configs)
+    for case, job in zip(cases, jobs):
+        widths = widths_by_config[case['config']]
+        require(0 <= case['part'] < len(widths) and
+                case['width'] == widths[case['part']], 'composition part identity')
+        call = case['call']
+        require(call['host_start_ns'] <= job['b_ns'] <= job['f_ns'] <=
+                call['host_end_ns'], 'ring job outside host call')
+        require(call['submissions'] == 1 == len(call['profile']) and
+                case['warmup_submissions'] == 1 and len(case['output_sha256']) == 64,
+                'composition call plan mismatch')
+        check_profile(call['profile'][0])
+        rows.append(dict(config=case['config'], iteration=case['iteration'],
+                         part=case['part'], width=case['width'],
+                         final_tick_span=final_tick_span(job),
+                         wait_ns=call['profile'][0]['wait_ns'],
+                         blocking_ns=call['profile'][0]['blocking_ns']))
+    stats_delta(capture)
+    clock = clock_interval(jobs, list(range(len(jobs))))
+    summary = []
+    for name, widths in configs:
+        totals = [sum(row['final_tick_span'] for row in rows
+                      if row['config'] == name and row['iteration'] == iteration)
+                  for iteration in range(COMPOSITION_REPEATS)]
+        per_part = [median(row['final_tick_span'] for row in rows
+                           if row['config'] == name and row['part'] == part)
+                    for part in range(len(widths))]
+        mib = sum(widths) * COMPOSITION_SHAPE[1] * 2 / 2**20
+        summary.append(dict(
+            config=name, widths=list(widths), tiles=len(widths),
+            storage_MiB=mib, median_total_ticks=median(totals),
+            ticks_per_MiB=median(totals) / mib, per_part_median_ticks=per_part))
+    whole = next(row['median_total_ticks'] for row in summary
+                 if row['config'] == 'whole')
+    for row in summary:
+        row['whole_ratio'] = row['median_total_ticks'] / whole
+    return dict(schema='freeane-m1-tm-composition-analysis-v1', jobs=len(jobs),
+                stale_records=sum(len(job['stale']) for job in jobs),
+                kernel=capture['kernel'], clock=clock,
+                event_lines=event_line_distribution(jobs),
+                summary=summary, rows=rows)
+
+
+def capture_reuse():
+    state = host_state(PARAMS)
+    require(state['module_build_id'] == T6_BUILD_ID and
+            state['profile_events_parameter'] and state['ane_stats_attribute'],
+            'telemetry module is not loaded with stats')
+    library, digest = RUNTIME_LIBRARIES['matched-uncapped']
+    path = REPO / library
+    require(file_sha256(path) == digest, 'reuse library hash')
+    original_events = bool_parameter(PARAMS / 'profile_events')
+    runtime = Runtime('reuse', path, PARAMS)
+    runtime.open()
+    plans = []
+    n, k = REUSE_SHAPE
+    report = dict(
+        schema=REUSE_SCHEMA, kernel=platform.release(), device='apple,t8103',
+        driver_build_id=state['module_build_id'], profile_submit=state['profile_submit'],
+        poll_sleep_us=state['poll_sleep_us'], shape=[n, k],
+        repeats=REUSE_REPEATS, warmups=REUSE_WARMUPS,
+        modes=['single', 'alternating'], library_sha256=digest, cases=[])
+    try:
+        set_profile_events(0)
+        before_text = RING.read_text()
+        require(parse_records(before_text) == [], 'ring not empty before capture')
+        report['stats_before'] = STATS.read_text()
+        weights, x, expected = vectors(n, k)
+        infos = []
+        for _ in range(2):
+            plan = runtime.prepare(n, k, weights)
+            plans.append(plan)
+            infos.append(validate_plan(
+                'matched-uncapped', runtime.plan_info(plan, n, k), n, k))
+        del weights
+        require(infos[0] == infos[1], 'inconsistent reuse plans')
+        report['plan'] = dict(infos[0])
+        y = np.empty_like(expected)
+        for iteration in range(REUSE_REPEATS):
+            order = ('single', 'alternating') if iteration % 2 == 0 else (
+                'alternating', 'single')
+            for mode in order:
+                plan = plans[0] if mode == 'single' else plans[iteration % 2]
+                set_profile_events(0)
+                warm = call_runtime(runtime, plan, x, y, expected)
+                require(warm['submissions'] == infos[0]['tile_count'],
+                        'reuse warmup count')
+                for profile in warm['profile']:
+                    check_profile(profile)
+                set_profile_events(1)
+                call = call_runtime(runtime, plan, x, y, expected)
+                require(call['submissions'] == infos[0]['tile_count'],
+                        'reuse submission count')
+                for profile in call['profile']:
+                    check_profile(profile)
+                report['cases'].append(dict(
+                    mode=mode, iteration=iteration, call=call,
+                    warmup_submissions=warm['submissions'],
+                    output_sha256=sha256(expected.tobytes()).hexdigest()))
+        set_profile_events(0)
+        report['stats_after'] = STATS.read_text()
+        events_text = RING.read_text()
+        recorded = sum(case['call']['submissions'] for case in report['cases'])
+        require(recorded <= MAX_RECORDED_JOBS, 'ring capacity exceeded')
+        require(len(parse_records(events_text)) == recorded,
+                'unexpected reuse job count')
+        require(host_state(PARAMS) == state, 'driver state changed during capture')
+    finally:
+        for plan in plans:
+            runtime.free_plan(plan)
+        runtime.close()
+        set_profile_events(original_events)
+    return make_archive(REUSE_ARCHIVE_SCHEMA, report,
+                        {'before': before_text, 'events': events_text})
+
+
+def capture_composition():
+    state = host_state(PARAMS)
+    require(state['module_build_id'] == T6_BUILD_ID and
+            state['profile_events_parameter'] and state['ane_stats_attribute'],
+            'telemetry module is not loaded with stats')
+    library, digest = RUNTIME_LIBRARIES['matched-uncapped']
+    path = REPO / library
+    require(file_sha256(path) == digest, 'composition library hash')
+    original_events = bool_parameter(PARAMS / 'profile_events')
+    runtime = Runtime('composition', path, PARAMS)
+    runtime.open()
+    n, k = COMPOSITION_SHAPE
+    report = dict(
+        schema=COMPOSITION_SCHEMA, kernel=platform.release(), device='apple,t8103',
+        driver_build_id=state['module_build_id'], profile_submit=state['profile_submit'],
+        poll_sleep_us=state['poll_sleep_us'], shape=[n, k],
+        repeats=COMPOSITION_REPEATS, warmups=COMPOSITION_WARMUPS,
+        configs=[[name, list(widths)] for name, widths in COMPOSITION_CONFIGS],
+        library_sha256=digest, cases=[])
+    try:
+        set_profile_events(0)
+        before_text = RING.read_text()
+        require(parse_records(before_text) == [], 'ring not empty before capture')
+        report['stats_before'] = STATS.read_text()
+        weights, x, expected = vectors(n, k)
+        for iteration in range(COMPOSITION_REPEATS):
+            rotation = iteration % len(COMPOSITION_CONFIGS)
+            order = COMPOSITION_CONFIGS[rotation:] + COMPOSITION_CONFIGS[:rotation]
+            for name, widths in order:
+                plans, outputs, parts, infos, col = [], [], [], [], 0
+                try:
+                    for width in widths:
+                        plan = runtime.prepare(
+                            width, k, np.ascontiguousarray(weights[col:col+width]))
+                        plans.append(plan)
+                        outputs.append(np.empty((x.shape[0], width), '<f4'))
+                        parts.append(expected[:, col:col+width])
+                        infos.append(validate_plan(
+                            'matched-uncapped', runtime.plan_info(plan, width, k),
+                            width, k))
+                        col += width
+                    require(col == n, 'composition tile coverage')
+                    set_profile_events(0)
+                    warmups = []
+                    for plan, y, part in zip(plans, outputs, parts):
+                        warm = call_runtime(runtime, plan, x, y, part)
+                        require(warm['submissions'] == 1, 'composition warmup count')
+                        for profile in warm['profile']:
+                            check_profile(profile)
+                        warmups.append(warm['submissions'])
+                    set_profile_events(1)
+                    for part_index, (plan, y, part, info) in enumerate(
+                            zip(plans, outputs, parts, infos)):
+                        call = call_runtime(runtime, plan, x, y, part)
+                        require(call['submissions'] == info['tile_count'],
+                                'composition submission count')
+                        for profile in call['profile']:
+                            check_profile(profile)
+                        report['cases'].append(dict(
+                            config=name, iteration=iteration, part=part_index,
+                            width=info['n'], plan=dict(info), call=call,
+                            warmup_submissions=warmups[part_index],
+                            output_sha256=sha256(part.tobytes()).hexdigest()))
+                finally:
+                    for plan in plans:
+                        runtime.free_plan(plan)
+        set_profile_events(0)
+        report['stats_after'] = STATS.read_text()
+        events_text = RING.read_text()
+        recorded = sum(case['call']['submissions'] for case in report['cases'])
+        require(recorded <= MAX_RECORDED_JOBS, 'ring capacity exceeded')
+        require(len(parse_records(events_text)) == recorded,
+                'unexpected composition job count')
+        require(host_state(PARAMS) == state, 'driver state changed during capture')
+    finally:
+        runtime.close()
+        set_profile_events(original_events)
+    return make_archive(COMPOSITION_ARCHIVE_SCHEMA, report,
+                        {'before': before_text, 'events': events_text})
+
+
 def make_archive(schema, capture, files):
     return dict(schema=schema, capture=capture, files=dict(files),
                 sha256={name: sha256(text.encode()).hexdigest()
@@ -1125,14 +1436,15 @@ def shape_argument(text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ('capture-calibration', 'capture-attribution', 'capture-density'):
+    for name in ('capture-calibration', 'capture-attribution', 'capture-density',
+                 'capture-reuse', 'capture-composition'):
         commands.add_parser(name)
     sweep = commands.add_parser('capture-sweep')
     sweep.add_argument('--shapes', type=shape_argument, default=SWEEP_SHAPES,
                        help='comma-separated NxK list')
     sweep.add_argument('--repeats', type=int, default=ATTRIBUTION_REPEATS)
     for name in ('analyze-calibration', 'analyze-attribution', 'analyze-sweep',
-                 'analyze-density'):
+                 'analyze-density', 'analyze-reuse', 'analyze-composition'):
         sub = commands.add_parser(name)
         sub.add_argument('archive', type=Path)
     args = parser.parse_args()
@@ -1147,6 +1459,10 @@ def main():
         result = capture_attribution(shapes=E3_SHAPES, repeats=E3_REPEATS,
                                      runtimes=E3_RUNTIMES,
                                      input_modes=E3_INPUT_MODES)
+    elif args.command == 'capture-reuse':
+        result = capture_reuse()
+    elif args.command == 'capture-composition':
+        result = capture_composition()
     else:
         archive = json.loads(args.archive.read_text())
         if args.command == 'analyze-calibration':
@@ -1161,6 +1477,14 @@ def main():
             capture, before, events = verify_archive(
                 archive, ATTRIBUTION_ARCHIVE_SCHEMA, ATTRIBUTION_SCHEMA)
             result = analyze_density(capture, before, events)
+        elif args.command == 'analyze-reuse':
+            capture, before, events = verify_archive(
+                archive, REUSE_ARCHIVE_SCHEMA, REUSE_SCHEMA)
+            result = analyze_reuse(capture, before, events)
+        elif args.command == 'analyze-composition':
+            capture, before, events = verify_archive(
+                archive, COMPOSITION_ARCHIVE_SCHEMA, COMPOSITION_SCHEMA)
+            result = analyze_composition(capture, before, events)
         else:
             capture, before, events = verify_archive(
                 archive, ATTRIBUTION_ARCHIVE_SCHEMA, ATTRIBUTION_SCHEMA)
