@@ -3,6 +3,10 @@ name: ANE compiler option probe
 # the stats-descriptor key can be identified before any compile experiment.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ane-compiler-probe.yml
 permissions:
   contents: read
 jobs:
