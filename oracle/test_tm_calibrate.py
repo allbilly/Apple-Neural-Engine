@@ -370,6 +370,29 @@ def test_attribution_archive_round_trip():
     assert all(row['final_tick_span'] > 0 for row in result['tiles'])
 
 
+def test_telemetry_join():
+    result = tm.analyze_attribution(*tm.verify_archive(
+        attribution_archive(), tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    samples = [dict(id=t['ring']['id'], ns=t['finish_ns'], raw={'test': i},
+                    overflow=False, reset=False)
+               for i, t in enumerate(result['tiles'])]
+    stream = dict(events_sha256=result['events_sha256'], lost=0, samples=samples[::-1])
+    joined = tm.join_telemetry(result, stream)
+    assert [t['telemetry'] for t in joined] == samples
+    assert any(t['col'] > 0 for t in joined)
+    assert all(t['final_tick_span'] > 0 for t in joined)
+    for change in [dict(lost=1), dict(events_sha256='bad'), dict(samples=samples[1:])]:
+        with pytest.raises(ValueError):
+            tm.join_telemetry(result, stream | change)
+    for change in [dict(id=2), dict(id=100), dict(ns=0), dict(reset=True),
+                   dict(overflow=True), dict(raw={'other': 1}), dict(raw={'test': -1})]:
+        with pytest.raises(ValueError):
+            tm.join_telemetry(result, stream | dict(samples=[samples[0] | change, *samples[1:]]))
+    result['tiles'][0]['ring']['lines_agree_terminal'] = False
+    with pytest.raises(ValueError, match='IRQ disagreement'):
+        tm.join_telemetry(result, stream)
+
+
 def test_physical_final_phase_cost_per_mib_cliffs_at_64():
     root = Path(tm.__file__).parent
     result = tm.analyze_attribution(*tm.verify_archive(

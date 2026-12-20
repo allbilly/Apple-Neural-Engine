@@ -365,16 +365,35 @@ every gate is a cached software byte. Besides `0x372d` these include
 `[+0x372c]`, the flag bytes `[+0x3764–0x3766]` and the running flag `[+0x3767]`.
 `[+0x3764]` is zero in the static image and only read: a query at `0x92794f0`
 returns `[+0x3764] & 1`, and no writer of that byte was found in the text. At
-`0x9276b2c` the program-start path executes `sturh 0x0101, [x24, #1]` with
+`0x9276b2c` the clock/power enable path executes `sturh 0x0101, [x24, #1]` with
 `x24 = x + 0x3764`, so it sets `[+0x3765]` and `[+0x3766]` (not `[+0x3764]`);
 later start paths test each with `tbz #0`. `[+0x3767]` is set and cleared by
 Start and Stop. That the
 macOS service returns counter values is then consistent with this
-program-start arming rather than with counters running without Start.
+power-transition arming.
 
-Units are raw: cycles for the cycle counters (not nanoseconds), 64-byte beats
-for DMA (measured on M1 by [the paired capture](macos-measurements.md#calibration-outcome),
-despite the `BYTES` names), and an uncalibrated unit for DPE energy.
+The 25G83 symbol table places both Start calls in `EnableANEClocksAndPower`
+(`0x92761dc`). At `0x9276200` it saves the second boolean argument in
+`x21`; `cbz w21` skips Start at `0x9276278` and `0x9276c88`. One path
+calls `EnableSubblocksClocksAndPower` at `0x9276264` and checks the
+return before Start. `DisableANEClocksAndPower` (`0x9276ce0`) optionally
+calls `ANETLimitHandlingDuringPowerDown` at `0x9276ff4` before Stop at
+`0x9276ffc`. Direct Read sites include Start (`0x92ba950`, `0x92bab54`),
+Stop (`0x92bb218`, `0x92bb49c`), `AppleANEPerfCounterReadFunction::callFunction`
+(`0x92bb9a4`, `0x92bb9c8`) and a tail branch from `handleStatsBufferUpdate`
+(`0x92bcd08`). This direct-branch scan does not resolve indirect calls.
+
+In Asahi source `8626092`, `ane_drv.c:605–612` brackets `drm_ioctl` with
+runtime PM and returns on resume failure. Resume remaps TTBR, clears DART
+faults and enables TM; suspend invalidates DART and system sleep uses forced
+runtime suspend/resume (`:922–943`). The five genpd suppliers on j313 do
+not prove equivalent subblock clocks or firmware readiness. A timeout
+(`ane_tm.c:387,397`) also cannot certify idle hardware. No verified counter
+access window follows from that PM reference, even on successful submissions.
+
+The [macOS client calibration](macos-measurements.md#calibration-outcome)
+found 64-byte DMA units despite the `BYTES` names. Raw Linux units, cycle
+and stall semantics and DPE energy scale remain unverified.
 
 `initStatsBufferSection` (`0x9211ff0`) looks up the program's
 `__DEBUG,__debug_info` Mach-O section and takes the 32-bit value at

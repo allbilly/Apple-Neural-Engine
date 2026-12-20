@@ -671,7 +671,10 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
         rows.append(dict(runtime=case['runtime'], n=case['n'], k=case['k'],
                          iteration=case['iteration'],
                          input=case.get('input', 'default'), tile=tile,
-                         tile_n=plan_tile['n'],
+                         tile_n=plan_tile['n'], tile_k=plan_tile['k'],
+                         col=plan_tile['col'], inner=plan_tile['inner'],
+                         pitch_n=plan_tile['pitch_n'], pitch_k=plan_tile['pitch_k'],
+                         begin_ns=job['b_ns'], finish_ns=job['f_ns'],
                          padded_weight_bytes=plan_tile['padded_weight_bytes'],
                          wait_ns=profile['wait_ns'],
                          blocking_ns=profile['blocking_ns'],
@@ -706,7 +709,8 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
                               output_sha256=case['output_sha256']))
     return dict(schema='freeane-m1-tm-attribution-analysis-v1',
                 jobs=len(jobs), stale_records=sum(len(j['stale']) for j in jobs),
-                kernel=capture['kernel'], clock=clock,
+                 kernel=capture['kernel'], clock=clock,
+                 events_sha256=sha256(events_text.encode()).hexdigest(),
                 stats=dict(jobs=stats_after['jobs'] - stats_before['jobs'],
                            busy_ns=stats_after['busy_ns'] - stats_before['busy_ns']),
                 event_lines=event_line_distribution(jobs),
@@ -715,6 +719,45 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
                 lines_agree=dict(
                     first=sum(row['ring']['lines_agree_first'] for row in rows),
                     terminal=sum(row['ring']['lines_agree_terminal'] for row in rows)))
+
+
+def join_telemetry(analysis, stream):
+    """Attach raw samples to validated TM tiles. No scale or wrap inference.
+
+    IDs restart on each ring reset. Bind to the exact event dump and require
+    timestamps from the same host clock inside the B..F markers.
+    """
+    require(analysis['schema'] == 'freeane-m1-tm-attribution-analysis-v1' and
+            stream['events_sha256'] == analysis['events_sha256'], 'wrong TM trace')
+    require(type(stream['lost']) is int and stream['lost'] == 0, 'telemetry loss')
+    samples = {}
+    for sample in stream['samples']:
+        key = sample['id']
+        require(type(key) is int and key > 0 and key not in samples,
+                'ambiguous submission')
+        require(sample['overflow'] is False and sample['reset'] is False,
+                'invalid counter state')
+        raw = sample['raw']
+        require(isinstance(raw, dict) and raw and
+                all(isinstance(k, str) and k and type(v) is int and v >= 0
+                    for k, v in raw.items()), 'invalid raw sample')
+        samples[key] = sample
+    tiles = analysis['tiles']
+    require(len(samples) == len(tiles) == analysis['jobs'] > 0, 'sample count')
+    fields = next(iter(samples.values()))['raw'].keys()
+    joined = []
+    for tile in tiles:
+        ring = tile['ring']
+        require(ring['lines_agree_first'] and ring['lines_agree_terminal'],
+                'IRQ disagreement')
+        sample = samples.pop(ring['id'], None)
+        require(sample is not None and sample['raw'].keys() == fields,
+                'missing submission or counter')
+        require(type(sample['ns']) is int and
+                tile['begin_ns'] <= sample['ns'] <= tile['finish_ns'],
+                'sample outside submission')
+        joined.append(dict(tile, telemetry=sample))
+    return joined
 
 
 def analyze_sweep(capture, before_text, events_text):

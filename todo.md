@@ -1,6 +1,6 @@
 # Base M1 ANE: remaining work
 
-**Next: [inventory the running Asahi kernel](asahi-run.md#1-find-a-supported-source).**
+**Next: [inspect the root-only tracefs inventory](asahi-run.md#asahi-739-inventory).**
 Keep the 64 MiB padded FP16 weight cap. On Linux, splitting 72 MiB into
 64 + 8 MiB reduced the summed final task-manager (TM) intervals from
 [4.09 to 1.76 ms](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments)
@@ -14,12 +14,16 @@ Keep the 64 MiB padded FP16 weight cap. On Linux, splitting 72 MiB into
 with the required evidence. Host time and final TM intervals alone cannot
 separate DMA, compute and stalls.
 
+- [x] Inventory Asahi 7.3.9 PMUs, ANE driver and visible tracepoint symbols.
+  No supported per-submission counter found in these sources.
 - [ ] **Asahi:** identify a supported event with per-submission attribution.
   Resolve the tracefs permission gap before deciding whether a driver change is needed.
 - [ ] **Only if no suitable source exists:** [establish safe access offline](mac-run.md#counter-access)
   before [implementing opt-in telemetry](asahi-run.md#2-if-the-driver-needs-instrumentation).
   Stop if the power or register requirements remain unknown.
-- [ ] **Capture and analysis:** [join telemetry to TM and calibrate on Linux](asahi-run.md#3-join-and-calibrate).
+- [x] Test the offline TM join on synthetic split and unsplit submissions,
+  including lost, duplicate, out-of-window and mismatched data.
+- [ ] **Capture and analysis:** [collect and calibrate on Linux](asahi-run.md#3-join-and-calibrate).
 - [ ] **Batch E:** [freeze and test predictions](asahi-run.md#4-run-batch-e).
   Close T6 only when the same event explains both the onset above 64 MiB
   and recovery after splitting. Report misses against the original bounds.

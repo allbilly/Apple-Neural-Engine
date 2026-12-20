@@ -33,6 +33,32 @@ design. The command submits no jobs.
   go to [step 3](#3-join-and-calibrate). Otherwise document what is missing
   before considering a driver extension.
 
+### Asahi 7.3.9 inventory
+
+On `apple,j313` / `apple,t8103`, `7.3.9-400.asahi.fc44.aarch64+16k`,
+`.venv/bin/python -m silicon.timing_audit > build/asahi-audit.json` reported
+CPU PMUs (Firestorm and Icestorm, named events `cycles` and `instructions`),
+breakpoint, kprobe, software, tracepoint and uprobe. No ANE PMU.
+`profile_submit=N`, `stats=N`, `poll_sleep_us=1`; `profile_events` was
+unreadable. Loaded and installed `ane.ko.xz` build IDs match:
+`cd7c35ced531b2a0d9fe2b9353ab2c7cad929596`. The installed ELF lacks
+tracepoint and ftrace event sections. Among 1,717 `__tracepoint_` symbols
+in `/proc/kallsyms`, none belonged to `ane`. Generic DMA mapping and fence
+events do not measure ANE transfers or stalls.
+
+Tracefs is mounted with tracing enabled in the kernel config. The directory
+is root-only and `sudo -n` required authentication. An authorized operator
+can export the full event list from the repository root:
+
+```sh
+sudo cat /sys/kernel/tracing/available_events > build/asahi-available-events.txt
+```
+
+Inspect event formats as above. Symbol inspection cannot exclude dynamic
+events. The 7.1.13+ rollback module below is incompatible with 7.3.9.
+Preserve the current build and settings on this host; never load the old
+module here or assume the historical profiling settings apply.
+
 ## 2. If the driver needs instrumentation
 
 **Stop here until the [offline safety review](mac-run.md#counter-access)
@@ -58,10 +84,14 @@ own reviewed identity checks and rollback path. Never bypass the hash checks.
 
 ## 3. Join and calibrate
 
-Extend [capture and analysis](silicon/tm_calibrate.py) to join each submission
-to its telemetry and final TM interval. Test synthetic traces first: reject
-missing, duplicate, ambiguous or dropped records. Preserve individual tile
-extents and IDs before summing a split call.
+In [tm_calibrate.py](silicon/tm_calibrate.py), `join_telemetry` takes the
+validated `analyze_attribution` result and a stream with `events_sha256`
+(exact TM text), `lost` and `samples`. Each sample needs the ring job `id`,
+host `ns` between B and F, `reset` and `overflow` flags and a `raw` counter
+dictionary. The synthetic tests cover split tiles and invalid joins. This
+checks sample identity only. A physical collector must establish counter
+scope and clock semantics independently. Keep tile extents and IDs before
+summing a split call.
 
 On an idle physical M1, compare recording off and on. Vary bytes and compute
 work independently. Establish Linux units, counter width, reset and read
