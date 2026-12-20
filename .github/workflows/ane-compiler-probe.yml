@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/ane-compiler-probe.yml
+      - silicon/probe_ane_compiler.py
 permissions:
   contents: read
 jobs:
