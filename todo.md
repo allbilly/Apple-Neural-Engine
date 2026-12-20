@@ -51,9 +51,9 @@ base-M1 counter source; keep GGML reductions on CPU.
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
 | E · T6 internal timing | Blocked on hardware counters | TM spans measured; no validated independent DMA, compute or stall counter source on base M1. |
 
-Current archive coverage (`silicon/oracle_rtl_coverage.py`): **68 total** —
+Current archive coverage (`silicon/oracle_rtl_coverage.py`): **70 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
-**1** prefill layout diagnostic and **20** timing. Includes calibration data.
+**1** prefill layout diagnostic and **22** timing. Includes calibration data.
 Tiny and base Whisper replay starts at normalized scratch; small also
 reconstructs the normalized tensor from residual inputs.
 
@@ -129,8 +129,10 @@ whole softmax uses the GPT-2 table.
   frozen range (reported, not widened). The K = 3072 TM sweep, E2
   factorizations and E3 density are also captured and agree (knee at 64 MiB;
   64 MiB factorizations within 4%; 72 MiB split 2.2× cheaper; density ratio
-  0.996). TM E4/E5 and the interleaved schedule still need the privileged
-  session. Hardware-counter attribution stays blocked: the ANE counter block
+  0.996). The TM reuse and composition captures agree: alternating buffers show
+  no on-device penalty (ratio 0.996) and 72 MiB split three ways costs
+  0.430–0.441 of one tile, additive per part. Only the interleaved E1 schedule
+  still needs the privileged session. Hardware-counter attribution stays blocked: the ANE counter block
   exists but is gated behind a stats-descriptor section and macOS `aned`, with
   no reachable independent source from Linux. Resume it only with one.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.

@@ -154,6 +154,12 @@ RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_tm_density.json': dict(
         status='timing-data',
         note='T6 physical TM dense vs single-row input; no zero-row skipping'),
+    'm1_tm_reuse.json': dict(
+        status='timing-data',
+        note='T6 physical TM buffer reuse; no device residency penalty'),
+    'm1_tm_composition.json': dict(
+        status='timing-data',
+        note='T6 physical TM split composition; totals are additive per tile'),
     'm1_sum_comparison.json': dict(status='timing-data', note='GGML CPU, projection and native ioctl'),
 }
 

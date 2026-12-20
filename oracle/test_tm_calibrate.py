@@ -634,6 +634,37 @@ def test_composition_archive_round_trip():
     assert summary['4x18']['per_part_median_ticks'] == [288] * 4
 
 
+def test_physical_tm_reuse_has_no_device_residency_penalty():
+    root = Path(tm.__file__).parent
+    result = tm.analyze_reuse(*tm.verify_archive(
+        json.loads((root / 'm1_tm_reuse.json').read_text()),
+        tm.REUSE_ARCHIVE_SCHEMA, tm.REUSE_SCHEMA))
+    assert result['jobs'] == 22 and result['stale_records'] == 0
+    assert 0.95 <= result['ratio_median'] <= 1.05
+    assert all(0.9 <= row['ratio'] <= 1.1 for row in result['paired'])
+
+
+def test_physical_tm_composition_is_additive_per_tile():
+    root = Path(tm.__file__).parent
+    result = tm.analyze_composition(*tm.verify_archive(
+        json.loads((root / 'm1_tm_composition.json').read_text()),
+        tm.COMPOSITION_ARCHIVE_SCHEMA, tm.COMPOSITION_SCHEMA))
+    assert result['jobs'] == 18 and result['stale_records'] == 0
+    summary = {row['config']: row for row in result['summary']}
+    assert summary['whole']['whole_ratio'] == 1
+    # 72 MiB as one tile costs the same per MiB as the earlier 72 MiB sweep.
+    assert 1300 < summary['whole']['ticks_per_MiB'] < 1400
+    for name in ('64+8', '36+36', '4x18'):
+        assert 0.35 <= summary[name]['whole_ratio'] <= 0.55
+    # Every split composition lands within a few percent of the others.
+    totals = [summary[name]['median_total_ticks']
+              for name in ('64+8', '36+36', '4x18')]
+    assert max(totals) / min(totals) < 1.05
+    # The 64+8 total is the sum of its two independently timed parts.
+    parts = summary['64+8']['per_part_median_ticks']
+    assert abs(sum(parts) - summary['64+8']['median_total_ticks']) < 100
+
+
 def test_parse_records_accepts_pre_push_stale_event():
     ring = Ring()
     ring.ns = BASE_NS

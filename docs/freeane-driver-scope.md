@@ -196,9 +196,12 @@ documents 24 per-task-descriptor counters on H13 (NE, L2 and L2PE cycles,
 stalls, DMA bytes, energy), enabled by a stats mask at
 `ANEProgramCreateArgs+0x6c`. The [ANE-REFERENCE
 gist](https://gist.github.com/andyoneal/f1227ad5a5583704bb75a49b703b180f)
-reports the H13 counter register block at `0x0190c0xx`. Access is gated: the
-compiled program needs a stats-descriptor section that our compiler does not
-emit, `aned` zeroes the mask for third-party clients, and forcing a non-zero
+reports the H13 counter register block at `0x0190c0xx`. The block is
+identified, but access and its register layout are not validated: the base is
+decompile-derived rather than measured on T8103, and the per-counter offsets,
+widths, ordering and power-domain requirements are undocumented. The compiled
+program also needs a stats-descriptor section that our compiler does not
+emit; `aned` zeroes the mask for third-party clients, and forcing a non-zero
 mask makes the program load fail. The readable whole-engine channels (DRAM
 read/write bytes, energy, clock residency) exist only through macOS IOReport
 and are aggregate, not per-descriptor; [freedomtan's
@@ -545,6 +548,15 @@ Three follow-up TM captures agree with the host-timed results:
 - **Input density** (`m1_tm_density.json`): 16 jobs, dense/single-row ratio
   0.996, inside the ±3% band and matching the host-timed 0.992. There is no
   zero-row skipping in either measurement.
+- **Buffer reuse** (`m1_tm_reuse.json`): 22 jobs. Final-interval medians are
+  18,516 ticks for one prepared buffer and 18,472 when alternating two
+  identical buffers (ratio 0.996; paired ratios 0.981–1.009). The host-timed
+  1.10× alternating penalty does not appear in the on-device final interval.
+- **Split composition** (`m1_tm_composition.json`): 18 jobs. One 72 MiB tile
+  took 98,062 ticks; 64+8 took 42,147, 36+36 43,244 and 4×18 42,755
+  (0.430–0.441 of whole). The three split totals agree within 2.6%, and
+  64+8 equals its independently timed parts (37,370 + 4,776 = 42,146). This
+  supports additive per-tile cost (H1) over time following total bytes (H2).
 
 **E2, factorization at fixed bytes:** 64 MiB as (8192, 4096),
 (16384, 2048) and (4096, 8192); 72 MiB as (9216, 4096) and (18432, 2048),
