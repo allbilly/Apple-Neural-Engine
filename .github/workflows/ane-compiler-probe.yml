@@ -11,7 +11,11 @@ permissions:
   contents: read
 jobs:
   probe:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - name: Dump stats-related ANECompiler strings
@@ -34,5 +38,5 @@ jobs:
           test -s build/probe.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ane-compiler-probe
+          name: ane-compiler-probe-${{ matrix.os }}
           path: build/probe.txt
