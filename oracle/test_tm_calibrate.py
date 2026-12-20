@@ -393,6 +393,87 @@ def test_telemetry_join():
         tm.join_telemetry(result, stream)
 
 
+PERF_NAMES = ['ANE_NE_NOMINAL_CYCLES', 'ANE_NE_THROTTLE_CYCLES',
+              'ANE_NE_COMPUTE_CYCLES', 'ANE_NE_INPUT_STALL_CYCLE',
+              'ANE_NE_OUTPUT_STALL_CYCLES', 'ANE_NE_KERNEL_STALL_CYCLES',
+              'ANE_L2_THROTTLE_CYCLES', 'ANE_DMA_READWRITE_BYTES',
+              'ANE_DMA_READ_BYTES', 'ANE_DPE_ENERGY']
+
+
+def chex(value):
+    return f'{value:#x}' if value else '0'
+
+
+def perf_dump(samples, capacity, head, lost):
+    lines = [f'# captured={head} lost={lost} capacity={capacity} head={head}']
+    for sample in samples:
+        lines.append(f"sample {sample['seq']} id {sample['id']} ns {sample['ns']} "
+                     f"mask {chex(sample['mask'])} status {chex(sample['status'])}")
+        for index, name in enumerate(PERF_NAMES):
+            if sample['mask'] >> index & 1:
+                lines.append(f"d{index} {name} " +
+                             ' '.join(f'{v:x}' for v in sample['values'][name]))
+    return '\n'.join(lines) + '\n'
+
+
+def tile_dump(result):
+    samples = [dict(seq=i, id=tile['ring']['id'], ns=tile['finish_ns'], mask=0x3ff,
+                    status=0, values={name: (d + 1,) * 16
+                                      for d, name in enumerate(PERF_NAMES)})
+               for i, tile in enumerate(result['tiles'])]
+    return perf_dump(samples, len(samples), len(samples), 0)
+
+
+def test_perf_dump_round_trip():
+    result = tm.analyze_attribution(*tm.verify_archive(
+        attribution_archive(), tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    parsed = tm.parse_perf_dump(tile_dump(result))
+    assert parsed['head'] == parsed['captured'] == len(result['tiles'])
+    assert parsed['lost'] == 0 and len(parsed['samples']) == len(result['tiles'])
+    assert parsed['samples'][3]['raw'] == {name: 16 * (d + 1)
+                                          for d, name in enumerate(PERF_NAMES)}
+    assert parsed['samples'][3]['instances'][PERF_NAMES[0]] == (1,) * 16
+    joined = tm.join_telemetry(result, parsed | {'events_sha256': result['events_sha256']})
+    assert [row['telemetry']['raw'] for row in joined] == \
+        [sample['raw'] for sample in parsed['samples']]
+    # A read-to-clear pattern survives parsing as one value plus zeros.
+    dump = tile_dump(result).replace(
+        'd0 ANE_NE_NOMINAL_CYCLES ' + ' '.join(['1'] * 16),
+        'd0 ANE_NE_NOMINAL_CYCLES 1 ' + ' '.join(['0'] * 15))
+    sample = tm.parse_perf_dump(dump)['samples'][0]
+    assert sample['instances'][PERF_NAMES[0]][0] == 1
+    assert sample['instances'][PERF_NAMES[0]][1:] == (0,) * 15
+    assert sample['raw'][PERF_NAMES[0]] == 1
+
+
+def test_perf_dump_later_ring_window():
+    values = {name: (7,) * 16 for name in PERF_NAMES[:2]}
+    samples = [dict(seq=1, id=5, ns=10, mask=0x3, status=3, values=values),
+               dict(seq=2, id=6, ns=20, mask=0x3, status=0, values=values)]
+    parsed = tm.parse_perf_dump(perf_dump(samples, 2, 3, 1))
+    assert parsed['lost'] == 3 - 2 and [s['id'] for s in parsed['samples']] == [5, 6]
+    assert parsed['samples'][0]['reset'] and parsed['samples'][0]['overflow']
+
+
+def test_perf_dump_rejects():
+    result = tm.analyze_attribution(*tm.verify_archive(
+        attribution_archive(), tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    good = tile_dump(result)
+    bad = [good.splitlines()[0] + '\n',  # no samples
+           good.replace('capacity=16 head=16', 'capacity=16 head=17'),
+           good.replace('lost=0', 'lost=1'),
+           good.replace('mask 0x3ff', 'mask 0x400', 1),
+           good.replace('status 0\n', 'status 0x4\n', 1),
+           good.replace('d0 ANE_NE_NOMINAL_CYCLES', 'd10 ANE_NE_NOMINAL_CYCLES', 1),
+           good.replace('d0 ANE_NE_NOMINAL_CYCLES', 'd0 ANE_DMA_READ_BYTES', 1),
+           good.replace(' 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1', ' 1 1 1', 1),
+           good.replace('sample 1 id', 'sample 0 id', 1),
+           good.replace('id 2 ns', 'id 1 ns', 1)]
+    for dump in bad:
+        with pytest.raises(ValueError):
+            tm.parse_perf_dump(dump)
+
+
 def test_physical_final_phase_cost_per_mib_cliffs_at_64():
     root = Path(tm.__file__).parent
     result = tm.analyze_attribution(*tm.verify_archive(

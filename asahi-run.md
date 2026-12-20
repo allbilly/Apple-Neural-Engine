@@ -105,7 +105,9 @@ own reviewed identity checks and rollback path. Never bypass the hash checks.
 
 In [tm_calibrate.py](silicon/tm_calibrate.py), `join_telemetry` takes the
 validated `analyze_attribution` result and a stream with `events_sha256`
-(exact TM text), `lost` and `samples`. Each sample needs the ring job `id`,
+(exact TM text), `lost` and `samples`. `parse_perf_dump` converts the driver's
+`ane_perf` debugfs text into that stream, preserving the sixteen instance
+values and their sum per descriptor. Each sample needs the ring job `id`,
 host `ns` between B and F, `reset` and `overflow` flags and a `raw` counter
 dictionary. The synthetic tests cover split tiles and invalid joins. This
 checks sample identity only. A physical collector must establish counter

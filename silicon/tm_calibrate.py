@@ -760,6 +760,59 @@ def join_telemetry(analysis, stream):
     return joined
 
 
+PERF_HEADER = re.compile(r'# captured=(\d+) lost=(\d+) capacity=(\d+) head=(\d+)')
+PERF_SAMPLE = re.compile(r'sample (\d+) id (\d+) ns (\d+) mask (0x[0-9a-f]+|0) status (0x[0-9a-f]+|0)')
+PERF_DESCRIPTOR = re.compile(r'd(\d+) ([A-Z][A-Z0-9_]+)((?: [0-9a-f]+){16})')
+
+
+def parse_perf_dump(text):
+    """Parse the driver's ane_perf debugfs dump into the join stream.
+
+    Raw values only: each descriptor keeps its sixteen instance reads and
+    their sum (the quantity Apple's reader returns). Status bits are split
+    into reset and overflow; no scale, wrap or delta inference.
+    """
+    lines = text.splitlines()
+    require(lines, 'empty perf dump')
+    match = PERF_HEADER.fullmatch(lines[0])
+    require(match, 'perf header')
+    captured, lost, capacity, head = map(int, match.groups())
+    require(capacity > 0 and captured == head and
+            lost == max(0, head - capacity), 'perf ring counts')
+    samples = []
+    for line in lines[1:]:
+        match = PERF_SAMPLE.fullmatch(line)
+        if match:
+            seq, key, ns, mask, status = match.groups()
+            require(seq == str(len(samples) + max(0, head - capacity)), 'sample order')
+            key, ns, mask, status = int(key), int(ns), int(mask, 16), int(status, 16)
+            require(mask < 1 << 10, 'sample mask')
+            require(status & ~3 == 0, 'status bits')
+            require(not samples or key > samples[-1]['id'], 'sample identity')
+            samples.append(dict(seq=int(seq), id=key, ns=ns, mask=mask,
+                                status=status, reset=bool(status & 1),
+                                overflow=bool(status & 2), instances={}))
+            continue
+        match = PERF_DESCRIPTOR.fullmatch(line)
+        require(match and samples, 'perf descriptor')
+        index, name = int(match.group(1)), match.group(2)
+        current = samples[-1]
+        require(index < 10 and current['mask'] >> index & 1 and
+                name not in current['instances'], 'descriptor identity')
+        values = tuple(int(value, 16) for value in match.group(3).split())
+        require(len(values) == 16, 'instance count')
+        current['instances'][name] = values
+    require(len(samples) == min(head, capacity), 'sample count')
+    require(all(len(sample['instances']) == sample['mask'].bit_count()
+                for sample in samples), 'descriptor count')
+    return dict(captured=captured, lost=lost, capacity=capacity, head=head,
+                samples=[dict(id=s['id'], ns=s['ns'], reset=s['reset'],
+                              overflow=s['overflow'],
+                              raw={name: sum(values) for name, values in s['instances'].items()},
+                              instances=s['instances'])
+                         for s in samples])
+
+
 def analyze_sweep(capture, before_text, events_text):
     """Validate a recorded sweep and analyze every shape it contains."""
     shapes = tuple(tuple(shape) for shape in capture.get('shapes', ()))

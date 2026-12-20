@@ -26,8 +26,9 @@ cannot establish Linux overlap or stall timing.
   conflicts and stall reasons still need intervals or dependency traces.
 - [x] **Driver:** [opt-in snapshot ring](asahi-run.md#2-if-the-driver-needs-instrumentation)
   in `~/ane_driver` (`ane_perf.c`), keyed by TM submission ID, with lost,
-  reset, overflow and read-error reporting. Host mock tests pass; it builds
-  cleanly for 7.3.9. MMIO is gated at compile time.
+  reset, overflow and read-error reporting. Host mock tests pass, the
+  debugfs dump parser is covered by the TM tests, and it builds cleanly for
+  7.3.9. MMIO is gated at compile time.
 - [ ] **Approval:** review the driver diff and enrol a trial build before any
   physical capture. Loading a trial module needs explicit approval.
 - [ ] **Linux calibration:** [join physical samples to TM](asahi-run.md#3-join-and-calibrate),
