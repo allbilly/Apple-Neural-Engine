@@ -344,9 +344,10 @@ semantics or a DMA, compute or stall counter measurement. The analysis reports
 this literal distribution as `event_lines`; the physical archive test pins it.
 
 The analysis now also reports each consecutive drained interval
-(`phases`) and each tile's last line-1 interval as `final_tick_span`. In all
-three archives the interval from `0x05400000` to the terminal code carries
-over 99% of the first-to-terminal span. The earlier intervals stay in the
+(`phases`) and each tile's last line-1 interval as `final_tick_span`. The
+final interval is the dominant one in every attributed job: over 99% of the
+first-to-terminal span for the 64–72 MiB tiles and over 90% for the 4–8 MiB
+remainder tiles. The earlier intervals stay in the
 tens of ticks: across the 16 attributed jobs, first-to-`0x01400003` had a
 median of 28 ticks, `0x01400003`-to-`0x03400003` 208 and
 `0x03400003`-to-`0x05400000` 0 (maximum 4). Cost per MiB of the final
@@ -354,7 +355,7 @@ interval is flat below the cap and rises above it:
 
 | Tile MiB | Final interval, ticks per MiB |
 | ---: | ---: |
-| 4, 8 | 604–623 |
+| 4, 8 | 602–626 |
 | 64 | 573–590 |
 | 68 | 951–956 |
 | 72 | 1359–1369 |
@@ -369,6 +370,103 @@ measurements. It does not identify the hardware mechanism.
 .venv/bin/python -m silicon.tm_calibrate analyze-calibration silicon/m1_tm_calibration.json
 .venv/bin/python -m silicon.tm_calibrate analyze-attribution silicon/m1_tm_attribution.json
 ```
+
+### Controlled weight-cliff experiments
+
+The matched comparison already shows that the maximum single weight buffer,
+not total bytes, dominates: at 72 MiB the capped runtime's 64 + 8 MiB tiles
+took about 1.76 ms of final-interval time on device while one 72 MiB tile took
+about 4.09 ms. The weight-split archives agree on a knee: whole-call cost per
+MiB rises from about 80 below 64 MiB to 344–394 above it (4.3–4.9×), while
+split-call cost stays at 52–113 µs/MiB. Interpolating the whole/split ratio
+crossing gives about 64.8 MiB at K = 4096 and 62.7 MiB at K = 3072; the latter
+is not a pure capacity estimate because split cost also depends on shape.
+Within a capped call, driver wait times add across tiles: the 64 MiB tile
+reproduces an independent 64 MiB call within 2 µs, and the second tile's
+blocking time accounts for only 43–56% of the marginal cost over that call
+(about 0.21 ms is host overhead). The following experiments separate the
+remaining hypotheses. They use only the existing runtimes, driver and TM
+records, and should be frozen here before any physical capture.
+
+Hypotheses:
+
+- **H1 capacity threshold:** per-engine weight storage saturates at 64 MiB,
+  so cost per MiB is flat to 64 MiB and rises above it.
+- **H2 transfer bandwidth:** time scales with total weight bytes regardless
+  of tiling or geometry.
+- **H3 compute:** time scales with multiply-accumulate count. Dense shapes
+  make weight bytes and MACs collinear, so a null result cannot separate
+  this from H2.
+- **H4 geometry:** bank, stride or address conflicts make cost depend on the
+  factorization of the same byte count, not only its size.
+
+**E1, fine sweep around the knee (uncapped runtime, K = 4096, N a multiple
+of 32):** 60, 62, 63, 64, 65, 66 and 68 MiB (`N = 7680, 7936, 8064, 8192,
+8320, 8448, 8704`), two repeats each, alternating 64 MiB with each other
+shape in one session. Primary measure: final-interval ticks per MiB.
+
+- H1 predicts a flat slope through 64 and at least 1.25× the 63–64 mean at
+  65 MiB.
+- H4 predicts a gradual rise: 63 MiB already above 1.1× the 60 MiB slope.
+- H2 and H3 predict a constant slope across the range.
+
+Repeat the sweep at K = 3072 around 60, 62, 64, 66 and 72 MiB. H1 predicts
+the knee in weight bytes is K-independent; a shifted knee points to geometry
+(H4) or to K-dependent split efficiency.
+
+**E2, factorization at fixed bytes:** 64 MiB as (8192, 4096),
+(16384, 2048) and (4096, 8192); 72 MiB as (9216, 4096) and (18432, 2048),
+uncapped. Two repeats, alternating with the 64 MiB reference.
+
+- H1 and H2 predict all factorizations equal within noise.
+- H4 predicts differences correlated with pitch modulo bank geometry.
+
+**E3, input density at fixed weights:** 72 MiB uncapped with all-ones input
+versus one active input row, eight repeats each, alternating.
+
+- H2 predicts a ratio of 1.00 ± 0.03.
+- H3 with zero skipping predicts a ratio near the active fraction; H3
+  without skipping predicts no change, so a null does not separate them.
+
+**E4, buffer reuse:** one prepared call repeated 16 times versus alternating
+two prepared calls of identical shape and geometry.
+
+- H1 and H2 predict alternating and repeated medians equal within noise.
+- A slower alternating median indicates per-buffer residency, not capacity.
+
+**E5, split composition at fixed total (needs a runtime build):** 72 MiB as
+64 + 8 (existing), 36 + 36 and 4 × 18. H1 predicts every split total close to
+the sum of the linear per-tile costs; H2 predicts all equal to the single-tile
+time. The 36 MiB cap requires a FreeANE build that is not present locally.
+
+Frozen predictions from the existing archives, in final-interval ticks at
+24 MHz: 4 MiB 2,492–2,505; 8 MiB 4,817–4,836; 64 MiB 36,672–37,777; 68 MiB
+64,656–64,980; 72 MiB 97,814–98,546. Under H1, E1's 65 MiB prediction is
+about 1.8–2.0 ms; under H4 it is about 1.6 ms. These are predictions, not
+measurements, and must be checked against the capture rather than fitted
+after it.
+
+Procedure: run each experiment in one privileged session with the telemetry
+module (`c1af35e`) and the same library hashes; verify every output; reject a
+run on lost records, disagreeing IRQ lines, or clock bounds outside the
+calibrated interval. Record the archive and compare against this frozen list
+before any new hypothesis is added. Evidence from this remains measured
+timing only; attributing the mechanism still needs an independent counter
+source.
+
+E1 is wired to `SWEEP_SHAPES` and can be captured and analyzed as:
+
+```sh
+.venv/bin/python -m silicon.tm_calibrate capture-sweep > sweep.json
+.venv/bin/python -m silicon.tm_calibrate analyze-sweep sweep.json
+```
+
+`analyze-sweep` validates the recorded shape list, repeats and library hashes
+instead of pinning the original three-shape matrix; `analyze-attribution`
+still rejects a sweep archive. E2 and E3 use the same capture path with
+`SWEEP_SHAPES` edited to the listed shapes; E3 also needs the input vector
+varied in the capture loop, which is not implemented. E5 needs a new FreeANE
+cap build.
 
 ## Earlier prototype
 

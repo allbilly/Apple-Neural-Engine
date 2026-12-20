@@ -102,14 +102,13 @@ whole softmax uses the GPT-2 table.
   passed with 19 recorded jobs and no lost records.
 - [x] **T6 · Matched event spans:** both IRQ lines agreed on 16 jobs.
   The slowdown appears inside first-to-terminal TM spans above 64 MiB.
-- [ ] **T6 · Attribution (blocked on hardware counters):** local driver,
-  firmware, register and macOS interface review found no validated independent
-  base-M1 DMA, compute or stall counter source. Later-generation telemetry maps
-  and H13 power-control PMU commands do not establish T8103 counters. Across
-  all 50 archived physical jobs, the literal per-line TM event sequence was
-  invariant but remains undecoded. The matched slowdown lies inside
-  first-to-terminal spans above 64 MiB; no hardware mechanism is attributed.
-  Resume only with a safe, validated independent counter source.
+- [ ] **T6 · Attribution:** the final TM interval carries over 99% of each span
+  and its cost per MiB is flat to 64 MiB (573–590 ticks) then rises (951–956 at
+  68 MiB, 1359–1369 at 72 MiB). A frozen sweep and experiment matrix with
+  decision rules is in [docs/freeane-driver-scope.md](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments);
+  `capture-sweep`/`analyze-sweep` are ready. Hardware-counter attribution stays
+  blocked: no validated independent base-M1 DMA, compute or stall counter
+  source exists. Resume it only with one.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
 
 ## Offline verification

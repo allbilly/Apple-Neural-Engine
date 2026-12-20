@@ -147,13 +147,14 @@ def calibration_archive():
                            {'before': empty_ring(), 'events': ring_text(ring.records)})
 
 
-def attribution_archive():
+def attribution_archive(shapes=tm.SHAPES, repeats=tm.ATTRIBUTION_REPEATS,
+                        warmups=tm.ATTRIBUTION_WARMUPS):
     ring = Ring()
     cases = []
     total_jobs = 0
-    for n, k in tm.SHAPES:
+    for n, k in shapes:
         plans = {label: plan_for(label, n, k) for label in tm.ATTRIBUTION_RUNTIMES}
-        for iteration in range(tm.ATTRIBUTION_REPEATS):
+        for iteration in range(repeats):
             order = (tm.ATTRIBUTION_RUNTIMES if iteration % 2 == 0
                      else tuple(reversed(tm.ATTRIBUTION_RUNTIMES)))
             for label in order:
@@ -183,8 +184,8 @@ def attribution_archive():
         driver_build_id=tm.T6_BUILD_ID, profile_submit='enabled', poll_sleep_us=1,
         libraries={label: dict(library_sha256=digest)
                    for label, (_, digest) in tm.RUNTIME_LIBRARIES.items()},
-        shapes=[list(shape) for shape in tm.SHAPES],
-        repeats=tm.ATTRIBUTION_REPEATS, warmups=tm.ATTRIBUTION_WARMUPS,
+        shapes=[list(shape) for shape in shapes],
+        repeats=repeats, warmups=warmups,
         cases=cases, stats_before=stats_text(0, 0),
         stats_after=stats_text(total_jobs, total_jobs * 12_345),
     )
@@ -303,6 +304,36 @@ def test_physical_final_phase_cost_per_mib_cliffs_at_64():
             assert 560 < per_mib < 600
         else:
             assert per_mib > 900
+
+
+def test_sweep_analysis_uses_recorded_shapes():
+    archive = attribution_archive(shapes=tm.SWEEP_SHAPES)
+    capture, before, events = tm.verify_archive(
+        json.loads(json.dumps(archive)), tm.ATTRIBUTION_ARCHIVE_SCHEMA,
+        tm.ATTRIBUTION_SCHEMA)
+    result = tm.analyze_sweep(capture, before, events)
+    assert result['schema'] == 'freeane-m1-tm-sweep-analysis-v1'
+    assert len(result['cases']) == len(tm.SWEEP_SHAPES) * tm.ATTRIBUTION_REPEATS * 2
+    assert len(result['tiles']) == 34
+    assert result['lines_agree'] == {'first': 34, 'terminal': 34}
+    # The strict attribution entry point still pins the original matrix.
+    with pytest.raises(ValueError, match='capture identity'):
+        tm.analyze_attribution(capture, before, events)
+
+
+@pytest.mark.parametrize('shapes, repeats, match', [
+    (((8192, 4096), (8704, 4096)), 2, 'sweep shapes'),
+    (((8192, 4096), (8192, 4096), (8704, 4096)), 2, 'sweep shapes'),
+    (((8192, 4096), (8704, 4096), (8191, 4096)), 2, 'sweep shapes'),
+    (((8192, 4096), (8704, 4096), (32768, 4096)), 2, 'sweep shapes'),
+    (tm.SWEEP_SHAPES, 5, 'sweep repeats'),
+])
+def test_sweep_analysis_rejects_out_of_bounds(shapes, repeats, match):
+    archive = attribution_archive(shapes=shapes, repeats=repeats)
+    capture, before, events = tm.verify_archive(
+        archive, tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
+    with pytest.raises(ValueError, match=match):
+        tm.analyze_sweep(capture, before, events)
 
 
 def test_parse_records_accepts_pre_push_stale_event():

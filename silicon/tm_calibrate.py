@@ -49,6 +49,12 @@ ATTRIBUTION_RUNTIMES = ('capped', 'matched-uncapped')
 ATTRIBUTION_REPEATS = 2
 ATTRIBUTION_WARMUPS = 1
 SHAPES = ((8192, 4096), (8704, 4096), (9216, 4096))
+# E1 in docs/freeane-driver-scope.md: a fine sweep around the 64 MiB knee.
+# Unique shapes run with both runtimes in one session.
+SWEEP_SHAPES = ((8192, 4096), (7680, 4096), (7936, 4096), (8064, 4096),
+                (8320, 4096), (8448, 4096), (8704, 4096))
+SWEEP_MIN_SHAPES = 3
+SWEEP_MAX_WEIGHT_BYTES = 128 * 2**20
 WORKLOAD = (32, 768, 768)
 ROUNDS = 5
 JOBS_PER_PHASE = 3
@@ -489,16 +495,18 @@ def analyze_calibration(capture, before_text, events_text):
                 gaps=gaps)
 
 
-def analyze_attribution(capture, before_text, events_text):
+def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
+                        repeats=ATTRIBUTION_REPEATS, warmups=ATTRIBUTION_WARMUPS):
+    shapes = tuple(tuple(shape) for shape in shapes)
     require(capture['schema'] == ATTRIBUTION_SCHEMA and
             capture['driver_build_id'] == T6_BUILD_ID and
             capture['profile_submit'] == 'enabled' and
             capture['poll_sleep_us'] == 1 and
             capture['device'] == 'apple,t8103' and
             isinstance(capture['kernel'], str) and capture['kernel'] and
-            capture['shapes'] == [list(shape) for shape in SHAPES] and
-            capture['repeats'] == ATTRIBUTION_REPEATS and
-            capture['warmups'] == ATTRIBUTION_WARMUPS,
+            capture['shapes'] == [list(shape) for shape in shapes] and
+            capture['repeats'] == repeats and
+            capture['warmups'] == warmups,
             'capture identity')
     require(set(capture['libraries']) == set(ATTRIBUTION_RUNTIMES), 'runtime set')
     for label in ATTRIBUTION_RUNTIMES:
@@ -509,16 +517,16 @@ def analyze_attribution(capture, before_text, events_text):
     cases = sorted(capture['cases'], key=lambda case: case['call']['host_start_ns'])
     expected_order = [
         (n, k, label, iteration)
-        for n, k in SHAPES
-        for iteration in range(ATTRIBUTION_REPEATS)
+        for n, k in shapes
+        for iteration in range(repeats)
         for label in (ATTRIBUTION_RUNTIMES if iteration % 2 == 0
                       else tuple(reversed(ATTRIBUTION_RUNTIMES)))
     ]
     seen = {(case['n'], case['k'], case['runtime'], case['iteration'])
             for case in cases}
     expected_cases = {(n, k, label, iteration)
-                      for n, k in SHAPES for label in ATTRIBUTION_RUNTIMES
-                      for iteration in range(ATTRIBUTION_REPEATS)}
+                      for n, k in shapes for label in ATTRIBUTION_RUNTIMES
+                      for iteration in range(repeats)}
     require(seen == expected_cases and len(cases) == len(expected_cases),
             'incomplete attribution matrix')
     require([(case['n'], case['k'], case['runtime'], case['iteration'])
@@ -540,7 +548,7 @@ def analyze_attribution(capture, before_text, events_text):
         for profile in call['profile']:
             check_profile(profile)
     require(all(len(hashes) == 1 for hashes in by_shape.values()) and
-            set(by_shape) == set(SHAPES), 'inconsistent attribution outputs')
+            set(by_shape) == set(shapes), 'inconsistent attribution outputs')
     ordered = []
     for case in cases:
         for tile in range(case['call']['submissions']):
@@ -580,7 +588,7 @@ def analyze_attribution(capture, before_text, events_text):
     # Shape setup can exceed a wrap at the conservative 10 GHz ceiling.
     # Bound the same clock on the first (single-tile) shape before
     # checking every transition, including the gaps between shapes.
-    count = ATTRIBUTION_REPEATS * len(ATTRIBUTION_RUNTIMES)
+    count = repeats * len(ATTRIBUTION_RUNTIMES)
     seed = clock_interval(jobs, list(range(count)))
     clock = clock_interval(jobs, list(range(len(jobs))), math.ceil(seed['max_hz']))
     clock['initial_interval'] = seed
@@ -606,6 +614,23 @@ def analyze_attribution(capture, before_text, events_text):
                 lines_agree=dict(
                     first=sum(row['ring']['lines_agree_first'] for row in rows),
                     terminal=sum(row['ring']['lines_agree_terminal'] for row in rows)))
+
+
+def analyze_sweep(capture, before_text, events_text):
+    """Validate a recorded sweep and analyze every shape it contains."""
+    shapes = tuple(tuple(shape) for shape in capture.get('shapes', ()))
+    require(len(shapes) >= SWEEP_MIN_SHAPES and len(set(shapes)) == len(shapes) and
+            all(len(shape) == 2 and 0 < shape[0] and 0 < shape[1] and
+                shape[0] % 32 == shape[1] % 32 == 0 and
+                shape[0] * shape[1] * 2 <= SWEEP_MAX_WEIGHT_BYTES
+                for shape in shapes), 'sweep shapes')
+    require(isinstance(capture.get('repeats'), int) and 1 <= capture['repeats'] <= 4 and
+            capture.get('warmups') == 1, 'sweep repeats')
+    result = analyze_attribution(capture, before_text, events_text, shapes=shapes,
+                                 repeats=capture['repeats'],
+                                 warmups=capture['warmups'])
+    result['schema'] = 'freeane-m1-tm-sweep-analysis-v1'
+    return result
 
 
 def make_archive(schema, capture, files):
@@ -813,7 +838,8 @@ def capture_calibration():
                         {'before': before_text, 'events': events_text})
 
 
-def capture_attribution():
+def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
+                        warmups=ATTRIBUTION_WARMUPS):
     state = host_state(PARAMS)
     require(state['module_build_id'] == T6_BUILD_ID and
             state['profile_events_parameter'] and state['ane_stats_attribute'],
@@ -830,8 +856,8 @@ def capture_attribution():
         schema=ATTRIBUTION_SCHEMA, kernel=platform.release(), device='apple,t8103',
         driver_build_id=state['module_build_id'], profile_submit=state['profile_submit'],
         poll_sleep_us=state['poll_sleep_us'],
-        shapes=[list(shape) for shape in SHAPES],
-        repeats=ATTRIBUTION_REPEATS, warmups=ATTRIBUTION_WARMUPS,
+        shapes=[list(shape) for shape in shapes],
+        repeats=repeats, warmups=warmups,
         libraries={}, cases=[],
     )
     try:
@@ -842,7 +868,7 @@ def capture_attribution():
         before_text = RING.read_text()
         require(parse_records(before_text) == [], 'ring not empty before capture')
         report['stats_before'] = STATS.read_text()
-        for n, k in SHAPES:
+        for n, k in shapes:
             weights, x, expected = vectors(n, k)
             plans, outputs, infos = {}, {}, {}
             try:
@@ -852,7 +878,7 @@ def capture_attribution():
                     infos[label] = validate_plan(
                         label, runtimes[label].plan_info(plans[label], n, k), n, k)
                 del weights
-                for iteration in range(ATTRIBUTION_REPEATS):
+                for iteration in range(repeats):
                     order = (ATTRIBUTION_RUNTIMES if iteration % 2 == 0
                              else tuple(reversed(ATTRIBUTION_RUNTIMES)))
                     for label in order:
@@ -900,9 +926,9 @@ def capture_attribution():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ('capture-calibration', 'capture-attribution'):
+    for name in ('capture-calibration', 'capture-attribution', 'capture-sweep'):
         commands.add_parser(name)
-    for name in ('analyze-calibration', 'analyze-attribution'):
+    for name in ('analyze-calibration', 'analyze-attribution', 'analyze-sweep'):
         sub = commands.add_parser(name)
         sub.add_argument('archive', type=Path)
     args = parser.parse_args()
@@ -910,12 +936,18 @@ def main():
         result = capture_calibration()
     elif args.command == 'capture-attribution':
         result = capture_attribution()
+    elif args.command == 'capture-sweep':
+        result = capture_attribution(shapes=SWEEP_SHAPES)
     else:
         archive = json.loads(args.archive.read_text())
         if args.command == 'analyze-calibration':
             capture, before, events = verify_archive(
                 archive, CALIBRATION_ARCHIVE_SCHEMA, CALIBRATION_SCHEMA)
             result = analyze_calibration(capture, before, events)
+        elif args.command == 'analyze-sweep':
+            capture, before, events = verify_archive(
+                archive, ATTRIBUTION_ARCHIVE_SCHEMA, ATTRIBUTION_SCHEMA)
+            result = analyze_sweep(capture, before, events)
         else:
             capture, before, events = verify_archive(
                 archive, ATTRIBUTION_ARCHIVE_SCHEMA, ATTRIBUTION_SCHEMA)
