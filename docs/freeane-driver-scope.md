@@ -229,8 +229,8 @@ ane_pmu_profiler](https://github.com/freedomtan/ane_pmu_profiler) reaches the
 29-register PMU on macOS through `aned` and CoreML. [m1n1's
 `hw/ane.py`](https://github.com/AsahiLinux/m1n1/blob/main/proxyclient/m1n1/hw/ane.py)
 CLK0-3/CTR0-3 are a 24 MHz timebase, and the local T6001 measurement read CTR
-as constant `0x3`. Apple's [US11663107B2](https://patents.google.com/patent/US11663107B2/en)
-(performance monitoring of neural-network work) and
+as constant `0x3`. ARM Ltd's [US11663107B2](https://patents.google.com/patent/US11663107B2/en)
+(a general performance-monitoring unit for neural-network work) and Apple's
 [US20240095541A1](https://patents.google.com/patent/US20240095541A1/en)
 (comparing task schedules by a hardware performance metric) describe the
 concept but expose no T8103 register interface. The gated block must not be
@@ -243,6 +243,15 @@ accessible counter path with documented semantics is a macOS boot on the same
 M1: IOReport whole-engine DRAM byte counters around a CoreML workload could
 test whether above-cap work re-reads weights, but they cannot bracket our
 Linux submissions and need a separate measurement session.
+
+The ANE-REFERENCE gist adds the only public identification of the stats
+section: `initStatsBufferSection` sizes the buffer from
+`__DEBUG,__debug_info`, ANECompiler is said to emit it for `h13g`, and
+`CompileANEProgramForDebugging=YES` grows the compiled program by one 16 KiB
+page. This is disassembly-derived, and loading a debug-compiled program with a
+non-zero mask is the untried cell. It also means a runner should obtain
+ANECompiler by dyld-cache extraction (for example `ipsw dyld extract`) rather
+than assuming a flat address-to-file-offset mapping.
 
 Additional candidates reviewed and rejected as validated sources: the TM
 block exposes `TM_COMMITTED` (TM+0x44), read by an existing local fullchain
