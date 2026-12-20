@@ -105,6 +105,7 @@ ARCHIVE_GROUPS = {
         'm1_driver_timing.csv',
         'm1_weight_split_1.json',
         'm1_weight_split_2.json',
+        'm1_weight_composition.json',
     ),
 }
 

@@ -124,6 +124,9 @@ RTL_PARTIAL_OR_UNRESOLVED = {
         note='T6 matched new-runtime capped vs uncapped cliff; isolates tile cap'),
     'm1_weight_split_1.json': dict(status='timing-data', note='T6 weight split measurements'),
     'm1_weight_split_2.json': dict(status='timing-data', note='T6 weight split measurements'),
+    'm1_weight_composition.json': dict(
+        status='timing-data',
+        note='T6 host-timed split composition and buffer reuse; no TM telemetry'),
     'm1_sum_comparison.json': dict(status='timing-data', note='GGML CPU, projection and native ioctl'),
 }
 

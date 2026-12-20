@@ -403,6 +403,20 @@ blocking time accounts for only 43–56% of the marginal cost over that call
 remaining hypotheses. They use only the existing runtimes, driver and TM
 records, and should be frozen here before any physical capture.
 
+A host-timed split-composition capture now exists
+([`silicon/m1_weight_composition.json`](../silicon/m1_weight_composition.json),
+uncapped runtime, eight repeats, bit-exact outputs, no TM telemetry). At 72 MiB
+of weights, one call took a median 4.50 ms; 64+8 took 2.66 ms, 36+36 2.63 ms
+and 4×18 2.83 ms. Below-cap tiles cost 35–50 µs/MiB, with the smallest tiles
+least efficient, so the split total is roughly linear in bytes plus per-call
+overhead, not equal to the single-call time. Reusing one prepared 32 MiB buffer
+took a median 1.06 ms per call versus 1.17 ms when alternating two identical
+buffers; all eight paired rounds showed the alternating schedule slower
+(ratio 1.06–1.34, median 1.10), which points to per-buffer residency rather
+than capacity alone. These are host timings, not TM final-interval ticks, and
+the split configurations are separate prepared calls rather than a capped
+build.
+
 Hypotheses:
 
 - **H1 capacity threshold:** per-engine weight storage saturates at 64 MiB,

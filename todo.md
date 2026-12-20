@@ -108,10 +108,14 @@ whole softmax uses the GPT-2 table.
   68 MiB, 1359–1369 at 72 MiB). A frozen sweep and experiment matrix with
   decision rules is in [docs/freeane-driver-scope.md](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments);
   `capture-sweep`/`analyze-sweep` implement E1 on the uncapped runtime within
-  the 256-record ring, and E2 runs by editing `SWEEP_SHAPES`. E3–E5 still need
-  capture schedules; the physical run needs the M1 runtime with root.
-  Hardware-counter attribution stays blocked: no validated independent base-M1
-  DMA, compute or stall counter source exists. Resume it only with one.
+  the 256-record ring, `capture-density`/`analyze-density` implement E3, and
+  E2 runs by editing `SWEEP_SHAPES`. Host-timed E4/E5 evidence is archived in
+  `silicon/m1_weight_composition.json`: 64+8, 36+36 and 4×18 MiB splits took
+  2.63–2.83 ms versus 4.50 ms for one 72 MiB call, and alternating two
+  identical buffers was 1.10× slower in all eight paired rounds. TM-based
+  holdouts and the remaining capture schedules still need the M1 runtime with
+  root. Hardware-counter attribution stays blocked: no validated independent
+  base-M1 DMA, compute or stall counter source exists. Resume it only with one.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
 
 ## Offline verification
