@@ -455,20 +455,34 @@ sixteen-instance sum needs them set). All counter I/O goes through
 stall, output stall, kernel stall, L2 throttle, DMA read/write, DMA read, DPE
 energy); `0x190c000` is the config register.
 
+The physical mapping is resolved offline from the T8103 macOS device tree
+(25G83 `DeviceTree.mac13g`, ADT payload SHA-256
+`3fe566f2cf94f16a35e645d6a738a7f5b5bab7985f311d0bd70ef6c0dce26ec6`, decoded
+by [adt_ane.py](../silicon/adt_ane.py)): the ANE node owns a 32 MiB register
+aperture `0x26a000000`–`0x26c000000` plus the PMGR window
+`0x23b700000`–`0x23b78c000`. The H13 config register is therefore
+`0x26b90c000` and the ten descriptors `0x26b90c080`–`0x26b90c0c8`. Linux's
+`engine` region starts at aperture offset `0x1c04000`, about 3 MiB above the
+counter block. The same node names clock IDs `0x140`–`0x142`, clock gate
+`0x12e` and power gate `0x12e`.
+
 The Linux comparison is decisive for now:
 
 - **Not mapped.** The Asahi driver's `engine` mapping is `0x24000` bytes
-  (`0x26bc04000`–`0x26bc28000`). The config register `0x190c000` and the
-  descriptor registers `0x190c080`–`0x190c0c8` lie outside it and outside
-  every other mapped ANE resource. Accessing them through `ane->engine`
+  (`0x26bc04000`–`0x26bc28000`), a subrange of the 32 MiB ANE aperture. No
+  Linux device-tree node covers `0x26b90c000`. Accessing the counters needs a
+  platform mapping change as well as a driver change; `ane->engine + offset`
   would be out-of-bounds MMIO.
-- **No verified power equivalent.** Apple calls `Start` from
-  `EnableANEClocksAndPower` after `EnableSubblocksClocksAndPower`. Linux
-  resume only remaps TTBR, clears DART faults and enables TM; genpd handles
-  the five power domains, and the node declares no clocks.
-- **No firmware handshake.** The Linux driver loads no ANE firmware and has
-  no ready protocol, so Apple's cached firmware-readiness guards have no
-  verified Linux equivalent.
+- **Power yes, clocks no.** Apple's `EnableSubblocksClocksAndPower` drives
+  the PMGR power-state registers at `0xc000`–`0xc038`, the same registers
+  Linux's genpd provider manages, so the five power domains have a
+  register-level Linux equivalent. The macOS node's clock IDs `0x140`–`0x142`
+  and clock gate `0x12e` have no Linux clock driver, and the node declares no
+  clocks; no verified gate-ID-to-register mapping exists.
+- **No firmware handshake.** macOS loads ANE firmware through
+  `RTBuddyService::loadFirmware`. The Linux driver has no RTBuddy service,
+  loads no ANE firmware and has no ready protocol, so Apple's cached
+  firmware-readiness guards have no verified Linux equivalent.
 
 Predictions for a future approved capture: with no intervening work, two
 snapshots return equal values for a persistent counter and zero for the
@@ -476,7 +490,7 @@ second if it clears on read. A known 64 MiB FP16 projection should move DMA
 read bytes by at least the weight bytes if weights stream per submission,
 and an idle control should not. These predictions are recorded, not tested.
 
-Access remains forbidden while the counter block is unmapped or any power,
+Access remains forbidden while the counter block has no Linux mapping or any
 clock or firmware prerequisite lacks a verified Linux equivalent. The
 snapshot collector in the driver is therefore gated at compile time
 (`ANE_PERF_MMIO_VERIFIED = 0`) and exercises only mock registers.

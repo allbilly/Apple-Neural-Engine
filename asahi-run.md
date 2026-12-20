@@ -47,9 +47,12 @@ in `/proc/kallsyms`, none belonged to `ane`. Generic DMA mapping and fence
 events do not measure ANE transfers or stalls.
 
 The driver maps only the `engine` resource: `0x26bc04000`–`0x26bc28000`
-(`0x24000`, 144 KiB) on `/soc/ane@26a000000`. The H13 counter block (config
-`0x190c000`, descriptors `0x190c080`–`0x190c0c8`) is far outside it, and no
-other DT `reg` entry covers it.
+(`0x24000`, 144 KiB) on `/soc/ane@26a000000`, plus the three ANE DARTs. The
+macOS T8103 device tree gives the ANE a 32 MiB aperture at `0x26a000000`
+(`reg` entries `0x26a000000+0x2000000` and `0x23b700000+0x8c000`), placing the
+H13 counter block (config `0x190c000`, descriptors `0x190c080`–`0x190c0c8`)
+at `0x26b90c000`–`0x26b90c0c8`: inside the macOS aperture, outside every Linux
+mapping. [adt_ane.py](silicon/adt_ane.py) reproduces the decode.
 `power-domains` lists five genpds (`ane_set1..5`) under `ane_base`,
 `ane_sys_cpu` and `ane_sys`; the node declares no clocks. Runtime PM resume
 remaps TTBR, clears DART faults and enables TM, while genpd powers the rails;
@@ -81,11 +84,13 @@ module here or assume the historical profiling settings apply.
 must establish safe access and record predictions before a physical trial.
 Do not probe unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
 
-1. Resolve the [mapping and readiness gaps](docs/freeane-driver-scope.md#counter-access-review).
-   Verify the base used by Apple against a Linux resource and bound each
-   access within it. Never enable the existing `ane->engine + offset` read:
-   the offsets exceed that mapping. Document startup, teardown and the
-   conditions that prevent access after a failed resume or timeout.
+1. Map the ANE aperture on Linux. The macOS device tree places the H13
+   counters inside the 32 MiB ANE aperture at `0x26a000000`, but the Linux
+   node maps only the 144 KiB engine subrange (plus DARTs). A platform
+   mapping change is required before any counter access. Never enable the
+   existing `ane->engine + offset` read: the offsets exceed that mapping.
+   Then document startup, teardown and the conditions that prevent access
+   after a failed resume or timeout.
 2. The collector is complete offline in `~/ane_driver`; MMIO remains gated
    (`ANE_PERF_MMIO_VERIFIED` is zero). With tracing and `perf_snapshot`
    enabled, `ane_perf_<device>` holds one start (`s`) and one end (`d`) raw
@@ -101,7 +106,9 @@ Do not probe unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
    Verify the rollback image matches the running build. Stop on mismatch.
    Keep the installed image untouched and build the trial separately for
    that kernel. Review trial hashes, kernel compatibility and rollback.
-4. Obtain explicit approval before loading the reviewed trial.
+4. Obtain explicit approval before loading the reviewed trial. The
+   [trial review package](docs/ane-counter-trial.md) records the proposed
+   diff, overlay, capture steps and rollback plan.
    On an idle device, preserve power settings, use the exclusive `~/ane.lock`
    and restore settings and the baseline on exit, including failures. Verify
    the restored build ID and every recorded parameter against the preflight

@@ -449,6 +449,10 @@ def test_perf_dump_delta_and_unverified():
     dump = tile_dump(result).replace('status 0 paired', 'status 0x8 paired', 1)
     sample = tm.parse_perf_dump(dump)['samples'][0]
     assert sample['unverified'] and sample['delta'] == sample['raw']
+    # A read error suppresses the delta even when values increased.
+    dump = tile_dump(result).replace('status 0 paired', 'status 0x4 paired', 1)
+    sample = tm.parse_perf_dump(dump)['samples'][0]
+    assert sample['read_error'] and sample['delta'] is None
     # A decreasing value is an ambiguous wrap, not a negative delta.
     dump = tile_dump(result).replace('s0 ANE_NE_NOMINAL_CYCLES 0',
                                      's0 ANE_NE_NOMINAL_CYCLES 2', 1)
@@ -461,6 +465,44 @@ def test_perf_dump_delta_and_unverified():
     assert all(sample['paired'] is False for sample in parsed['samples'])
     with pytest.raises(ValueError):
         tm.join_telemetry(result, parsed | {'events_sha256': result['events_sha256']})
+    with pytest.raises(ValueError):
+        tm.parse_perf_dump(tile_dump(result), events_sha256='g' * 64)
+
+
+def pair_dump(pairs, mask=None, status=0):
+    mask = mask if mask is not None else sum(1 << index for index in pairs)
+    lines = [f'# mask={mask:#x} status={status:#x}']
+    for index, (first, second) in pairs.items():
+        name = PERF_NAMES[index]
+        lines += [f'a{index} {name} {first:x}', f'b{index} {name} {second:x}']
+    return '\n'.join(lines) + '\n'
+
+
+def test_perf_pair_verdicts():
+    parsed = tm.parse_perf_pair(pair_dump({0: (5, 5), 1: (7, 0)}))
+    assert parsed['counters'][PERF_NAMES[0]]['verdict'] == 'persistent'
+    assert parsed['counters'][PERF_NAMES[1]]['verdict'] == 'clears'
+    assert not parsed['unverified'] and not parsed['read_error']
+    parsed = tm.parse_perf_pair(pair_dump({0: (0, 0)}))
+    assert parsed['counters'][PERF_NAMES[0]]['verdict'] == 'inconclusive'
+    parsed = tm.parse_perf_pair(pair_dump({0: (9, 3)}, status=0x8))
+    assert parsed['counters'][PERF_NAMES[0]]['verdict'] == 'changed'
+    assert parsed['unverified']
+
+
+def test_perf_pair_rejects():
+    good = pair_dump({0: (5, 5)})
+    bad = [good.replace('a0 ANE_NE_NOMINAL_CYCLES', 'a0 ANE_DMA_READ_BYTES', 1),
+           good.replace('b0 ANE_NE_NOMINAL_CYCLES', 'a0 ANE_NE_NOMINAL_CYCLES', 1),
+           good.replace('b0 ANE_NE_NOMINAL_CYCLES 5\n', ''),
+           good.replace('a0 ANE_NE_NOMINAL_CYCLES 5',
+                        'a0 ANE_NE_NOMINAL_CYCLES 10000000000000000', 1),
+           good.replace('mask=0x1', 'mask=0x400'),
+           good.replace('status=0x0', 'status=0x10'),
+           good + 'b0 ANE_NE_NOMINAL_CYCLES 5\n']
+    for dump in bad:
+        with pytest.raises(ValueError):
+            tm.parse_perf_pair(dump)
 
 
 def test_perf_dump_later_ring_window():
@@ -489,6 +531,7 @@ def test_perf_dump_rejects():
            good.replace('s0 ANE_NE_NOMINAL_CYCLES 0\n', '', 1),
            good.replace('paired 1', 'paired 0', 1),
            good.replace('sample 1 id', 'sample 0 id', 1),
+           good.replace('sample 0 id 1', 'sample 0 id 0', 1),
            good.replace('id 2 ns', 'id 1 ns', 1)]
     for dump in bad:
         with pytest.raises(ValueError):

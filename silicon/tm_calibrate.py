@@ -770,6 +770,8 @@ PERF_NAMES = ('ANE_NE_NOMINAL_CYCLES', 'ANE_NE_THROTTLE_CYCLES',
 PERF_HEADER = re.compile(r'# captured=(\d+) lost=(\d+) capacity=(\d+) head=(\d+)')
 PERF_SAMPLE = re.compile(r'sample (\d+) id (\d+) ns (\d+) mask (0x[0-9a-f]+|0) status (0x[0-9a-f]+|0) paired ([01])')
 PERF_DESCRIPTOR = re.compile(r'([sd])(\d+) ([A-Z][A-Z0-9_]+) ([0-9a-f]+)')
+PERF_PAIR_HEADER = re.compile(r'# mask=(0x[0-9a-f]+|0) status=(0x[0-9a-f]+|0)')
+PERF_PAIR_VALUE = re.compile(r'([ab])(\d+) ([A-Z][A-Z0-9_]+) ([0-9a-f]+)')
 U64_LIMIT = 1 << 64
 
 
@@ -798,6 +800,7 @@ def parse_perf_dump(text, events_sha256=None):
             seq, key, ns, mask, status, paired = match.groups()
             require(seq == str(len(samples) + max(0, head - capacity)), 'sample order')
             key, ns, mask, status = int(key), int(ns), int(mask, 16), int(status, 16)
+            require(key > 0, 'sample identity')
             require(mask < 1 << len(PERF_NAMES), 'sample mask')
             require(status & ~0xf == 0, 'status bits')
             require(not samples or key > samples[-1]['id'], 'sample identity')
@@ -837,17 +840,57 @@ def parse_perf_dump(text, events_sha256=None):
                                 read_error=s['read_error'],
                                 unverified=s['unverified'], paired=s['paired'],
                                 start=s['start'], raw=s['raw'],
-                                delta=None if not s['paired'] or
+                                delta=None if not s['paired'] or s['read_error'] or
                                 any(s['raw'][n] < s['start'][n]
                                     for n in s['raw']) else
                                 {n: s['raw'][n] - s['start'][n]
                                  for n in s['raw']})
                            for s in samples])
     if events_sha256 is not None:
-        require(isinstance(events_sha256, str) and len(events_sha256) == 64,
+        require(isinstance(events_sha256, str) and len(events_sha256) == 64 and
+                all(c in '0123456789abcdef' for c in events_sha256),
                 'events hash')
         parsed['events_sha256'] = events_sha256
     return parsed
+
+
+def parse_perf_pair(text):
+    """Parse the driver's idle two-read calibration dump.
+
+    Each selected descriptor is read twice with no intervening work. The
+    verdict is ``persistent`` for equal nonzero values, ``clears`` when the
+    second read is zero, ``inconclusive`` for two zeros and ``changed`` for
+    any other pair. Descriptor identity and 64-bit range are enforced.
+    """
+    lines = text.splitlines()
+    require(lines, 'empty pair dump')
+    match = PERF_PAIR_HEADER.fullmatch(lines[0])
+    require(match, 'pair header')
+    mask, status = int(match.group(1), 16), int(match.group(2), 16)
+    require(mask < 1 << len(PERF_NAMES) and status & ~0xf == 0, 'pair header')
+    reads = {}
+    for line in lines[1:]:
+        match = PERF_PAIR_VALUE.fullmatch(line)
+        require(match, 'pair value')
+        side, index, name, value = match.groups()
+        index, value = int(index), int(value, 16)
+        require(index < len(PERF_NAMES) and mask >> index & 1 and
+                name == PERF_NAMES[index] and value < U64_LIMIT, 'pair identity')
+        require(side not in reads.setdefault(index, {}), 'duplicate pair read')
+        reads[index][side] = value
+    require(set(reads) == {index for index in range(len(PERF_NAMES))
+                           if mask >> index & 1}, 'pair count')
+    counters = {}
+    for index, pair in reads.items():
+        require(set(pair) == {'a', 'b'}, 'incomplete pair')
+        first, second = pair['a'], pair['b']
+        verdict = ('inconclusive' if first == second == 0 else
+                   'persistent' if first == second else
+                   'clears' if first and not second else 'changed')
+        counters[PERF_NAMES[index]] = dict(first=first, second=second,
+                                          verdict=verdict)
+    return dict(mask=mask, status=status, unverified=bool(status & 8),
+                read_error=bool(status & 4), counters=counters)
 
 
 def analyze_sweep(capture, before_text, events_text):

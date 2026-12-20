@@ -1,10 +1,11 @@
 # Mac runbook: base M1
 
 The [Asahi inventory](asahi-run.md#asahi-739-inventory) found no suitable
-event on 7.3.9. The offline review found two blockers: register mapping
-and hardware readiness. Revisit it when new platform evidence is available.
-No macOS workload run is pending. See the [measurement archive](docs/macos-measurements.md)
-for results and reproduction commands.
+event on 7.3.9. The offline review resolved the physical register mapping
+from the macOS device tree; a Linux mapping for the ANE aperture and hardware
+readiness still block access. No macOS workload run is pending. See the
+[measurement archive](docs/macos-measurements.md) for results and
+reproduction commands.
 
 ## Counter access
 
@@ -33,8 +34,9 @@ callers. Work offline; no register probes.
 
 Outcome on Asahi 7.3.9 (no register access): steps 1–2 are recorded in the
 [access review](docs/freeane-driver-scope.md#counter-access-review). The
-counter block is outside the driver's 144 KiB engine mapping, and Linux has
-no verified equivalent of Apple's subblock-clock or firmware-ready
-prerequisites. MMIO therefore stays disabled. Reopen only after a reviewed
-mapping extension and evidence for each prerequisite, then repeat steps 3–4
-with the driver reviewer.
+T8103 macOS device tree places the H13 counters at `0x26b90c000` inside the
+ANE's 32 MiB aperture at `0x26a000000`, while Linux maps only the 144 KiB
+engine subrange. Linux also has no ANE clock driver and no equivalent of
+Apple's firmware-ready handshake. MMIO therefore stays disabled. Reopen only
+after a reviewed platform mapping change and evidence for each clock and
+firmware prerequisite, then repeat steps 3–4 with the driver reviewer.

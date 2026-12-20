@@ -15,21 +15,28 @@ separate DMA, compute and stalls. The [Asahi 7.3.9 inventory](asahi-run.md#asahi
 found no suitable event. [macOS DMA measurements](docs/macos-measurements.md#paired-results)
 cannot establish Linux overlap or stall timing.
 
-- [ ] **Establish safe access offline.** The [review](docs/freeane-driver-scope.md#counter-access-review)
-  found the H13 offsets outside the 144 KiB engine mapping. Prove the register
-  base and resource bounds from platform evidence. Document Linux equivalents
-  for subblock clocks, power and firmware readiness through suspend and failure.
-  Keep MMIO disabled if any prerequisite is unknown, and review the mapping,
-  access sequence and frozen predictions before any register access. A
-  supported per-job event on a future kernel could bypass the driver work.
+- [x] **Physical mapping:** the T8103 macOS device tree places the H13
+  counters at `0x26b90c000`–`0x26b90c0c8`, inside the ANE's 32 MiB aperture
+  at `0x26a000000` ([decode](silicon/adt_ane.py)). Linux maps only the
+  144 KiB engine subrange, so no Linux mapping covers them.
+- [ ] **Map the aperture on Linux and verify readiness.** The macOS node names
+  ANE clock IDs `0x140`–`0x142` and clock gate `0x12e`; this kernel has no
+  PMGR clock driver for them, and macOS loads firmware through RTBuddy, which
+  Linux lacks. The five power domains do have a genpd equivalent. Keep MMIO
+  disabled until each prerequisite has a verified equivalent and the
+  [mapping, access sequence and predictions](docs/freeane-driver-scope.md#counter-access-review)
+  are reviewed. A supported per-job event on a future kernel could bypass
+  the driver work.
 - [x] **Collector:** the [driver](asahi-run.md#2-if-the-driver-needs-instrumentation)
   records start and end reads per TM submission, an idle read pair for reset
   semantics and an unverified status bit. The dump parser enforces the
   descriptor table, 64-bit range and paired/error rules. Host mock tests pass
   and it builds cleanly for 7.3.9. MMIO stays gated at compile time.
-- [ ] **Approve a specific trial.** Verify the matching kernel, module hashes,
-  settings and rollback procedure. Obtain explicit approval before loading.
-  Loading the current gated build would yield no counter samples.
+- [ ] **Approve a specific trial.** The [review package](docs/ane-counter-trial.md)
+  records the exact diff, overlay, load procedure and rollback plan. Verify the
+  matching kernel, module hashes, settings and rollback procedure. Obtain
+  explicit approval before loading. Loading the current gated build would
+  yield no counter samples.
 - [ ] **Linux calibration:** [join physical samples to TM](asahi-run.md#3-join-and-calibrate),
   measure overhead and verify units, resets and scaling against controls.
 - [ ] **Batch E:** choose a [measurable hypothesis](docs/freeane-driver-scope.md#counter-measurement-matrix)
