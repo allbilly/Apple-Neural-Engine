@@ -5,10 +5,13 @@ and no need to read process memory.  Scanning the cache files is safe: it only
 reads mapped file contents and works for every framework image.
 """
 import glob
+import os
 import re
 
 
 CACHE_GLOBS = ('/System/Library/dyld/dyld_shared_cache*',
+               '/System/Cryptexes/OS/System/Library/dyld/dyld_shared_cache*',
+               '/System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld/dyld_shared_cache*',
                '/System/Library/Caches/com.apple.dyld/dyld_shared_cache*')
 NEEDLES = (b'enable-summary-performance-stats', b'SummaryPerformance',
            b'PerfStatsMask', b'StatsMask', b'PerfCtr')
@@ -56,6 +59,10 @@ def cache_files():
 def main():
     paths = cache_files()
     if not paths:
+        for root in sorted({pattern.rsplit('/', 1)[0] for pattern in CACHE_GLOBS}):
+            listing = (repr(sorted(os.listdir(root))[:12])
+                       if os.path.isdir(root) else 'missing')
+            print(f'root {root}: {listing}', flush=True)
         raise SystemExit('no dyld shared cache found')
     found = []
     for path in paths:

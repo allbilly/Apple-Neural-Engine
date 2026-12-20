@@ -17,5 +17,18 @@ def test_scan_stream_case_insensitive_camel_case():
     assert 'EnableSummaryPerformanceStats' in found
 
 
+def test_cache_files_collects_every_root(monkeypatch):
+    listing = {
+        probe.CACHE_GLOBS[0]: ['/a/dyld_shared_cache_arm64e'],
+        probe.CACHE_GLOBS[2]: ['/b/dyld_shared_cache_arm64e.01',
+                               '/b/dyld_shared_cache_arm64e'],
+    }
+    monkeypatch.setattr(probe.glob, 'glob', lambda pattern: listing.get(pattern, []))
+    assert probe.cache_files() == [
+        '/a/dyld_shared_cache_arm64e',
+        '/b/dyld_shared_cache_arm64e',
+        '/b/dyld_shared_cache_arm64e.01']
+
+
 def test_scan_stream_no_match():
     assert probe.scan_stream(BytesIO(b'nothing here' * 10)) == []

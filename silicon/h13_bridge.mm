@@ -30,7 +30,11 @@ static void saveCallback(NSDictionary *info, NSString *out) {
 
 int main(int argc, char **argv) {
     @autoreleasepool {
-        if (argc != 4 || ![[NSString stringWithUTF8String:argv[3]] isEqualToString:@"h13"])
+        if ((argc != 4 && argc != 5) ||
+            ![[NSString stringWithUTF8String:argv[3]] isEqualToString:@"h13"])
+            return 2;
+        BOOL debug = argc == 5;
+        if (debug && ![[NSString stringWithUTF8String:argv[4]] isEqualToString:@"debug"])
             return 2;
         NSString *root = [NSString stringWithFormat:@"%s/", argv[1]];
         NSString *out = [NSString stringWithFormat:@"%s/", argv[2]];
