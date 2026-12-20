@@ -102,42 +102,22 @@ The first run at `67a90bd` emitted nothing because the keys were in the I/O
 dictionary. The 16 KiB growth matches the public report that the debug flag
 grows an H13 program by one page.
 
-- [ ] Compiler option matrix: the option probe recovered
-  `enable-summary-performance-stats`/`EnableSummaryPerformanceStats` from
-  ANECompiler on macOS 15 and 26. Test one flag set per compile against a
-  debug baseline: default; debug (`CompileANEProgramForDebugging=YES`,
-  `DebugMask=0x7fffffff`); debug with `DebugMask=0xffffffff`;
-  `EnableSummaryPerformanceStats`; debug + `EnableSummaryPerformanceStats`;
-  `DumpStatusDictionaryToFile`; `GenerateStaticPerfAnalytics`;
-  `GenerateAnalyticsBuffer`. The extra keys come from freedomtan's
-  `mil_to_hwx.cc` flags dictionary and the maderix option mapping (via
-  omarchy-mlx), both on other compiler versions. Defer
-  `PerfTracer1Config`/`PerfTracer2Config` until a valid config string is known.
-  Record per run: HWX size, section table, debug-section size and hash,
-  status-plist presence and `ModelMaxDramUsage`, decode errors. Implemented in
-  `silicon/h13_stats_probe.py`, `silicon/h13_bridge.mm` and the workflow; the
-  result closes after the next pushed run.
-- [ ] Archive every compiled HWX image (not just the section table) in the CI
-  artifact so the debug payload can be parsed offline. The workflow now passes
-  `--keep-hwx`; awaiting the run.
-- [ ] Parse `__DEBUG,__debug_info`: header, record count, record types,
-  strings and any counter descriptors. Compare against the 24-counter list in
-  the ANE-REFERENCE gist.
+- [x] Compiler option matrix: at `a09bfbf` only the debug modes added
+  `__DEBUG,__debug_info` (+16 KiB); `summary`, `dump-status`,
+  `static-analytics` and `analytics-buffer` alone left the HWX at 49,152
+  bytes. `EnableSummaryPerformanceStats` grew the debug section from 2,232 to
+  2,240 bytes, and `DebugMask=0xffffffff` changed nothing except the embedded
+  output path. The embedded flag list has no stats-mask or PMU-counter option.
+- [x] Archive every compiled HWX image in the CI artifact (`--keep-hwx`).
+- [ ] Parse `__DEBUG,__debug_info`: the text records are decoded (compiler
+  identity, 50 module flags, input/output paths); the binary record stream is
+  still open, with no public format specification found. Compare any counter
+  descriptors against the 24-counter list in the ANE-REFERENCE gist.
 - [ ] If two runs of the same request return identical debug payloads, repeat
   with a per-trial MIL salt to rule out the ANECompiler cache.
 - [ ] Dump ANECompiler strings around `EnableSummaryPerformanceStats` to find
   sibling keys and the `h13g` options-plist structure.
 - [ ] Compare macOS 15 and 26 payloads for the same graph (compiler drift).
-- [ ] Kernel extension (needs a real T8103 macOS install; the CI VM cannot
-  supply it): the option probe at `2c6d6cb` found
-  `BootKernelExtensions.kc` (204 entries) and `SystemKernelExtensions.kc`
-  (172 entries), both `MH_FILESET`, but no ANE kext among their entries, and
-  the plain `kernel.release.*` files are `MH_EXECUTE`. The probe now uses
-  [silicon/kernelcache_ane.py](silicon/kernelcache_ane.py), which checks the
-  file type instead of comparing the magic against `0xcafef00d`. On the M1's
-  macOS (or an IPSW kernelcache), archive `AppleH11ANEInterface` and dump
-  `ANEH13_PerfCtr`, `initStatsBufferSection`, `StartPerformanceCounters`,
-  `ReadPerformanceCounters`, `statsMask` and `__debug_info`.
 
 Public workflow artifacts can be fetched without a token through
 `https://nightly.link/allbilly/Apple-Neural-Engine/actions/artifacts/<id>.zip`;

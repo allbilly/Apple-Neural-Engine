@@ -241,8 +241,11 @@ program and one task with zero decode errors. The option probe also recovered
 ANECompiler on macOS 15 and 26. The gist warns that ANECompiler caches
 compiled programs, so a bit-identical payload across runs should be repeated
 with a per-trial MIL salt. Even the confirmed debug section satisfies only the
-compiler prerequisite: nothing here arms a stats mask or maps a stats buffer;
-compiler next steps are in
+compiler prerequisite: nothing here arms a stats mask or maps a stats buffer.
+The matrix at `a09bfbf` showed that only the debug flag adds the section
+(+16 KiB) and that `EnableSummaryPerformanceStats` grows it by 8 bytes; the
+section embeds the compiler's 50-flag command line, in which no stats-mask or
+PMU-counter option appears. Compiler next steps are in
 [todo.md](../todo.md#macos-compiler-experiments-hosted-ci-no-ane) and runtime
 steps in [macos-run.md](../macos-run.md).
 

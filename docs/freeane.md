@@ -1018,12 +1018,35 @@ is bit-identical across runs should be repeated with a per-trial MIL salt.
 
 The option probe separately recovered `enable-summary-performance-stats` and
 `EnableSummaryPerformanceStats` from ANECompiler on both macOS 15 and 26.
-Testing that option, preserving the HWX images and parsing the debug payload
-are tracked in
+Parsing the debug payload remains tracked in
 [todo.md](../todo.md#macos-compiler-experiments-hosted-ci-no-ane); runtime
 steps are in [macos-run.md](../macos-run.md). Even the confirmed debug
 section satisfies only the compiler prerequisite: a non-zero stats mask, a
 mapped stats buffer and a driver path are still required.
+
+The eight-mode matrix ran at `a09bfbf` (macOS 26.7.3, ANECompiler 9.510.0;
+artifact verified against GitHub's SHA-256). Only the three debug modes
+changed the HWX: `debug`, `debug-mask` and `debug-summary` each added
+`__DEBUG,__debug_info` for +16,384 bytes, while `summary`, `dump-status`,
+`static-analytics` and `analytics-buffer` alone stayed at 49,152 bytes. The
+debug section is 2,232 bytes for `debug` and `debug-mask` and 2,240 for
+`debug-summary`, so `EnableSummaryPerformanceStats` adds 8 bytes.
+`DebugMask=0xffffffff` changes no payload byte except the embedded `-o` path
+string.
+
+The section is a tagged binary stream that embeds text records. The text
+records identify `zin_ane_compiler v9.510.0` (`ModuleVersion: 9.510.0`) and,
+under `ModuleCompilationFlags`, the command line: `-t h13`, 50 module flags
+with their effective values, `-i <model.mil>` and `-o <mode>/model.hwx`. Among
+them are `--enable-summary-performance-stats=false` (true in summary mode),
+`--enable-context-switch-events=false`, `--dump-parallel-score=false` and
+`--max-td-latency=-1`. No flag names a stats mask, PMU counter or
+stats-descriptor size. Because the output path is embedded, two runs of the
+same request can differ in full-image hash while their section tables match.
+A record-level parse of the binary stream remains open: no public
+specification of it was found (the ANE-REFERENCE gist covers the stats gate
+and the counter registers, not this serialization), and the stream's framing
+is not self-describing enough to decode from these three samples alone.
 
 #### H13 compiler probe audit
 
