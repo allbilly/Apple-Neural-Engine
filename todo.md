@@ -130,9 +130,9 @@ whole softmax uses the GPT-2 table.
   factorizations and E3 density are also captured and agree (knee at 64 MiB;
   64 MiB factorizations within 4%; 72 MiB split 2.2× cheaper; density ratio
   0.996). TM E4/E5 and the interleaved schedule still need the privileged
-  session. Hardware-counter attribution
-  stays blocked: no validated independent base-M1 DMA, compute or stall
-  counter source exists. Resume it only with one.
+  session. Hardware-counter attribution stays blocked: the ANE counter block
+  exists but is gated behind a stats-descriptor section and macOS `aned`, with
+  no reachable independent source from Linux. Resume it only with one.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
 
 ## Offline verification

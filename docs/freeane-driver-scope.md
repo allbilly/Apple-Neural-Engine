@@ -182,13 +182,40 @@ union of host submission windows. This can quantify dispatch gaps but
 cannot separate DMA and compute. `~/hwx_compiler/josh` uses the same
 accounting in its H14 unary receipts. The T8103 clock ladder documented in
 `~/ane-linux-experiments/receipts/2026-10-01-t8103-ane-fw-vs-t602x` does
-not establish the TM tick rate. No validated base-M1 DMA, compute or stall
-counter mapping surfaced in the local review. Later-generation H16–H18 and
+not establish the TM tick rate. Later-generation H16–H18 and
 M4 telemetry/trace register descriptions are not established T8103 mappings;
 the H13 firmware PMU references found locally are power-control commands,
 not readable performance counters. `powermetrics -s ane_power` produced no
 ANE power or frequency rows and `ioreg` exposed no live ANE performance
 counters. No unverified M1 register probe was installed.
+
+A public review refines this: the ANE does have a hardware performance-counter
+block, it is just not reachable from our stack. [sbryngelson/ane-guide,
+chapter 33](https://ane-guide.readthedocs.io/en/latest/part-8-system-internals/33-telemetry.html)
+documents 24 per-task-descriptor counters on H13 (NE, L2 and L2PE cycles,
+stalls, DMA bytes, energy), enabled by a stats mask at
+`ANEProgramCreateArgs+0x6c`. The [ANE-REFERENCE
+gist](https://gist.github.com/andyoneal/f1227ad5a5583704bb75a49b703b180f)
+reports the H13 counter register block at `0x0190c0xx`. Access is gated: the
+compiled program needs a stats-descriptor section that our compiler does not
+emit, `aned` zeroes the mask for third-party clients, and forcing a non-zero
+mask makes the program load fail. The readable whole-engine channels (DRAM
+read/write bytes, energy, clock residency) exist only through macOS IOReport
+and are aggregate, not per-descriptor; [freedomtan's
+ane_pmu_profiler](https://github.com/freedomtan/ane_pmu_profiler) reaches the
+29-register PMU on macOS through `aned` and CoreML. [m1n1's
+`hw/ane.py`](https://github.com/AsahiLinux/m1n1/blob/main/proxyclient/m1n1/hw/ane.py)
+CLK0-3/CTR0-3 are a 24 MHz timebase, and the local T6001 measurement read CTR
+as constant `0x3`. Apple's [US11663107B2](https://patents.google.com/patent/US11663107B2/en)
+(performance monitoring of neural-network work) and
+[US20240095541A1](https://patents.google.com/patent/US20240095541A1/en)
+(comparing task schedules by a hardware performance metric) describe the
+concept but expose no T8103 register interface. The gated block must not be
+probed from Linux without an offline-validated prediction. The one accessible
+counter path is a macOS boot on the same M1: IOReport whole-engine DRAM byte
+counters around a CoreML workload could test whether above-cap work re-reads
+weights, but they cannot bracket our Linux submissions and need a separate
+measurement session.
 
 Additional candidates reviewed and rejected as validated sources: the TM
 block exposes `TM_COMMITTED` (TM+0x44), read by an existing local fullchain
