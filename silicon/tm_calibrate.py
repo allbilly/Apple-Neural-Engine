@@ -55,6 +55,7 @@ SHAPES = ((8192, 4096), (8704, 4096), (9216, 4096))
 SWEEP_SHAPES = ((8192, 4096), (7680, 4096), (7936, 4096), (8064, 4096),
                 (8320, 4096), (8448, 4096), (8704, 4096))
 SWEEP_RUNTIMES = ('matched-uncapped',)
+SWEEP_REFERENCE = (8192, 4096)
 SWEEP_MIN_SHAPES = 3
 SWEEP_MAX_WEIGHT_BYTES = 128 * 2**20
 # E3: input density at fixed weights, 72 MiB uncapped.
@@ -541,6 +542,37 @@ def analyze_calibration(capture, before_text, events_text):
                 gaps=gaps)
 
 
+def capture_slots(shapes, repeats, schedule=None):
+    """(N, K, iteration) execution order.
+
+    Without a schedule each shape runs all its repeats consecutively, as in the
+    original matrix.  A schedule is one repeat's shape order; it is replayed
+    ``repeats`` times and each shape's iteration counts its occurrences.
+    """
+    shapes = tuple(shapes)
+    if schedule is None:
+        return [(n, k, iteration) for n, k in shapes
+                for iteration in range(repeats)]
+    schedule = tuple(tuple(shape) for shape in schedule)
+    require(len(schedule) >= len(shapes) and set(schedule) == set(shapes),
+            'capture schedule')
+    occurrences = {shape: 0 for shape in shapes}
+    slots = []
+    for _ in range(repeats):
+        for shape in schedule:
+            slots.append((shape[0], shape[1], occurrences[shape]))
+            occurrences[shape] += 1
+    return slots
+
+
+def interleaved_schedule(shapes, reference):
+    """One repeat alternating the reference with every other shape."""
+    shapes = tuple(shapes)
+    require(reference in shapes and len(shapes) >= 2, 'interleaved schedule')
+    return tuple(item for shape in shapes if shape != reference
+                 for item in (reference, shape))
+
+
 def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
                         repeats=ATTRIBUTION_REPEATS, warmups=ATTRIBUTION_WARMUPS,
                         runtimes=ATTRIBUTION_RUNTIMES,
@@ -572,8 +604,7 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
     cases = sorted(capture['cases'], key=lambda case: case['call']['host_start_ns'])
     expected_order = [
         (n, k, label, iteration, mode)
-        for n, k in shapes
-        for iteration in range(repeats)
+        for n, k, iteration in capture_slots(shapes, repeats, capture.get('schedule'))
         for label in (runtimes if iteration % 2 == 0
                       else tuple(reversed(runtimes)))
         for mode in input_modes
@@ -582,8 +613,8 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
              case.get('input', 'default'))
             for case in cases}
     expected_cases = {(n, k, label, iteration, mode)
-                      for n, k in shapes for label in runtimes
-                      for iteration in range(repeats) for mode in input_modes}
+                      for n, k, iteration in capture_slots(shapes, repeats, capture.get('schedule'))
+                      for label in runtimes for mode in input_modes}
     require(seen == expected_cases and len(cases) == len(expected_cases),
             'incomplete attribution matrix')
     require([(case['n'], case['k'], case['runtime'], case['iteration'],
@@ -1317,16 +1348,18 @@ def planned_submissions(label, n, k):
 def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
                         warmups=ATTRIBUTION_WARMUPS,
                         runtimes=ATTRIBUTION_RUNTIMES,
-                        input_modes=('default',)):
+                        input_modes=('default',), schedule=None):
     shapes = tuple(tuple(shape) for shape in shapes)
     runtimes = tuple(runtimes)
     input_modes = tuple(input_modes)
+    schedule = None if schedule is None else tuple(tuple(shape) for shape in schedule)
+    slots = capture_slots(shapes, repeats, schedule)
     require(runtimes and len(set(runtimes)) == len(runtimes) and
             set(runtimes) <= set(RUNTIME_LIBRARIES), 'runtime selection')
     require(input_modes and len(set(input_modes)) == len(input_modes) and
             set(input_modes) <= set(INPUT_MODES), 'input mode selection')
-    expected_submissions = repeats * len(input_modes) * sum(
-        planned_submissions(label, n, k) for n, k in shapes for label in runtimes)
+    expected_submissions = len(input_modes) * sum(
+        planned_submissions(label, n, k) for n, k, _ in slots for label in runtimes)
     require(expected_submissions <= MAX_RECORDED_JOBS,
             f'ring capacity: {expected_submissions} measured submissions exceed '
             f'{MAX_RECORDED_JOBS}; split the experiment across module reloads')
@@ -1352,6 +1385,8 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
         input_modes=list(input_modes),
         libraries={}, cases=[],
     )
+    if schedule is not None:
+        report['schedule'] = [list(shape) for shape in schedule]
     try:
         for label, runtime in instances.items():
             runtime.open()
@@ -1360,7 +1395,7 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
         before_text = RING.read_text()
         require(parse_records(before_text) == [], 'ring not empty before capture')
         report['stats_before'] = STATS.read_text()
-        for n, k in shapes:
+        for n, k, iteration in slots:
             weights, x, expected = vectors(n, k)
             inputs = {mode: input_vectors(weights, x, expected, mode)
                       for mode in input_modes}
@@ -1372,35 +1407,34 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
                     infos[label] = validate_plan(
                         label, instances[label].plan_info(plans[label], n, k), n, k)
                 del weights
-                for iteration in range(repeats):
-                    order = (runtimes if iteration % 2 == 0
-                             else tuple(reversed(runtimes)))
-                    for label in order:
-                        runtime = instances[label]
-                        plan, y = plans[label], outputs[label]
-                        for mode in input_modes:
-                            x, expected = inputs[mode]
-                            set_profile_events(0)
-                            warm = call_runtime(runtime, plan, x, y, expected)
-                            require(warm['submissions'] == infos[label]['tile_count'],
-                                    'warmup submission count')
-                            for profile in warm['profile']:
-                                check_profile(profile)
-                            set_profile_events(1)
-                            call = call_runtime(runtime, plan, x, y, expected)
-                            require(call['submissions'] == infos[label]['tile_count'],
-                                    'measured submission count')
-                            for profile in call['profile']:
-                                check_profile(profile)
-                            report['cases'].append(dict(
-                                runtime=label, n=n, k=k, iteration=iteration,
-                                input=mode, storage_MiB=2 * n * k / 2**20,
-                                plan=dict(infos[label]),
-                                call=call,
-                                warmup_submissions=warm['submissions'],
-                                output_verified=True,
-                                output_sha256=sha256(expected.tobytes()).hexdigest(),
-                            ))
+                order = (runtimes if iteration % 2 == 0
+                         else tuple(reversed(runtimes)))
+                for label in order:
+                    runtime = instances[label]
+                    plan, y = plans[label], outputs[label]
+                    for mode in input_modes:
+                        x, expected = inputs[mode]
+                        set_profile_events(0)
+                        warm = call_runtime(runtime, plan, x, y, expected)
+                        require(warm['submissions'] == infos[label]['tile_count'],
+                                'warmup submission count')
+                        for profile in warm['profile']:
+                            check_profile(profile)
+                        set_profile_events(1)
+                        call = call_runtime(runtime, plan, x, y, expected)
+                        require(call['submissions'] == infos[label]['tile_count'],
+                                'measured submission count')
+                        for profile in call['profile']:
+                            check_profile(profile)
+                        report['cases'].append(dict(
+                            runtime=label, n=n, k=k, iteration=iteration,
+                            input=mode, storage_MiB=2 * n * k / 2**20,
+                            plan=dict(infos[label]),
+                            call=call,
+                            warmup_submissions=warm['submissions'],
+                            output_verified=True,
+                            output_sha256=sha256(expected.tobytes()).hexdigest(),
+                        ))
             finally:
                 for label, plan in plans.items():
                     instances[label].free_plan(plan)
@@ -1443,6 +1477,8 @@ def main():
     sweep.add_argument('--shapes', type=shape_argument, default=SWEEP_SHAPES,
                        help='comma-separated NxK list')
     sweep.add_argument('--repeats', type=int, default=ATTRIBUTION_REPEATS)
+    sweep.add_argument('--interleaved', action='store_true',
+                       help='alternate the 64 MiB reference with every other shape')
     for name in ('analyze-calibration', 'analyze-attribution', 'analyze-sweep',
                  'analyze-density', 'analyze-reuse', 'analyze-composition'):
         sub = commands.add_parser(name)
@@ -1453,8 +1489,10 @@ def main():
     elif args.command == 'capture-attribution':
         result = capture_attribution()
     elif args.command == 'capture-sweep':
+        schedule = (interleaved_schedule(args.shapes, SWEEP_REFERENCE)
+                    if args.interleaved else None)
         result = capture_attribution(shapes=args.shapes, repeats=args.repeats,
-                                     runtimes=SWEEP_RUNTIMES)
+                                     runtimes=SWEEP_RUNTIMES, schedule=schedule)
     elif args.command == 'capture-density':
         result = capture_attribution(shapes=E3_SHAPES, repeats=E3_REPEATS,
                                      runtimes=E3_RUNTIMES,

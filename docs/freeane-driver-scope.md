@@ -189,22 +189,22 @@ not readable performance counters. `powermetrics -s ane_power` produced no
 ANE power or frequency rows and `ioreg` exposed no live ANE performance
 counters. No unverified M1 register probe was installed.
 
-A public review refines this: the ANE does have a hardware performance-counter
-block, it is just not reachable from our stack. [sbryngelson/ane-guide,
-chapter 33](https://ane-guide.readthedocs.io/en/latest/part-8-system-internals/33-telemetry.html)
+A public review refines this: the counter block is identified, but access is
+not. Known: [sbryngelson/ane-guide, chapter
+33](https://ane-guide.readthedocs.io/en/latest/part-8-system-internals/33-telemetry.html)
 documents 24 per-task-descriptor counters on H13 (NE, L2 and L2PE cycles,
 stalls, DMA bytes, energy), enabled by a stats mask at
-`ANEProgramCreateArgs+0x6c`. The [ANE-REFERENCE
+`ANEProgramCreateArgs+0x6c`; the [ANE-REFERENCE
 gist](https://gist.github.com/andyoneal/f1227ad5a5583704bb75a49b703b180f)
-reports the H13 counter register block at `0x0190c0xx`. The block is
-identified, but access and its register layout are not validated: the base is
-decompile-derived rather than measured on T8103, and the per-counter offsets,
-widths, ordering and power-domain requirements are undocumented. The compiled
-program also needs a stats-descriptor section that our compiler does not
-emit; `aned` zeroes the mask for third-party clients, and forcing a non-zero
-mask makes the program load fail. The readable whole-engine channels (DRAM
-read/write bytes, energy, clock residency) exist only through macOS IOReport
-and are aggregate, not per-descriptor; [freedomtan's
+reports the H13 counter register block at `0x0190c0xx`; and macOS IOReport
+exposes aggregate whole-engine DRAM bytes, energy and clock residency. Not
+established: the per-counter offsets, widths, read order and power-domain
+requirements (the H13 base is decompile-derived, not measured on T8103), or
+any way to arm the block from our stack. The compiled program needs a
+stats-descriptor section that our compiler does not emit; `aned` zeroes the
+mask for third-party clients, and forcing a non-zero mask makes the program
+load fail. The readable whole-engine channels are aggregate, not
+per-descriptor; [freedomtan's
 ane_pmu_profiler](https://github.com/freedomtan/ane_pmu_profiler) reaches the
 29-register PMU on macOS through `aned` and CoreML. [m1n1's
 `hw/ane.py`](https://github.com/AsahiLinux/m1n1/blob/main/proxyclient/m1n1/hw/ane.py)
@@ -615,6 +615,7 @@ shape overrides and the E3 density mode:
 ```sh
 bash silicon/t6_sweep.sh
 bash silicon/t6_sweep.sh --shapes 10240x3072,10592x3072,10912x3072,11264x3072,12288x3072 --repeats 2
+bash silicon/t6_sweep.sh --interleaved --repeats 1
 bash silicon/t6_sweep.sh --density
 ```
 

@@ -152,39 +152,41 @@ def calibration_archive():
 def attribution_archive(shapes=tm.SHAPES, repeats=tm.ATTRIBUTION_REPEATS,
                         warmups=tm.ATTRIBUTION_WARMUPS,
                         runtimes=tm.ATTRIBUTION_RUNTIMES,
-                        input_modes=('default',)):
+                        input_modes=('default',), schedule=None):
     ring = Ring()
     cases = []
     total_jobs = 0
-    for n, k in shapes:
+    shapes = tuple(tuple(shape) for shape in shapes)
+    slots = tm.capture_slots(shapes, repeats,
+                             None if schedule is None else tuple(schedule))
+    for n, k, iteration in slots:
         plans = {label: plan_for(label, n, k) for label in runtimes}
-        for iteration in range(repeats):
-            order = (runtimes if iteration % 2 == 0
-                     else tuple(reversed(runtimes)))
-            for label in order:
-                plan = plans[label]
-                count = plan['tile_count']
-                for mode in input_modes:
-                    ring.ns += count * 100_000
-                    total_jobs += count
-                    call_start = ring.ns
-                    call_end = call_start + count * 100_000
-                    for slot in range(count):
-                        ring.add_job(call_start + slot * 100_000)
-                    total_jobs += count
-                    call = dict(
-                        run_ns=count * 2000, submissions=count,
-                        profile=[profile_record() for _ in range(count)],
-                        host_start_ns=call_start, host_end_ns=call_end,
-                    )
-                    ring.ns = call_end + 100_000
-                    cases.append(dict(
-                        runtime=label, n=n, k=k, iteration=iteration,
-                        input=mode, storage_MiB=2 * n * k / 2**20,
-                        plan=deepcopy(plan), call=call,
-                        warmup_submissions=count, output_verified=True,
-                        output_sha256=sha256(mode.encode()).hexdigest(),
-                    ))
+        order = (runtimes if iteration % 2 == 0
+                 else tuple(reversed(runtimes)))
+        for label in order:
+            plan = plans[label]
+            count = plan['tile_count']
+            for mode in input_modes:
+                ring.ns += count * 100_000
+                total_jobs += count
+                call_start = ring.ns
+                call_end = call_start + count * 100_000
+                for slot in range(count):
+                    ring.add_job(call_start + slot * 100_000)
+                total_jobs += count
+                call = dict(
+                    run_ns=count * 2000, submissions=count,
+                    profile=[profile_record() for _ in range(count)],
+                    host_start_ns=call_start, host_end_ns=call_end,
+                )
+                ring.ns = call_end + 100_000
+                cases.append(dict(
+                    runtime=label, n=n, k=k, iteration=iteration,
+                    input=mode, storage_MiB=2 * n * k / 2**20,
+                    plan=deepcopy(plan), call=call,
+                    warmup_submissions=count, output_verified=True,
+                    output_sha256=sha256(mode.encode()).hexdigest(),
+                ))
     assert len(ring.records) <= tm.TM_SLOTS, 'test archive exceeds the physical ring'
     capture = dict(
         schema=tm.ATTRIBUTION_SCHEMA, kernel='test-kernel', device='apple,t8103',
@@ -196,6 +198,8 @@ def attribution_archive(shapes=tm.SHAPES, repeats=tm.ATTRIBUTION_REPEATS,
         cases=cases, stats_before=stats_text(0, 0),
         stats_after=stats_text(total_jobs, total_jobs * 12_345),
     )
+    if schedule is not None:
+        capture['schedule'] = [list(shape) for shape in schedule]
     return tm.make_archive(tm.ATTRIBUTION_ARCHIVE_SCHEMA, capture,
                            {'before': empty_ring(), 'events': ring_text(ring.records)})
 
@@ -663,6 +667,50 @@ def test_physical_tm_composition_is_additive_per_tile():
     # The 64+8 total is the sum of its two independently timed parts.
     parts = summary['64+8']['per_part_median_ticks']
     assert abs(sum(parts) - summary['64+8']['median_total_ticks']) < 100
+
+
+def test_capture_slots_interleave_the_reference():
+    schedule = tm.interleaved_schedule(tm.SWEEP_SHAPES, tm.SWEEP_REFERENCE)
+    assert len(schedule) == 2 * len(tm.SWEEP_SHAPES) - 2
+    assert schedule[0] == tm.SWEEP_REFERENCE
+    assert set(schedule) == set(tm.SWEEP_SHAPES)
+    slots = tm.capture_slots(tm.SWEEP_SHAPES, 2, schedule)
+    assert len(slots) == 2 * len(schedule)
+    for start in (0, len(schedule)):
+        repeat = slots[start:start + len(schedule)]
+        assert repeat[0][:2] == tm.SWEEP_REFERENCE
+        assert sorted({n for n, _, _ in repeat}) == sorted(
+            n for n, _ in tm.SWEEP_SHAPES)
+        assert sum(1 for n, _, _ in repeat if n == 8192) == len(tm.SWEEP_SHAPES) - 1
+    # The reference's iteration counts its occurrences across both repeats.
+    assert [iteration for n, k, iteration in slots
+            if (n, k) == tm.SWEEP_REFERENCE] == list(range(12))
+    # The default order still runs every repeat of one shape consecutively.
+    assert tm.capture_slots(tm.SWEEP_SHAPES, 2)[:2] == [
+        (8192, 4096, 0), (8192, 4096, 1)]
+    with pytest.raises(ValueError, match='capture schedule'):
+        tm.capture_slots(tm.SWEEP_SHAPES, 1, schedule[:-1])
+
+
+def test_interleaved_sweep_archive_round_trip():
+    schedule = tm.interleaved_schedule(tm.SWEEP_SHAPES, tm.SWEEP_REFERENCE)
+    archive = attribution_archive(shapes=tm.SWEEP_SHAPES, repeats=1,
+                                  runtimes=tm.SWEEP_RUNTIMES, schedule=schedule)
+    capture, before, events = tm.verify_archive(
+        json.loads(json.dumps(archive)), tm.ATTRIBUTION_ARCHIVE_SCHEMA,
+        tm.ATTRIBUTION_SCHEMA)
+    result = tm.analyze_sweep(capture, before, events)
+    assert result['jobs'] == len(schedule) == 12
+    order = [(row['n'], row['iteration']) for row in result['tiles']]
+    assert order[:3] == [(8192, 0), (7680, 0), (8192, 1)]
+    assert order[-1] == (8704, 0)
+
+
+def test_interleaved_sweep_two_repeats_exceed_the_ring():
+    schedule = tm.interleaved_schedule(tm.SWEEP_SHAPES, tm.SWEEP_REFERENCE)
+    with pytest.raises(ValueError, match='ring capacity'):
+        tm.capture_attribution(shapes=tm.SWEEP_SHAPES, repeats=2,
+                               runtimes=tm.SWEEP_RUNTIMES, schedule=schedule)
 
 
 def test_parse_records_accepts_pre_push_stale_event():
