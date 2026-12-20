@@ -190,6 +190,17 @@ not readable performance counters. `powermetrics -s ane_power` produced no
 ANE power or frequency rows and `ioreg` exposed no live ANE performance
 counters. No unverified M1 register probe was installed.
 
+Additional candidates reviewed and rejected as validated sources: the TM
+block exposes `TM_COMMITTED` (TM+0x44), read by an existing local fullchain
+script, plus `TM_IRQ_UNK1`/`TM_IRQ_UNK2`, which the driver reads and discards;
+none has documented semantics. The per-task descriptor fields `ExeCycles`,
+`LogEvents`, `Exceptions`, `DebugLogEvents` and `DebugExceptions` are not
+established as hardware-updated or host-readable. macOS's DPE performance
+counter is not AP-readable on T8103, and the H13 firmware string
+`ANE_DRAM_EVENT_STATS_BUFFER_VERSION not supported` implies an event-stats
+buffer concept with no documented layout or host interface. Any of these
+would need an offline-validated prediction before a powered TM read.
+
 ### Telemetry implementation and calibration
 
 Driver `1db687e` builds against Fairydust `7.1.13+`. `make test` in
@@ -338,10 +349,14 @@ Line 0 recorded `0x03400000`, `0x01400003`, `0x05400003`; line 1 recorded
 Global drain order interleaved differently between lines, while per-line
 order and multiplicity were unchanged across recording phases, idle gaps,
 shape setup, matched runtime rewrites and cliff sizes. The first and terminal
-codes are the ones used for span bounds. The intermediate codes remain
-undecoded: this observes drained records, not hardware issue order, event
-semantics or a DMA, compute or stall counter measurement. The analysis reports
-this literal distribution as `event_lines`; the physical archive test pins it.
+codes are the ones used for span bounds. Local sources establish only the
+terminal match: `ane_tm.c` waits for `0x05000000 | (nid << 16) | (td_count - 1)`,
+so bits 16–23 are the NID and the low 16 bits are the last task index, giving
+`0x05400003` for these four-task jobs. Types 1 and 3 have no local
+documentation. The intermediate codes remain undecoded: this observes drained
+records, not hardware issue order, event semantics or a DMA, compute or stall
+counter measurement. The analysis reports this literal distribution as
+`event_lines`; the physical archive test pins it.
 
 The analysis now also reports each consecutive drained interval
 (`phases`) and each tile's last line-1 interval as `final_tick_span`. The
@@ -491,5 +506,7 @@ either question. Driver work is out of scope for the current plan.
   Matmul against ones is a useful control and cannot establish native
   `reduce_sum` behavior.
 - **Timing:** [FreeANE stage measurements](freeane.md#base-m1-profiling-results)
-  cover validated workloads. Internal DMA overlap and SRAM banking still
-  need independent evidence.
+  cover validated workloads. The frozen sweep and factorization experiments in
+  [the T6 scope](freeane-driver-scope.md#controlled-weight-cliff-experiments)
+  can separate capacity from geometry using TM intervals. Internal DMA overlap
+  and SRAM banking still need independent evidence.

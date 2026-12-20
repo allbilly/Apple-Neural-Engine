@@ -191,8 +191,9 @@ def phase_spans(job):
     rows = {}
     for line in (0, 1):
         events = [event for event in job['events'] if event['line'] == line]
+        terminal = 0x05000000 | (job['nid'] << 16) | (job['tasks'] - 1)
         require(events and events[0]['info'] == FIRST_INFO and
-                events[-1]['info'] == TERMINAL_INFO, 'phase endpoint')
+                events[-1]['info'] == terminal, 'phase endpoint')
         spans = []
         for before, after in zip(events, events[1:]):
             host_ns = after['ns'] - before['ns']
