@@ -10,7 +10,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def parse(text, since=0):
+def parse(text, since=0, *, summary=None):
     lines = text.splitlines()
     header = re.fullmatch(r'# overwritten=(\d+) head=(\d+)', lines[0] if lines else '')
     require(header and len(lines) >= 3 and
@@ -35,6 +35,7 @@ def parse(text, since=0):
                 first_id = job
             require(active is None and job == len(jobs)+first_id and job > 0, 'submission order')
             active = (job, nid, tasks)
+            begin = ns
             push, ends = None, {}
         require(active == (job, nid, tasks), 'identity')
         if kind in ('B', 'P', 'F'):
@@ -49,12 +50,24 @@ def parse(text, since=0):
                 ends[line] = (push, ns, tick)
         elif kind == 'F':
             require(len(ends) == 2, 'missing terminal')
+            if summary is not None:
+                summary.append((job, begin, push, ns, tasks, rc))
             jobs.append(ends)
             active = None
         else:
             require(kind == 'B', 'stale event or count overflow')
     require(active is None and jobs, 'incomplete snapshot')
     return jobs
+
+
+def coreglass(text, since=0):
+    """Emit Coreglass's host timeline contract, without inventing a single TM tick."""
+    rows = []
+    parse(text, since, summary=rows)
+    require(len(rows) >= 2, 'Coreglass requires two submissions')
+    return ('# ane_timeline: seq submit_ns start_ns end_ns tasks rc\n'
+            '# ane_driver: host B/P/F markers, includes polling and cleanup\n'
+            + ''.join(' '.join(map(str, row))+'\n' for row in reversed(rows)))
 
 
 def bounds(jobs, line, max_hz):
@@ -88,7 +101,16 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('snapshot', type=Path)
     p.add_argument('--since', type=int, default=0, help='head from pre-run snapshot on same binding')
-    p.add_argument('--max-hz', type=int, required=True, help='independently justified upper bound')
+    p.add_argument('--max-hz', type=int, help='independently justified upper bound')
+    p.add_argument('--coreglass', type=Path, help='write a newest-first host timeline')
     args = p.parse_args()
-    jobs = parse(args.snapshot.read_text(), args.since)
-    print(json.dumps([bounds(jobs, line, args.max_hz) for line in (0, 1)], indent=2))
+    if args.max_hz is None and args.coreglass is None:
+        p.error('specify --coreglass or --max-hz')
+    text = args.snapshot.read_text()
+    if args.coreglass is not None:
+        dump = coreglass(text, args.since)
+        with args.coreglass.open('x') as f:
+            f.write(dump)
+    if args.max_hz is not None:
+        jobs = parse(text, args.since)
+        print(json.dumps([bounds(jobs, line, args.max_hz) for line in (0, 1)], indent=2))

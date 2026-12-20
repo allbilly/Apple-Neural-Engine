@@ -215,6 +215,29 @@ ambiguous wraps and inconsistent rates. A compatible interval only
 supports a free-running clock hypothesis for that snapshot. It cannot
 identify DMA activity or prove a counter survives power transitions.
 
+### Coreglass integration and bounded trial
+
+Driver `8626092` adds load-time `stats=1`. Coreglass `6299491` reads
+`busy_ns`, `jobs` and `in_flight` at `accel0/device/ane_stats`. Its Xray
+counter importer requires three key/value lines. The offline exporter
+`python3 -m silicon.tm_timeline events --coreglass ane_timeline` converts
+validated B/P/F host timestamps to newest-first submission rows. Xray
+labels this format `omarchy-ane`; the actual producer is `ane_driver`.
+The exec interval includes polling and cleanup. Keep the original events
+for clock analysis. Synthetic timeline and counter imports passed locally.
+
+On this idle Fairydust host only, run `bash silicon/t6_capture.sh` as the
+device owner in an interactive terminal. It verifies local binary hashes,
+requests sudo, temporarily swaps only `ane.ko`, and compares 15 submissions
+each with raw events disabled/enabled, keeping aggregate stats on. It
+attempts to restore `92f1005` on exit, without forced unload. An active
+client, wedged device or expired authorization may prevent rollback;
+verify the reported build ID before further hardware work. The module
+swap requires an idle device and can interrupt other clients. The script
+leaves raw files under `build/t6-trial.*`. Only the baseline workload,
+preflight and offline importer have run here; the privileged path awaits
+interactive authentication.
+
 ## Earlier prototype
 
 An isolated prototype explored bounds checks, completion events, DMA

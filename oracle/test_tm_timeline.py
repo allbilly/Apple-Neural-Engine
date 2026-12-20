@@ -1,5 +1,5 @@
 import pytest
-from silicon.tm_timeline import bounds, parse
+from silicon.tm_timeline import bounds, coreglass, parse
 
 
 def snapshot():
@@ -26,6 +26,16 @@ def test_clock_bounds():
         bounds(jobs, 0, 10**13)
     with pytest.raises(ValueError, match='inconsistent'):
         bounds(jobs, 0, 500_000)
+
+
+def test_coreglass():
+    dump = coreglass(snapshot(), 10)
+    assert dump.splitlines()[2:] == ['4 4000000 4000001 4000004 4 0',
+                                    '3 3000000 3000001 3000004 4 0']
+    with pytest.raises(ValueError):
+        coreglass(snapshot(), 15)
+    with pytest.raises(ValueError):
+        coreglass(snapshot().replace('F -1 0 0 0', 'F -1 0 0 -5'))
 
 
 @pytest.mark.parametrize('old,new', [('overwritten=0', 'overwritten=1'), ('E 0', 'S 0'),

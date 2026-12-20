@@ -93,8 +93,8 @@ whole softmax uses the GPT-2 table.
 - [x] **T6 · Offline tests:** simulate both IRQ lines, stale pre-launch events,
   overflow, ring wrap, concurrent reads and profiling disabled. Verify identical
   MMIO ordering and completion decisions against `92f1005`.
-- [x] **T6 · Driver:** `~/ane_driver` `1db687e` adds opt-in per-device records
-  with loss counts. [Build and calibration procedure](docs/freeane-driver-scope.md#telemetry-implementation-and-calibration).
+- [x] **T6 · Driver:** `~/ane_driver` `8626092` adds opt-in per-device records
+  with loss counts and Coreglass statistics. [Trial procedure](docs/freeane-driver-scope.md#coreglass-integration-and-bounded-trial).
 - [ ] **T6 · Calibration:** after approved module replacement, compare profiling
   on/off overhead and outputs. Establish tick units, wrap behavior and event
   meaning across idle gaps. Reject incomplete traces and ambiguous wraps.
