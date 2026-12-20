@@ -1,7 +1,8 @@
 # Mac runbook: base M1
 
 The [Asahi inventory](asahi-run.md#asahi-739-inventory) found no suitable
-event on 7.3.9. Continue with the offline review below.
+event on 7.3.9. The offline review found two blockers: register mapping
+and hardware readiness. Revisit it when new platform evidence is available.
 No macOS workload run is pending. See the [measurement archive](docs/macos-measurements.md)
 for results and reproduction commands.
 
@@ -21,9 +22,10 @@ callers. Work offline; no register probes.
    A runtime-PM reference alone does not prove the counter block is live.
 3. Document each proposed register's purpose, width, side effects and reset
    behavior. Predict raw deltas for a known workload and an idle control.
-   Resolve reset semantics with two snapshots and no intervening work: equal
-   values indicate a persistent counter, a zero second value clearing. The
-   macOS 64-byte client unit alone cannot establish either.
+   For a future approved test, predict two snapshots with no intervening work:
+   a nonzero value repeats if persistent or drops to zero if cleared on read.
+   Two zeros are inconclusive. The macOS 64-byte client unit alone cannot
+   establish either behavior.
 4. Give the [driver reviewer](asahi-run.md#2-if-the-driver-needs-instrumentation)
    the evidence, proposed sequence, predictions and conditions that forbid
    access. If a prerequisite has no verified Linux equivalent, leave MMIO

@@ -1,8 +1,7 @@
 # Base M1 ANE: remaining work
 
-**Next: [review the counter evidence](docs/freeane-driver-scope.md#counter-access-review).**
-Enabling counter MMIO needs an approved mapping extension plus verified power
-and firmware sequencing; loading a trial module needs explicit approval.
+**Two independent blockers:** T6 needs safe per-submission telemetry on Linux.
+FPGA validation needs a dedicated board runner. Neither requires a new Mac run.
 Keep the 64 MiB padded FP16 weight cap. On Linux, splitting 72 MiB into
 64 + 8 MiB reduced the summed final task-manager (TM) intervals from
 [4.09 to 1.76 ms](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments)
@@ -16,35 +15,38 @@ separate DMA, compute and stalls. The [Asahi 7.3.9 inventory](asahi-run.md#asahi
 found no suitable event. [macOS DMA measurements](docs/macos-measurements.md#paired-results)
 cannot establish Linux overlap or stall timing.
 
-- [x] **Access review:** [offline](mac-run.md#counter-access) conclusion is
-  MMIO stays disabled. The counter block is outside the 144 KiB engine
-  mapping, and Linux has no verified equivalent of Apple's subblock-clock or
-  firmware-ready prerequisites. Read/reset predictions are recorded.
-- [x] **Measurement choice:** [matrix](docs/freeane-driver-scope.md#counter-measurement-matrix)
-  maps each descriptor to a hypothesis. Per-submission aggregates can test
-  weight re-fetch, compute, stall and throttle classes; overlap, bank
-  conflicts and stall reasons still need intervals or dependency traces.
-- [x] **Driver:** [opt-in snapshot ring](asahi-run.md#2-if-the-driver-needs-instrumentation)
-  in `~/ane_driver` (`ane_perf.c`), keyed by TM submission ID, with lost,
-  reset, overflow and read-error reporting. Host mock tests pass, the
-  debugfs dump parser is covered by the TM tests, and it builds cleanly for
-  7.3.9. MMIO is gated at compile time.
-- [ ] **Approval:** review the driver diff and enrol a trial build before any
-  physical capture. Loading a trial module needs explicit approval.
+- [ ] **Establish safe access offline.** The [review](docs/freeane-driver-scope.md#counter-access-review)
+  found the H13 offsets outside the 144 KiB engine mapping. Prove the register
+  base and resource bounds from platform evidence. Document Linux equivalents
+  for subblock clocks, power and firmware readiness through suspend and failure.
+  Keep MMIO disabled if any prerequisite is unknown. A supported per-job
+  event on a future kernel could bypass the driver work.
+- [ ] **Complete the [collector](asahi-run.md#2-if-the-driver-needs-instrumentation).**
+  The mock-tested ring takes one completion snapshot. Add a way to measure
+  idle read pairs and per-tile deltas, reject unknown reset/overflow state
+  and validate descriptor names against their mask bits. Review the mapping,
+  access sequence and frozen predictions before any register access.
+- [ ] **Approve a specific trial.** Verify the matching kernel, module hashes,
+  settings and rollback procedure. Obtain explicit approval before loading.
+  Loading the current gated build would yield no counter samples.
 - [ ] **Linux calibration:** [join physical samples to TM](asahi-run.md#3-join-and-calibrate),
   measure overhead and verify units, resets and scaling against controls.
-- [ ] **Batch E:** [freeze and test predictions](asahi-run.md#4-run-batch-e).
+- [ ] **Batch E:** choose a [measurable hypothesis](docs/freeane-driver-scope.md#counter-measurement-matrix)
+  and [freeze and test predictions](asahi-run.md#4-run-batch-e).
   Close T6 only when the same event explains both the onset above 64 MiB
   and recovery after splitting. Report misses against the original bounds.
 
 ## Physical FPGA
 
 - [ ] Provision an isolated `freeane-ypcb` runner with XC7K480T YPCB, DLC10,
-  Vivado and `hw_server`. Run the approved [smoke workflow](.github/workflows/freeane.yml)
-  on `main`; require VIO `pass=1`, `done=1`, index `9`.
+  Vivado and `hw_server`. Confirm `xc7k480t_0` on JTAG. Dispatch the
+  [workflow](.github/workflows/freeane.yml) on `main` with `fpga=true` and
+  `hardware` environment approval. Archive timing, utilization, bitstream
+  identity and the [VIO result](fpga/ypcb_m1/program_read.tcl):
+  `pass=1`, `done=1`, `test_idx=9`.
 - [ ] Follow the [`feat/fpga` board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification)
-  for timing closure, exact JTAG replay and paired Verilator benchmarks.
-  This work is independent of T6.
+  for `freeane-bulk` timing closure, bit-exact JTAG replay, paired Verilator
+  benchmarks and the private layer replay. The smoke test covers nine vectors.
 
 ## Constraints and pins
 

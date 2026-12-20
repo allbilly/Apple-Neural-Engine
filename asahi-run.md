@@ -1,6 +1,7 @@
 # Asahi runbook: base M1 (`apple,t8103`)
 
-**Next: [offline safety review](mac-run.md#counter-access).** Repeat the
+**Counter access blocked:** the [offline review](mac-run.md#counter-access)
+found no safe mapping or verified readiness sequence. Repeat the
 inventory after kernel or driver changes. Keep the 64 MiB weight cap in normal
 use. The [Linux timing controls](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments)
 locate the slowdown in the final task-manager (TM) interval. They do not
@@ -76,23 +77,31 @@ module here or assume the historical profiling settings apply.
 
 ## 2. If the driver needs instrumentation
 
-**Stop here until the [offline safety review](mac-run.md#counter-access)
-establishes safe register access and predicts the readings.** Do not probe
-unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
+**Steps 1–2 are offline only.** The [safety review](mac-run.md#counter-access)
+must establish safe access and record predictions before a physical trial.
+Do not probe unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
 
-1. Record `uname -r`, the loaded module build ID, installed module path
+1. Resolve the [mapping and readiness gaps](docs/freeane-driver-scope.md#counter-access-review).
+   Verify the base used by Apple against a Linux resource and bound each
+   access within it. Never enable the existing `ane->engine + offset` read:
+   the offsets exceed that mapping. Document startup, teardown and the
+   conditions that prevent access after a failed resume or timeout.
+2. Finish the collector offline. At `~/ane_driver` revision `cc04893`,
+   `ANE_PERF_MMIO_VERIFIED` is zero. The only capture point is after TM
+   completion, before queue release. With tracing enabled, the intended
+   `ane_perf_<device>` dump holds one raw 64-bit value per selected descriptor
+   per submission. The ring counts overwrites. Reset, overflow and read
+   failures are mock-tested only: `ane_perf_status()` returns zero and the
+   read callback always reports success. Establish how to detect invalid
+   samples or exclude ambiguous windows before trusting deltas.
+   Design a separate calibration record for idle pairs and before/after
+   samples; the join below accepts one record per TM ID.
+3. Record `uname -r`, the loaded module build ID, installed module path
    (`modinfo -n ane`), hash and parameters, including privileged settings.
    Verify the rollback image matches the running build. Stop on mismatch.
    Keep the installed image untouched and build the trial separately for
-   that kernel. Obtain explicit approval before loading or installing it.
-2. The snapshot collector now exists in `~/ane_driver`: `perf_snapshot` and
-   `perf_mask` record one raw 64-bit read per descriptor, keyed by TM submission ID, in
-   `ane_perf_<device>`, with lost, reset, overflow and read-error reporting.
-   Host mock tests cover mask selection, ring wrap, failures and
-   persistent-versus-clear-on-read values. MMIO is gated at compile time
-   (`ANE_PERF_MMIO_VERIFIED`); enabling it is a reviewed code change, not a
-   parameter. See the driver README.
-3. Review trial hashes, kernel compatibility and rollback before loading.
+   that kernel. Review trial hashes, kernel compatibility and rollback.
+4. Obtain explicit approval before loading the reviewed trial.
    On an idle device, preserve power settings, use the exclusive `~/ane.lock`
    and restore settings and the baseline on exit, including failures. Verify
    the restored build ID and every recorded parameter against the preflight
@@ -106,9 +115,12 @@ own reviewed identity checks and rollback path. Never bypass the hash checks.
 
 In [tm_calibrate.py](silicon/tm_calibrate.py), `join_telemetry` takes the
 validated `analyze_attribution` result and a stream with `events_sha256`
-(exact TM text), `lost` and `samples`. `parse_perf_dump` converts the driver's
-`ane_perf` debugfs text into that stream, keeping each descriptor's raw value
-and status flags. Each sample needs the ring job `id`,
+(exact TM text), `lost` and `samples`. `parse_perf_dump` parses the driver's
+`ane_perf` debugfs text and rejects read errors. The capture process must
+bind the dump to the exact TM text and supply `events_sha256` separately.
+Before physical use, enforce the descriptor index/name mapping and unsigned
+64-bit range; the parser currently accepts arbitrary names and larger values.
+Each sample needs the ring job `id`,
 host `ns` between B and F, `reset` and `overflow` flags and a `raw` counter
 dictionary. The synthetic tests cover split tiles and invalid joins. This
 checks sample identity only. A physical collector must establish counter

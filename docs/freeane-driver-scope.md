@@ -967,8 +967,10 @@ per-tile bracketed reads joined to TM events, alternating B, W, S, C and F
 with bit-exact outputs, both IRQ lines and zero loss. First establish
 semantics with two reads and no intervening work (equal values if persistent,
 zero on the second if clearing; two zeros are inconclusive) and two known byte sizes for the
-DMA unit. Then: if the DMA excess appears at W and vanishes on S, T6 closes as
-per-tile above-64-MiB weight re-fetch in the memory path. H1 versus H4 (both
+DMA unit. If excess DMA appears at W and vanishes on S within the frozen
+bounds, report the extra traffic. Attributing it to weight re-fetch also
+requires controls that isolate weight traffic from other reads and show
+that the event explains both timing changes on holdouts. H1 versus H4 (both
 can re-fetch), DRAM versus L2, the exact stall reason and generality beyond
 K = 4096 stay open without a verified bank map or dependency trace.
 
@@ -982,7 +984,7 @@ on physical hardware. The prototype is excluded from the CI changes.
 
 The review established why the experimental commands should stay disabled.
 Developing a replacement driver went beyond what FreeANE needed to answer
-either question. Driver work is out of scope for the current plan.
+either question. Current driver work is limited to T6 telemetry.
 
 ## Evidence still needed
 
