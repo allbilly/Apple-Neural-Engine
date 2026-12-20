@@ -1,7 +1,7 @@
 # macOS ANE work
 
-Only steps that need macOS on the physical M1 belong here: ANE runtime work
-and kernel-extension extraction from the T8103 install. Hosted macOS CI work
+Open steps here require macOS on the physical M1. Static driver analysis
+was completed from Apple's T8103 restore image. Hosted macOS CI work
 (compiler experiments, artifacts) is in [todo.md](todo.md), and so is all
 Linux/Asahi work.
 
@@ -12,12 +12,13 @@ Linux/Asahi work.
   untried cell.
 - [ ] Trace `_ANEModel.perfStatsMask` → `_ANEPerformanceStats`
   (`driverMaskForANEFMask:` 0→0, 1→1, 2→4, 4→8, 8→2, >0xF→0).
-- [ ] Resolve `ANEHWDevice+0x372d`, the byte `StartPerformanceCounters` reads
-  at two sites and the kext text never writes.
+- [x] Resolve `ANEHWDevice+0x372d`: `initializeANEProperties` writes 1
+  (`0x3598 + 0x195`) in T8103 build 25G83. This is static evidence only.
 - [ ] IOReport whole-engine DRAM bytes, energy and clock residency around
   CoreML workloads for the frozen sizes below.
-- [ ] If IOReport is not enough, read the 24 per-descriptor counters out of
-  the stats buffer (layout from the debug section).
+- [ ] If IOReport is insufficient, check which stats-buffer fields are
+  available. The H13 driver table has ten entries; the framework names 24
+  across targets. The observed debug records do not specify a buffer layout.
 
 ### Frozen IOReport experiment
 
@@ -34,13 +35,40 @@ Decision rules are in
 [docs/freeane-driver-scope.md](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments).
 Record predictions before capturing; report misses, do not widen ranges.
 
-## Kernel extension extraction (real T8103 macOS install)
+### Capture procedure (physical M1 only)
 
-- [ ] The option probe at `2c6d6cb` found `BootKernelExtensions.kc` (204
-  entries) and `SystemKernelExtensions.kc` (172 entries), both `MH_FILESET`,
-  but no ANE kext among their entries; the plain `kernel.release.*` files are
-  `MH_EXECUTE`. On the M1's macOS (or an IPSW kernelcache), archive
-  `AppleH11ANEInterface` and dump `ANEH13_PerfCtr`, `initStatsBufferSection`,
-  `StartPerformanceCounters`, `ReadPerformanceCounters`, `statsMask` and
-  `__debug_info`. [silicon/kernelcache_ane.py](silicon/kernelcache_ane.py)
-  checks the file type and carves the kext by file offset.
+Use arm64 Python 3.11 with Xcode command-line tools. From the repo root:
+
+```sh
+mkdir -p build
+python3.11 -m venv build/ct
+build/ct/bin/pip install coremltools==9.0 numpy==1.26.4
+xcrun clang -fobjc-arc -dynamiclib -framework Foundation -lIOReport \
+  silicon/h13_ioreport.m -o build/h13_ioreport.dylib
+build/ct/bin/python -m silicon.h13_ioreport build/h13_ioreport.dylib build/inventory
+plutil -p build/inventory/channels.plist | grep -Ei 'ANE|neural|dram|dcs'
+```
+
+Check channel scope and units. System-wide DRAM traffic cannot by itself
+establish ANE reads. If usable channels exist, close other ANE workloads:
+
+```sh
+build/ct/bin/python -m silicon.h13_ioreport build/h13_ioreport.dylib \
+  build/m1-ioreport --capture
+```
+
+Use a fresh directory per trial. The sampler runs 32-row FP16 projections
+with K=4096, 31 active inputs per row and shared dense ±1 weights. Each split
+uses the same weight slices as the combined model. Four warmups precede 32
+repetitions and a matched idle window. Inspect `runs.jsonl` and the active
+and idle plist deltas. Verify placement with Instruments and check physical
+tiling separately: `CPU_AND_NE` permits CPU fallback and Core ML may split
+large weights. Reject attribution if either check fails. Normalize idle
+traffic to active time before subtracting and dividing by repetitions and
+logical MiB. Record raw measurements even when predictions miss.
+
+## Kernel extension extraction
+
+- [x] [T8103 restore analysis](docs/freeane-driver-scope.md#t8103-restore-analysis)
+  recovered `AppleH11ANEInterface` from macOS 26.6.2 (25G83). No macOS boot
+  is needed to repeat extraction. Recheck static findings on other builds.

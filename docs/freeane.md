@@ -1019,7 +1019,7 @@ is bit-identical across runs should be repeated with a per-trial MIL salt.
 
 The option probe separately recovered `enable-summary-performance-stats` and
 `EnableSummaryPerformanceStats` from ANECompiler on both macOS 15 and 26.
-Parsing the debug payload remains tracked in
+Further compiler experiments are tracked in
 [todo.md](../todo.md#macos-compiler-experiments-hosted-ci-no-ane); runtime
 steps are in [macos-run.md](../macos-run.md). Even the confirmed debug
 section satisfies only the compiler prerequisite: a non-zero stats mask, a
@@ -1031,7 +1031,7 @@ changed the HWX: `debug`, `debug-mask` and `debug-summary` each added
 `__DEBUG,__debug_info` for +16,384 bytes, while `summary`, `dump-status`,
 `static-analytics` and `analytics-buffer` alone stayed at 49,152 bytes. The
 debug section is 2,232 bytes for `debug` and `debug-mask` and 2,240 for
-`debug-summary`, so `EnableSummaryPerformanceStats` adds 8 bytes.
+`debug-summary`. The mode name also changes the embedded output path.
 `DebugMask=0xffffffff` changes no payload byte except the embedded `-o` path
 string.
 
@@ -1044,10 +1044,52 @@ them are `--enable-summary-performance-stats=false` (true in summary mode),
 `--max-td-latency=-1`. No flag names a stats mask, PMU counter or
 stats-descriptor size. Because the output path is embedded, two runs of the
 same request can differ in full-image hash while their section tables match.
-A record-level parse of the binary stream remains open: no public
-specification of it was found (the ANE-REFERENCE gist covers the stats gate
-and the counter registers, not this serialization), and the stream's framing
-is not self-describing enough to decode from these three samples alone.
+
+#### H13 debug records
+
+At `daa7b50` the [compiler comparison](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50629929239)
+and [option probe](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50629929257)
+both passed. All five artifact ZIPs matched GitHub's SHA-256 digests. The
+width-64 sum compiled to one program and one task on each OS. The same MIL
+hash was used on both, with temporary directories under `/tmp`.
+
+| macOS | ANECompiler | debug / mask / summary with debug (bytes) | records | `--` flags |
+|---|---|---|---:|---:|
+| 15.8.3 | 8.5.5 | 1712 / 1720 / 1720 | 15 | 41 |
+| 26.7.3 | 9.510.0 | 2096 / 2096 / 2104 | 16 | 50 |
+
+[The parser](../silicon/h13_drift.py) consumes two little-endian u32s per
+header: tag and total record length including the header. Every observed
+length is a multiple of eight. It consumed all bytes of the 12 debug images
+from this run and the three from `a09bfbf`. The driver independently reads
+both words, uses the body at +8 and advances by the second word in
+`ZinComputeProgramGetIndexOfCompilationUnitFromDebugInfo`.
+
+The tag order in hex (parentheses show raw 64-bit values) is:
+
+```text
+0 80d(1) 8 803 801(0) 1 800(1) 9 3 800(3) 4 800(4) 5 802(0) [814(0)] 80f(2)
+```
+
+Only macOS 26 has `814(0)`. The `803` body includes a string table and
+trailing binary data. Its digest covers the entire body. Outside that record
+the bytes are identical across modes on each compiler. The eight-byte
+difference at `a09bfbf` therefore cannot be attributed to new counter
+descriptors. The summary flag changes `false` to `true`; the output path
+also changes. No recognizable counter list appeared. The other numeric tags
+are retained without assuming field meanings.
+
+On each runner the identical-path repeat and both separately salted MIL
+trials matched the baseline debug hash. All three input hashes differed
+between the repeat and salts. Whitespace normalization could still allow
+cache hits. The macOS 26 baseline adds 14 flag strings and drops five,
+including a change from `--enable-l2-cached-buffer=false` to `true`.
+
+Both `ipsw`-extracted compiler images show `DumpStatusDictionaryToFile`,
+`GenerateStaticPerfAnalytics`, `GenerateAnalyticsBuffer`, `SplitKernelSection`,
+`EnableContextSwitchEvents` and `PerfTracer1Config`/`PerfTracer2Config`.
+The sampled context contains `h13g` as a target, with no options-plist
+schema, valid tracer configuration or stats-mask key identified.
 
 #### H13 compiler probe audit
 

@@ -3,9 +3,34 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import struct
 import sys
 
 from silicon.h13_stats_probe import DEBUG_SECTION, section_image
+
+
+def records(data):
+    """Walk H13 debug records, retaining unknown tags without assigning meaning."""
+    rows = []
+    offset = 0
+    while offset < len(data):
+        if len(data) - offset < 8:
+            raise ValueError(f'truncated debug header at {offset}')
+        tag, size = struct.unpack_from('<II', data, offset)
+        if size < 8 or size % 8 or size > len(data) - offset:
+            raise ValueError(f'invalid debug size {size} at {offset}')
+        body = data[offset + 8:offset + size]
+        row = dict(offset=offset, tag=hex(tag), size=size)
+        if tag == 0x803:
+            row['strings'] = [s.decode() for s in re.findall(rb'[ -~]{4,}', body)]
+            row['body_sha256'] = sha256(body).hexdigest()
+        elif len(body) == 8:
+            row['u64'] = int.from_bytes(body, 'little')
+        elif body:
+            row['hex'] = body.hex()
+        rows.append(row)
+        offset += size
+    return rows
 
 
 def payload(directory, mode, run):
@@ -22,6 +47,8 @@ def payload(directory, mode, run):
     normalized = raw.replace(root + b'/', b'<root>/')
     flags = {s.decode() for s in re.findall(rb'--[!-~]+', normalized)}
     return dict(size=len(raw), sha256=run['debug_info_sha256'],
+                task_count=run.get('decoded', {}).get('task_count'),
+                records=records(raw),
                 root_occurrences=raw.count(root + b'/'),
                 normalized_sha256=sha256(normalized).hexdigest()), flags
 

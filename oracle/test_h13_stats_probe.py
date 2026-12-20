@@ -66,7 +66,9 @@ def test_drift(tmp_path):
 
     def save(directory, flag, mil='same'):
         directory.mkdir(exist_ok=True)
-        raw = f'{directory}/model.mil --flag={flag}'.encode()
+        text = f'{directory}/model.mil --flag={flag}'.encode()
+        text += bytes(-len(text) % 8)
+        raw = struct.pack('<II', 0x803, len(text) + 8) + text
         (directory / 'debug.hwx').write_bytes(hwx_with_payload(raw))
         run = dict(command=['bridge', str(directory)], debug_info=True,
                    debug_info_sha256=sha256(raw).hexdigest())
@@ -81,9 +83,21 @@ def test_drift(tmp_path):
     row = compare(left, right)['modes']['debug']
     assert not row['normalized_equal']
     assert row['added'] == ['--flag=2'] and row['removed'] == ['--flag=1']
+    assert row['macos15']['records'][0]['strings'][0].endswith('--flag=1')
     save(right, 2, 'different')
     with pytest.raises(ValueError, match='mil_sha256'):
         compare(left, right)
+
+
+def test_debug_records():
+    from silicon.h13_drift import records
+    data = struct.pack('<IIIIQ', 8, 8, 0x814, 16, 42)
+    assert records(data) == [dict(offset=0, tag='0x8', size=8),
+                             dict(offset=8, tag='0x814', size=16, u64=42)]
+    for bad in [data[:-1], data[:7], struct.pack('<II', 1, 0),
+                struct.pack('<II', 1, 9) + b'x']:
+        with pytest.raises(ValueError):
+            records(bad)
 
 
 def test_option_neighbors(tmp_path):

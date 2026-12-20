@@ -12,6 +12,8 @@ on:
       - silicon/h13_bridge.mm
       - silicon/h13_stats_probe.py
       - silicon/h13_drift.py
+      - silicon/h13_ioreport.m
+      - silicon/h13_ioreport.py
       - silicon/audit_h13.py
 permissions:
   contents: read
@@ -74,7 +76,11 @@ jobs:
           fi
       - name: Probe whether debug compiler options emit __DEBUG,__debug_info
         if: ${{ !cancelled() && steps.bridge.outcome == 'success' }}
-        run: TMPDIR=/tmp python -m silicon.h13_stats_probe build/reference build/ane-compile-hwx build/reports --keep-hwx --check-cache
+        run: |
+          export TMPDIR=/tmp
+          python -m silicon.h13_stats_probe build/reference build/ane-compile-hwx build/reports --keep-hwx --check-cache
+          python -m silicon.h13_stats_probe build/reference build/ane-compile-hwx build/reports/wide \
+            --keep-hwx --case reduce_probe_sum_ax2_1x128x16x16 --modes default,debug,debug-summary
       - name: Compile identical MIL and compare with decoded H13 references
         run: python -m silicon.compare_h13 build/reference build/compiler/build/mil-hwxc build/ane-compile-hwx build/reports
       - name: Probe matmul activation chains, standalone operations and reductions offline
@@ -85,6 +91,13 @@ jobs:
         run: |
           python -m pip install numpy==2.4.6
           python -m silicon.h13_batch build/reference build/ane-compile-hwx build/reports/batch
+      - name: Build the IOReport sampler and export a model without loading it
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun clang -fobjc-arc -dynamiclib -framework Foundation -lIOReport silicon/h13_ioreport.m -o build/h13_ioreport.dylib
+          python -m venv build/ct
+          build/ct/bin/pip install coremltools==9.0 numpy==1.26.4
+          build/ct/bin/python -c 'from silicon.h13_ioreport import inputs, model; print(model(inputs()[1], export_only=True).get_spec().description)'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -103,9 +116,11 @@ jobs:
           pattern: h13-compiler-macos-*-${{ github.sha }}
           path: reports
       - name: Compare debug payloads and effective flags
-        run: python -m silicon.h13_drift reports/h13-compiler-macos-{15,26}-${{ github.sha }} | tee drift.json
+        run: |
+          python -m silicon.h13_drift reports/h13-compiler-macos-{15,26}-${{ github.sha }} | tee drift.json
+          python -m silicon.h13_drift reports/h13-compiler-macos-{15,26}-${{ github.sha }}/wide | tee drift-wide.json
         shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: h13-drift-${{ github.sha }}
-          path: drift.json
+          path: drift*.json

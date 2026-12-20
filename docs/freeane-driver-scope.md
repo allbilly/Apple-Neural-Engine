@@ -192,21 +192,21 @@ counters. No unverified M1 register probe was installed.
 A public review refines this: the counter block is identified, but access is
 not. Known: [sbryngelson/ane-guide, chapter
 33](https://ane-guide.readthedocs.io/en/latest/part-8-system-internals/33-telemetry.html)
-documents 24 per-task-descriptor counters on H13 (NE, L2 and L2PE cycles,
-stalls, DMA bytes, energy), enabled by a stats mask at
+describes 24 framework counter names (NE, L2 and L2PE cycles, stalls, DMA
+bytes, energy) and a stats mask at
 `ANEProgramCreateArgs+0x6c`; the [ANE-REFERENCE
 gist](https://gist.github.com/andyoneal/f1227ad5a5583704bb75a49b703b180f)
 reports the H13 counter register block at `0x0190c0xx`; and macOS IOReport
-exposes aggregate whole-engine DRAM bytes, energy and clock residency. No
-local source contains that base: a prior macOS ioreg capture lists the
+may expose aggregate DRAM bytes, energy and clock residency. A prior
+macOS ioreg capture lists the
 counter machinery's kext classes (`AppleANEPerfCounterReadFunction`,
 `ANEProgramLegacyResource`) but no register map. Not
 established: the per-counter offsets, widths, read order and power-domain
 requirements (the H13 base is decompile-derived, not measured on T8103), or
 any way to arm the block from our stack. The compiled program needs a
-stats-descriptor section that our compiler does not emit; `aned` zeroes the
-mask for third-party clients, and forcing a non-zero mask makes the program
-load fail. Apple's compiler does expose a related switch: our HWX samples
+debug section. Reports of `aned` zeroing third-party masks and loads failing
+with nonzero masks still need testing with a debug program on this machine.
+Apple's compiler does expose a related switch: our HWX samples
 embed `--enable-summary-performance-stats=false`, and the option probe
 recovered its key as `EnableSummaryPerformanceStats` from ANECompiler on
 macOS 15 and 26. FreeANE's compiler source emits no stats section. What
@@ -243,10 +243,11 @@ compiled programs, so a bit-identical payload across runs should be repeated
 with a per-trial MIL salt. Even the confirmed debug section satisfies only the
 compiler prerequisite: nothing here arms a stats mask or maps a stats buffer.
 The matrix at `a09bfbf` showed that only the debug flag adds the section
-(+16 KiB) and that `EnableSummaryPerformanceStats` grows it by 8 bytes; the
-section embeds the compiler's 50-flag command line, in which no stats-mask or
-PMU-counter option appears. Compiler next steps are in
-[todo.md](../todo.md#macos-compiler-experiments-hosted-ci-no-ane) and runtime
+(+16 KiB). The eight-byte size change is confined to the text-bearing
+record, including a changed output path. The section embeds the compiler's
+50-flag command line, in which no stats-mask or PMU-counter option appears.
+See [record comparisons](freeane.md#h13-debug-records), the
+[CI checklist](../todo.md#macos-compiler-experiments-hosted-ci-no-ane) and runtime
 steps in [macos-run.md](../macos-run.md).
 
 The readable whole-engine channels are aggregate, not
@@ -275,25 +276,62 @@ A survey of public Linux ANE drivers (`eiln/ane`, `hitori-chan/libane`,
 `omarchy-ane` exposes only PMU power-state addresses, and those are for
 T6022/T8112.
 
-The ANE-REFERENCE gist adds the only public identification of the stats
+The ANE-REFERENCE gist identifies the stats
 section: `initStatsBufferSection` sizes the buffer from
 `__DEBUG,__debug_info`, ANECompiler is said to emit it for `h13g`, and
 `CompileANEProgramForDebugging=YES` grows the compiled program by one 16 KiB
-page (81,920 to 98,304 bytes through the E5RT options channel). It also records
-that `StartPerformanceCounters` needs `ANEHWDevice+0x372d == 1`, a byte read at
-two sites and written nowhere in the kext text. This is disassembly-derived,
-and loading a debug-compiled program with a non-zero mask is the untried
-cell. It also means a runner should obtain
-ANECompiler by dyld-cache extraction (for example `ipsw dyld extract`) rather
-than assuming a flat address-to-file-offset mapping.
+page (81,920 to 98,304 bytes through the E5RT options channel). Loading a
+debug-compiled program with a nonzero mask remains untried here.
 
-Extracting `AppleH11ANEInterface` is macOS-host work too. The option probe at
+#### T8103 restore analysis
+
+The option probe at
 `2c6d6cb` found both CI VM kernel collections
 (`BootKernelExtensions.kc`, 204 entries; `SystemKernelExtensions.kc`, 172
 entries) are `MH_FILESET` but contain no ANE kext, and the plain
-`kernel.release.*` files are `MH_EXECUTE`. A T8103 macOS install or an IPSW
-kernelcache is needed; the parser in `silicon/kernelcache_ane.py` reports the
-file type and carves an entry when one exists.
+`kernel.release.*` files are `MH_EXECUTE`. On Asahi, range requests to
+Apple's UniversalMac 26.6.2 (25G83) IPSW recovered the `j274ap` identity
+with `ApChipID=0x8103` and `kernelcache.release.mac13g`. The 31,197,823-byte
+IM4P matched the pinned BuildManifest SHA-384. Its decompressed kernelcache
+is 116,637,696 bytes, SHA-256
+`36408a3933512f5a5aeb8feee14ae44ae334322515935d2a67a955228469357d`.
+
+```sh
+python3 -m venv build/ipsw
+build/ipsw/bin/pip install remotezip lzfse
+build/ipsw/bin/python -m silicon.h13_ipsw build/t8103-25G83
+```
+
+[The extractor](../silicon/h13_ipsw.py) saves five segments and `report.json`
+locally. Do not treat the range between fileset headers as a complete kext:
+`__TEXT_EXEC`, `__DATA` and the shared `__LINKEDIT` reside elsewhere.
+The report includes symbol addresses, segment hashes and initialization
+instruction bytes. No Apple binary is checked in.
+
+`ANEH13_PerfCtr` spans 560 bytes up to `ANEH13_TLimitConfig`: ten 56-byte
+entries. Names cover NE nominal, throttle and compute cycles, input/output/
+kernel stalls, L2 throttle, DMA read/write bytes, DMA read bytes and DPE
+energy. These correspond to ten of the 24 framework names (the input stall
+label ends in singular `CYCLE`). Treat availability per descriptor as
+unverified. `initStatsBufferSection` references `__DEBUG` and `__debug_info`;
+no literal `statsMask` appeared in the kext text or symbol names.
+
+In `ANEHWDevice::initializeANEProperties`, the following instructions
+establish the previously missing write (unslid addresses on 25G83):
+
+```text
+fffffe00092af1e8  mov  w8, #0x3598
+fffffe00092af1ec  add  x21, x0, x8
+fffffe00092af220  mov  w22, #1
+fffffe00092af714  strb w22, [x21, #0x195]
+```
+
+The callee-saved registers retain those values through the intervening
+calls. `0x3598 + 0x195 = 0x372d`. `StartPerformanceCounters` tests bit 0
+via `0x372c + 1`, and `ReadPerformanceCounters` uses `0x372d` directly.
+This establishes initialization to one on this build. It does not prove
+the value stays set, that a client mask survives `aned`, or that a physical
+counter sample is available. No device registers were accessed.
 
 Additional candidates reviewed and rejected as validated sources: the TM
 block exposes `TM_COMMITTED` (TM+0x44), read by an existing local fullchain

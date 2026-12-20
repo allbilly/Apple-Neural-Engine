@@ -62,8 +62,8 @@ def fileset_entries(data):
 def carve(data, wanted):
     """Return ``(name, payload)`` for the first entry containing ``wanted``.
 
-    An entry's payload ends where the next entry starts (or at end of file),
-    which is how the KEXT is delimited inside the collection.
+    This returns only the range up to the next header. Kernel collections
+    can store code, data and symbols in separate, non-contiguous segments.
     """
     entries = fileset_entries(data)
     for index, (name, fileoff) in enumerate(entries):

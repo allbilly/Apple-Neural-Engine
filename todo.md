@@ -10,9 +10,9 @@ physical M1 submissions, **4,159,344** raw FP16 output words, dual fills
 (`~/ane_driver` `92f1005`). Hardware acquisition for Batches B–D is complete.
 **Numerical replay:** all captured Batch B–D outputs and the 1,500 Whisper
 small normalization rows match. See [replay methods and limits](docs/freeane.md#native-h13-replay-after-physical-capture).
-**Open:** T6 timing evidence is complete and Apple's compiler now emits the H13
-debug section (`0f6a4a1`), but no validated independent counter source reaches
-the ANE from Linux; GGML reductions stay on CPU. Hosted macOS compiler work is
+**Open:** T6 timing evidence is complete. The compiler debug records and
+T8103 driver counter table are decoded, but no validated independent counter
+source reaches the ANE from Linux. GGML reductions stay on CPU. Hosted CI is
 listed below, ANE execution on macOS is in [macos-run.md](macos-run.md), and
 FPGA work stays on `feat/fpga`.
 
@@ -105,22 +105,23 @@ grows an H13 program by one page.
 - [x] Compiler option matrix: at `a09bfbf` only the debug modes added
   `__DEBUG,__debug_info` (+16 KiB); `summary`, `dump-status`,
   `static-analytics` and `analytics-buffer` alone left the HWX at 49,152
-  bytes. `EnableSummaryPerformanceStats` grew the debug section from 2,232 to
-  2,240 bytes, and `DebugMask=0xffffffff` changed nothing except the embedded
-  output path. The embedded flag list has no stats-mask or PMU-counter option.
+  bytes. The 2,232 → 2,240 byte difference is confined to the compiler text
+  record, which includes different output paths. The embedded flag list has
+  no stats-mask or PMU-counter option.
 - [x] Archive every compiled HWX image in the CI artifact (`--keep-hwx`).
-- [ ] Parse `__DEBUG,__debug_info`: the text records are decoded (compiler
-  identity, 50 module flags, input/output paths); the binary record stream is
-  still open, with no public format specification found. Compare any counter
-  descriptors against the 24-counter list in the ANE-REFERENCE gist.
-- [ ] Review `stats_probe.json` → `cache_probe` on both runners. CI repeats
-  debug at identical paths, then adds two distinct trailing whitespace salts
-  if payloads match. A compiler may normalize whitespace before caching;
-  equal hashes alone cannot exclude cache reuse.
-- [ ] Review `probe.txt` for strings around `EnableSummaryPerformanceStats`
-  and `h13g` plist entries. Shared-cache neighbors may span frameworks.
-- [ ] Review `h13-drift-<sha>/drift.json` for macOS 15 vs 26 payload and flag
-  changes on the same MIL. Both workflows run on the next push.
+- [x] [Parse debug records](silicon/h13_drift.py): all 15 archived payloads
+  consumed exactly. No identifiable counter table. Unknown tags retain raw
+  values. The driver confirms the header and string-table traversal.
+- [x] At `daa7b50` both macOS runners reproduced the same debug bytes with
+  identical paths and two distinct MIL whitespace salts. Cache reuse remains
+  possible if the compiler normalizes whitespace.
+- [x] Both extracted ANECompiler images contain analytics and tracer keys.
+  No `h13g` options plist or stats-mask key appeared in the sampled context.
+- [x] [Compare macOS 15 and 26](docs/freeane.md#h13-debug-records):
+  15 → 16 records, 41 → 50 flags, additional `0x814` value zero.
+- [ ] Next push: verify the additional axis-2 reduction in `drift-wide.json`
+  (three reference tasks; check actual counts) and the IOReport build and
+  Core ML export smoke test. These do not execute an ANE workload.
 
 Public workflow artifacts can be fetched without a token through
 `https://nightly.link/allbilly/Apple-Neural-Engine/actions/artifacts/<id>.zip`;
@@ -176,9 +177,9 @@ verify the SHA-256 against the GitHub artifact `digest` before use.
   0.996). The TM reuse and composition captures agree: alternating buffers show
   no on-device penalty (ratio 0.996) and 72 MiB split three ways costs
   0.430–0.441 of one tile, additive per part.
-  Hardware-counter attribution stays blocked: the ANE counter block exists but
-  is gated behind a stats-descriptor section and macOS `aned`, with no
-  reachable independent source from Linux. The compiler-side prerequisite is
+  Hardware-counter attribution still needs independent traffic measurements.
+  The H13 driver table includes DMA read bytes. Whether the macOS client
+  receives usable statistics remains unverified. The compiler prerequisite is
   now confirmed: at `0f6a4a1` the debug compile adds `__DEBUG,__debug_info`
   (2,232 bytes, +16 KiB; the first run at `67a90bd` emitted none because the
   flags were in the I/O dictionary), and the option probe recovered
