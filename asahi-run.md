@@ -1,6 +1,7 @@
 # Asahi runbook: base M1 (`apple,t8103`)
 
-**Start with the read-only inventory.** Keep the 64 MiB weight cap in normal
+**Next: [offline safety review](mac-run.md#counter-access).** Repeat the
+inventory after kernel or driver changes. Keep the 64 MiB weight cap in normal
 use. The [Linux timing controls](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments)
 locate the slowdown in the final task-manager (TM) interval. They do not
 identify the event causing it or establish a driver defect.
@@ -54,8 +55,13 @@ can export the full event list from the repository root:
 sudo cat /sys/kernel/tracing/available_events > build/asahi-available-events.txt
 ```
 
-Inspect event formats as above. Symbol inspection cannot exclude dynamic
-events. The 7.1.13+ rollback module below is incompatible with 7.3.9.
+The operator export contained 2,335 events (SHA-256
+`e44dc34bcfdbbc83562fe350574148dc6cc9ca9d840593590587b3f680870ce5`).
+No ANE counter event was present. DMA allocation, mapping and synchronization,
+DRM scheduling and devfreq events cannot attribute ANE bytes or stall cycles
+to a submission. Direct counter collection requires driver instrumentation.
+
+The 7.1.13+ rollback module below is incompatible with 7.3.9.
 Preserve the current build and settings on this host; never load the old
 module here or assume the historical profiling settings apply.
 

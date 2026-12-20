@@ -1,6 +1,7 @@
 # Mac runbook: base M1
 
-Start with the [Asahi inventory](asahi-run.md#1-find-a-supported-source).
+The [Asahi inventory](asahi-run.md#asahi-739-inventory) found no suitable
+event on 7.3.9. Continue with the offline review below.
 No macOS workload run is pending. See the [measurement archive](docs/macos-measurements.md)
 for results and reproduction commands.
 
