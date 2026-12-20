@@ -61,6 +61,7 @@ ARCHIVE_GROUPS = {
         'm1_gpt2_scratch.npz',
         'm1_prefill_scratch.npz',
         'm1_norm_batch_d.npz',
+        'm1_h13_tree.npz',
     ),
     'T5-gpt2-layernorm': (
         'm1_layernorm_nonzero.npz',

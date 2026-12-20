@@ -23,7 +23,7 @@ RTL_BIT_EXACT = {
     'm1_reduce_widths.npz': dict(rtl='rtl/m1/h13_reduce.sv', target='test-h13-reduce',
                                  words=66, scope='six width probes; empirical wide schedules'),
     'm1_reduce_batch_b.npz': dict(rtl='rtl/m1/h13_reduce.sv', target='test-h13-reduce',
-                                  words=1716, scope='141 captured shapes only; dense transfer fails'),
+                                  words=1716, scope='141 captured shapes across three axes'),
     'm1_activations_batch_c.npz': dict(
         rtl='rtl/m1/h13_activation.sv', target='test-h13-activation', words=1703936,
         scope='C64 measured ROM, C512 transfer, arithmetic matmul controls and fused K1/K256'),
@@ -81,33 +81,36 @@ RTL_BIT_EXACT = {
                                       scope='sparse regional Tree 108578 holdout'),
 }
 
-RTL_PARTIAL_OR_UNRESOLVED = {
+ROW_RTL = 'rtl/m1/h13_reduce.sv + rtl/m1/h13_norm_stage.sv + rtl/m1/pe_affine.sv'
+RTL_BIT_EXACT.update({
+    'm1_h13_tree.npz': dict(rtl=ROW_RTL, target='test-h13-rows', words=36154,
+                            scope='tree witnesses, gain calibration and independent holdout'),
+    'm1_norm_batch_d.npz': dict(rtl=ROW_RTL+' + rtl/m1/h13_activation.sv + rtl/m1/softmax_rcp.sv',
+                                target='test-h13-rows', words=2450336,
+                                scope='130 graphs, isolated stages plus chained replay'),
     'm1_gpt2_epilogues.npz': dict(
-        rtl='rtl/m1/gpt2_gelu.sv + rtl/m1/h13_exp2.sv',
-        status='partial',
-        note='GELU 98,304/98,304 exact; raw zero-mask softmax 12,288/12,288 exact with measured ROM; zero-mean LN awaits variance/rsqrt separation',
+        rtl=ROW_RTL+' + rtl/m1/gpt2_gelu.sv + rtl/m1/h13_exp2.sv + rtl/m1/softmax_rcp.sv',
+        target='test-m1-oracles', words=135168, scope='GELU, zero-mask softmax and LayerNorm',
     ),
+    'm1_whisper_scratch.npz': dict(rtl=ROW_RTL, target='test-h13-rows', words=576000,
+                                   scope='tiny final affine from normalized scratch'),
+    'm1_whisper_base_scratch.npz': dict(rtl=ROW_RTL, target='test-h13-rows', words=768000,
+                                        scope='base final affine from normalized scratch'),
+    'm1_whisper_small_scratch.npz': dict(rtl=ROW_RTL, target='test-h13-rows', words=2304000,
+                                         scope='residual to normalized block; separate final affine'),
+    'm1_whisper_products.npz': dict(rtl=ROW_RTL, target='test-h13-rows', words=64,
+                                    scope='subnormal products'),
+})
+for name in ('nonzero', 'swaps', 'distinct', 'precision', 'multiple', 'multiple_bias',
+             'irregular', 'boundary', 'dx', 'matched', 'variance', 'relocated',
+             'equal_forward', 'witness'):
+    RTL_BIT_EXACT[f'm1_layernorm_{name}.npz'] = dict(
+        rtl=ROW_RTL, target='test-h13-rows', words=24576,
+        scope='orthogonal gradient scale' if name in ('dx', 'variance', 'relocated')
+        else 'folded LayerNorm and affine')
+
+RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_prefill_scratch.npz': dict(status='diagnostic', note='prefill scratch visibility only (Q/V exposed)'),
-    'm1_layernorm_nonzero.npz': dict(status='unresolved', note='dense within-octet centering (broad search paused pending stage evidence)'),
-    'm1_layernorm_swaps.npz': dict(status='unresolved', note='dense within-octet centering'),
-    'm1_layernorm_distinct.npz': dict(status='unresolved', note='within-octet overlap probe'),
-    'm1_layernorm_precision.npz': dict(status='unresolved', note='within-octet overlap probe'),
-    'm1_layernorm_multiple.npz': dict(status='unresolved', note='within-octet overlap probe'),
-    'm1_layernorm_multiple_bias.npz': dict(status='unresolved', note='within-octet overlap probe'),
-    'm1_layernorm_irregular.npz': dict(status='unresolved', note='within-octet overlap probe'),
-    'm1_layernorm_boundary.npz': dict(status='unresolved', note='within-octet cancellation boundary holdout'),
-    'm1_layernorm_dx.npz': dict(status='unresolved', note='effective gradient scale (variance vs rsqrt not separated)'),
-    'm1_layernorm_matched.npz': dict(status='unresolved', note='matched forward/backward scale (variance vs rsqrt not separated)'),
-    'm1_layernorm_variance.npz': dict(status='unresolved', note='equal-variance order sensitivity (variance vs rsqrt not separated)'),
-    'm1_layernorm_relocated.npz': dict(status='unresolved', note='relocated row invariance check'),
-    'm1_layernorm_equal_forward.npz': dict(status='unresolved', note='equal-variance forward order sensitivity'),
-    'm1_layernorm_witness.npz': dict(status='unresolved', note='zero-input centering witnesses'),
-    'm1_whisper_scratch.npz': dict(status='unresolved', note='Whisper tiny scratch (separate from GPT-2)'),
-    'm1_whisper_base_scratch.npz': dict(status='unresolved', note='Whisper base scratch'),
-    'm1_whisper_small_scratch.npz': dict(status='unresolved', note='Whisper small 1,500-row scratch'),
-    'm1_whisper_products.npz': dict(status='diagnostic', note='Whisper product verification'),
-    'm1_norm_batch_d.npz': dict(status='partial', rtl='rtl/m1/h13_norm_stage.sv',
-                                note='test-h13-norm: 1,956,024 isolated stage words; dense reductions and whole graphs unresolved'),
     'm1_latency.csv': dict(status='timing-data', note='T6 wall-clock sweep; internal telemetry blocked'),
     'm1_driver_timing.csv': dict(status='timing-data', note='T6 driver drain signatures; internal telemetry blocked'),
     'm1_weight_split_1.json': dict(status='timing-data', note='T6 weight split measurements'),

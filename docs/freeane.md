@@ -3365,14 +3365,14 @@ Runs all nine bit-exact base-M1 Verilator targets (`test-pe-square`,
   reset recovery, and `4,096/4,096` oracle words across `1,417` seeded
   input bubbles with garbage payloads.
 - [`silicon/oracle_rtl_coverage.py`](../silicon/oracle_rtl_coverage.py) —
-  audits all `51` local M1 archives: `26` archives
-  (`2,253,904` counted hardware words) verified bit-exact in RTL, `25`
-  partial/unresolved/diagnostic/timing archives. Only Batch E lacks captures.
+  audits all `52` local M1 archives: `47` archives
+  (`8,867,690` counted hardware words) verified bit-exact in their RTL
+  scopes, one prefill scratch diagnostic and four timing files.
 
 #### Native H13 replay after physical capture
 
 ```sh
-make test-h13-reduce test-h13-norm  # includes test-h13-activation
+make test-h13-rows  # includes reduction, activation and isolated stage checks
 .venv/bin/python -m silicon.h13_stages
 .venv/bin/python -m silicon.oracle_rtl_coverage --summary
 ```
@@ -3386,16 +3386,13 @@ can retain exponent-31 fraction bits: `7c01 fc00 4000` followed by zeros
 at width 32 returns 66. Axes 1 and 2 return 2 after canonicalizing the
 first word to `7c00`.
 
-The large-width rules are **empirical fits to Batch B**. The Apple common
+The large-width rules are **effective models**. The Apple common
 block at offset `0x2c` distinguishes `0x09` (wide single row) from
 `0x25/0x26` (four rows in the folded reduction probes). For example, the
 single-output `sum_w1024` uses `4 × 256`, whereas `B_sum_ax3_1x2x2x1024`
-uses `1 × 1024`. The model uses two serial four-element sums per octet
-above width 256 for single rows, and groups of three accumulated over
-32 inputs for folded probes. Several trees could fit these sparse inputs.
-The schedule selector in `graphs()` is scoped to the captured shapes.
-Dense Batch D disproves general transfer. Before expanding offload, collect
-independent position and cancellation probes within each schedule.
+uses `1 × 1024`. The schedule selector in `graphs()` is scoped to the
+captured shapes. The earlier serial-four and serial-triple fits failed
+dense transfer; the replacement trees are described below.
 
 **C — activations.** `silicon.h13_activation` calibrates only from the six
 standalone C64 sweeps. The 64-word block directory and 3,134 unique blocks
@@ -3413,20 +3410,139 @@ upstream tensors, including C64 calibration and C512 replay for inverse
 and both rsqrt graphs. The two rsqrt sweeps differ on 8,438 encodings.
 Explicitly adding FP16 epsilon and then using zero-epsilon rsqrt reproduces
 64/64 LayerNorm and 216/216 RMSNorm scale words. With measured squares,
-the reduction model misses 18/64 LayerNorm variances and 36/216 RMSNorm
-mean squares. These errors occur before the rsqrt lookup. The short
+the original model missed 18/64 LayerNorm variances and 36/216 RMSNorm
+mean squares. The new trees reproduce all of them. The short
 RMSNorm graphs (widths 3, 4, 5) rematerialize the operand with exponent-31
 payloads cleared; the other tested widths use the raw operand.
 
 Using the measured sum, standalone inverse and an extended rounded multiply
 reproduce all 197,432 staged softmax outputs. Within the original `[1,32]`
 domain, the GPT-2 reciprocal differs from inverse on 8/124 sums and misses
-1,962/28,980 products. Preserve the GPT-2 model for its validated graph.
-The sum model misses 30/216 staged exponential sums. The archive remains
-partial: whole graphs use different schedules. The input-only Whisper
-candidate reads residual blocks 4 and 5, then compares against block 1:
-568/1,500 rows exact, 631,270 mismatched words. No target channels are
-used to estimate the center or scale.
+1,962/28,980 products. This is a deliberate cross-graph negative control.
+Whole softmax uses the GPT-2 table with exponent adjustment. The revised
+trees reproduce all 216 staged sums. All 1,152 LayerNorm centering errors
+were `-0` instead of `+0`; the subtract output canonicalizes zero.
+
+#### Measured reduction trees and fused gain
+
+[`m1_h13_tree.npz`](../silicon/m1_h13_tree.npz) contains selected hardware
+words from 2,260 additional dual-fill submissions on the pinned driver.
+The three unmodified Batch D graphs were `D_mean_normal768`,
+`D_layernorm_staged` and `D_rmsnorm_normal768_whole`. Their HWX and
+relocated command hashes were compared to the original physical receipt.
+The runner used `h13_capture.run_case` with different input tiles and
+retained one output per row after checking both fills. The archive stores
+the command digests, module build ID, prediction arrays and capture hashes.
+[`h13_tree.py`](../silicon/h13_tree.py) reconstructs the sparse inputs.
+
+1. Move one unit between opposite 4096 anchors. Its loss identifies the
+   32 contributing positions at the start of each row. The folded case
+   uses octets starting at 0, 192, 384 and 576.
+2. For each of the 4,960 unordered triples, rotate `[1,4096,-4096]`.
+   Only one rotation preserves the unit: the large terms canceled first.
+   Count third positions for which each pair wins. A count of `32−n`
+   identifies a shared subtree of size `n` under the binary-tree model.
+   All 14,880 observations per layout match `h13_reduction.partials`.
+   The folded witness is the centered output at zero-valued channel 766.
+3. Single-row patches span up to 512 values. For patches over 256 use
+   32 contiguous lanes, combining groups of 9, 9, 9 and 5. Shorter
+   patches use octets. Folded patches span 256 values in groups of four
+   interleaved octets. Merge local terms at 11 bits and alternate two
+   24-bit accumulators per patch, then combine patch totals at 24 bits.
+   `h13_reduce.sv` encodes the per-lane binary merge counts, low nibble
+   first. This is a numerical model, not a physical timing assertion.
+4. On 1,024 fresh uniform rows, the first candidate missed one direct
+   mean and no folded witnesses. The failing mean was 645⅓ subnormal
+   units. Rounding to 11 significant bits before FP16 storage gives
+   645½ then 646. Those rows became regression inputs.
+5. Calibrate fused RMSNorm on 2,048 dyadic mean squares in `[1,4)` with
+   input channel zero set to one. The first output directly exposes gain.
+   Normalize the rounded variance-plus-epsilon by powers of four, index
+   by exponent parity and fraction, then rescale gain by powers of two.
+   Retain the extended exponent range through squaring and accumulation;
+   round mean and epsilon addition separately. No Whisper outputs enter
+   the calibration. The final holdout used 256 rows of scaled integers
+   with channels 0 and 766 fixed at one and zero. Frozen prediction SHA-256
+   `9e75a544ada051adaa41d0d9d9a8dc06a66d1eb4256c9d423c7ae9dbc78c2017`:
+   all 768 selected outputs matched with no further model changes.
+
+`make test-h13-rows` checks 44,379 rows and 5,187,794 comparisons in
+addition to the isolated checks. It includes all 24 LayerNorm archives
+(the three gradient fixtures have unit gain and orthogonal gradients),
+GPT-2 forward LayerNorm, and final Whisper affine from normalized scratch
+for all three sizes. Whisper small also reconstructs block 1 from blocks
+4 and 5 with the single-row tree: 1,500/1,500 rows and 1,152,000/1,152,000
+words. Tiny and base lack the same residual evidence. Counts overlap
+across tests; the coverage inventory counts each declared scope once.
+
+#### Planar reduction evidence and discriminating probes
+
+**Architecture references.** Apple's [US11537864B2, figures 7–8](https://patents.google.com/patent/US11537864B2/en)
+describes optional input transposition, a work-unit reduction tree,
+accumulation across cycles in register 508, and a further per-channel
+merge across patches in line buffer 510. A single patch can bypass that
+last merge. [US12124943B2](https://patents.google.com/patent/US12124943B2/en)
+also describes line-buffer adders and inversion at higher precision than
+the output. This motivates testing whether an intermediate is rounded
+when exposed as a graph output. [US12762385B2](https://patents.google.com/patent/US12762385B2/en)
+describes retaining results for multiple post-processing operations, but
+its 2021 priority date postdates M1. None of these establishes T8103
+adder widths, lane order or cycle count. The [8×8 interpretation in
+Volume 7](https://github.com/allbilly/AArch64-Explore-ANE/blob/6b26963e23a844b3d6cdc6fd2c5d94a3ba3bd7da/vol7_ANE.md#L5280-L5329)
+is explicitly an assumption. Earlier balanced pairwise tests already
+failed on the local LayerNorm archives.
+
+**Compiler evidence.** The [H13 descriptor survey](https://github.com/joshuaswarren/mil-hwx-compiler/blob/6f46c6a4d1af617cb190de38f14e444a66f2448f/research/h13-td-fields.md#L304-L332)
+identifies `0x880c` as the FP32 reciprocal of the reduced extent and
+reports `0x2c` behavior for specific graph families. In compiler run
+`50530535184`, all 15 `batch/bundles/D_mean*/0.json` first tasks satisfy:
+
+| Word | Observed relation to last-axis width W |
+|---|---|
+| `0x880c` | raw FP32 bits of `1/W` |
+| `0x2c` | `clamp(ceil(log2(W)), 4, 9)` |
+| `0x480c` | `min(16 * ceil(W/8), 1024)` |
+
+The last relation is consistent with a byte span capped at 512 FP16
+values. It does **not** prove a 512-element arithmetic group. At width
+768, zero-based task indices in the same compiler run show:
+
+| Graph | First reduction (`task: geometry, 0x2c`) | Second reduction |
+|---|---|---|
+| `D_layernorm_staged` | `1: 4×192, 0x26` | `4: 1×768, 0x09` |
+| `D_layernorm_whole` | `1: 4×192, 0x26` | `3: 4×192, 0x26` |
+| `D_softmax_normal768_staged` | `1: 4×192, 0x26` | `4: 1×768, 0x09` |
+| `D_softmax_normal768_whole` | `1: 4×192, 0x26` | `4: 4×192, 0x26` |
+
+Geometry is the high and low halves of common word `0x0`. Both
+LayerNorm variance tasks carry `0x3aaaaaab` at `0x880c`. Exposing stages
+changes the compiled reduction layout even when the scale is unchanged.
+Model staged and whole variants independently.
+
+**Offline counterexamples.** Replacing division in `h13_reduction.reduce`
+with `float32(total) * float32(1/W)` before the final ties-away pack
+changed zero predictions for `D_mean` and staged RMSNorm mean squares
+at W = 192, 768, 1023, 1024, 1025 and 4096. Also tried zero-padding
+each dense mean row to a chunk multiple, running the existing `reduce`
+sum independently per chunk, packing each subtotal to FP16, summing in
+binary64 and dividing once with ties-away packing. At chunk sizes
+64/256/512 the mismatches were 20/20/20 of 32 at W768 and 24/20/25
+of 32 at W4096. Neither change alone solves the discrepancy.
+
+**Original counterexample.** At W1023, W1024 and W1025 the only failing staged
+RMSNorm mean-square row is index 5 in each graph. Its measured `square`
+is `W−1` copies of `0x5d10` (324) followed by one zero. The old model returned
+`0x5d0f` (323.75); hardware returns `0x5d10` at all three widths.
+At W1024, division by 1024 is an exact binary shift and the mathematical
+mean is 323.68359375. This rules out FP32 reciprocal representation error
+as a sufficient explanation.
+
+**Optional further discrimination.** Compare all-18 rows with one zero moved across
+positions 7/8, 31/32, 255/256, 511/512 and the final element. For each
+position predict the raw sum and mean of the squares under competing
+lane orders, cycle-accumulator precisions and patch merges. Vary the
+amplitude in a separate holdout family. Use matched descriptors when
+comparing graph variants; freeze predictions before qualified collection.
 
 #### H13 33-knot LUT engine: sigmoid and GPT-2 tanh-GELU
 

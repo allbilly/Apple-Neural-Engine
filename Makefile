@@ -28,7 +28,12 @@ test-reduction-rtl: test-pe-square test-sum32 test-h13-reduce
 test-m1-oracles: test-pe-square test-sum32 test-pe-relu test-pe-affine test-ln-regional test-pe-sigmoid test-gpt2-gelu test-h13-exp2 test-m1-pipe test-softmax-raw test-h13-activation
 
 .PHONY: test-h13-activation test-h13-reduce test-h13-norm
-test-m1-oracles: test-h13-reduce test-h13-norm
+test-m1-oracles: test-h13-rows
+.PHONY: test-h13-rows
+test-h13-rows: test-h13-reduce test-h13-norm test-softmax-raw
+	python3 -m silicon.h13_rows
+	verilator --binary --timing -j $(JOBS) --Mdir build/h13-rows --top-module h13_rows_tb sim/h13_rows_tb.sv rtl/m1/h13_reduce.sv rtl/m1/h13_norm_stage.sv rtl/m1/h13_activation.sv rtl/m1/pe_square.sv rtl/m1/pe_affine.sv rtl/m1/softmax_rcp.sv
+	build/h13-rows/Vh13_rows_tb
 test-h13-norm: test-h13-activation
 	python3 -m silicon.h13_norm_vectors
 	verilator --binary --timing -j $(JOBS) --Mdir build/h13-norm --top-module h13_norm_stage_tb sim/h13_norm_stage_tb.sv rtl/m1/h13_norm_stage.sv rtl/m1/h13_activation.sv rtl/m1/pe_square.sv rtl/m1/pe_affine.sv

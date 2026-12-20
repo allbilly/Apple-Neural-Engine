@@ -8,11 +8,9 @@ with GGML and validate on physical FPGA (`feat/fpga`).
 physical M1 submissions, **4,159,344** raw FP16 output words, dual fills
 `0x55`/`0xaa`, zero DART faults) are captured on Fairydust `7.1.13+`
 (`~/ane_driver` `92f1005`). Hardware acquisition for Batches B–D is complete.
-Next: resolve dense reductions. [Offline replay and limits](docs/freeane.md#native-h13-replay-after-physical-capture)
-show which stage predictions transfer.
-
-The previous 2,931-line `plan.md` (including the historical planning
-transcript) is preserved in Git history at commit `3dbb2ce`.
+**Numerical replay:** all captured Batch B–D outputs and the 1,500 Whisper
+small normalization rows match. See [replay methods and limits](docs/freeane.md#native-h13-replay-after-physical-capture).
+Next: GGML fallback and performance validation.
 
 ## Scope and rules
 
@@ -36,9 +34,9 @@ transcript) is preserved in Git history at commit `3dbb2ce`.
 |---|---|---|---|
 | T1 | How does Apple compile matmul + activation? | ✅ Complete | 318/318 HWX graphs decoded, 760/760 ports, 22,625 tiles verified. |
 | T2 | What does native width-64 `reduce_sum` return? | ✅ Complete | `[4096]+[1]*63` → **`0x6c10` (`4160.0`, wide sum)** on both fills; 1,096-row follow-up captured in `m1_reduce_w64.npz`. |
-| T3 | Which reduction arithmetic generalizes? | 🟡 Batch B exact | 5,072 words pass; dense Batch D means fail on 46/216 rows. |
+| T3 | Which reduction arithmetic generalizes? | ✅ Captured schedules exact | Two measured 32-lane trees, octet tails and separate patch merges. |
 | T4 | How do standalone and fused activations differ? | ✅ Bit-exact RTL | All six ops and both controls pass; fused equals `A(M(x))`. |
-| T5 | How do RMSNorm, LayerNorm, and softmax round? | 🟡 Partial | Epsilon and rsqrt transfer exactly. Dense reductions and whole graphs remain open. |
+| T5 | How do RMSNorm, LayerNorm, and softmax round? | ✅ Captured graphs exact | Fused gain calibration, graph-specific reciprocals and input-only Whisper small. |
 | T6 | What causes DMA overlap, SRAM conflicts, and >64 MiB slowdown? | 🔴 Telemetry blocked | Independent of T2–T5; wall-clock sweeps paused until internal ANE counters/tracepoints exist. |
 
 ## Oracle batches
@@ -48,32 +46,53 @@ transcript) is preserved in Git history at commit `3dbb2ce`.
 | A · T5 affine | ✅ Bit-exact RTL | `m1_layernorm_affine_{discovery,holdout}.npz` — `49,152/49,152` in `rtl/m1/pe_affine.sv`. |
 | B · T2/T3 reductions | ✅ Bit-exact replay | `m1_reduce_w64.npz`, `m1_reduce_widths.npz`, `m1_reduce_batch_b.npz` (162 graphs). |
 | C · T4 activations | ✅ Bit-exact RTL | `m1_activations_batch_c.npz` (26 graphs, 1,703,936 words). |
-| D · T5 normalization | 🟡 Partial RTL | `m1_norm_batch_d.npz` (130 graphs, 1,956,024 isolated stage checks / 2,450,336 words). |
+| D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
 | E · T6 internal timing | 🔴 Blocked | Needs internal ANE counters/tracepoints; no hardware submissions scheduled. |
 
-Current archive coverage (`silicon/oracle_rtl_coverage.py`): **51 total** —
-**26** bit-exact in RTL (`2,253,904` counted words), **25** partial /
-unresolved / diagnostic / timing.
+Current archive coverage (`silicon/oracle_rtl_coverage.py`): **52 total** —
+**47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
+**1** prefill layout diagnostic and **4** timing. Includes calibration data.
+Tiny and base Whisper replay starts at normalized scratch; small also
+reconstructs the normalized tensor from residual inputs.
 
-## Checklist
+## Mismatch regression checks
 
-### Completed
-- [x] **T1 compiler & offline I/O:** 318/318 HWX graphs compiled, 760/760 callback ports verified, 22,625 dual-fill tiles validated.
-- [x] **Driver safety backend (`~/ane_driver` `92f1005`):** ported `aurora-7.3.0-6` per-job DART confinement, `dart1`/`dart2` TLB flushes, latch-first fault containment, two-line completion matching, and fail-closed wedge protection on Fairydust `7.1.13+`. Passed 10/10 `smoke.py` ops, runtime autosuspend, and FreeANE hardware regressions.
-- [x] **T2 admission & Batches B–D capture:** executed all 318/318 graphs via `silicon/h13_capture.py` (45,250 submissions, 4,159,344 raw FP16 words, zero DART faults).
-- [x] **Existing bit-exact RTL (`make test-m1-oracles`):** `pe_square.sv`, `pe_relu.sv`, `pe_sigmoid.sv`, `pe_affine.sv`, `sum32.sv` (`65,664` sums), `ln_regional.sv` (`196,608` chained words), `gpt2_gelu.sv` (`98,304`), `h13_exp2.sv` (`65,536` LUT + `12,288` softmax), raw softmax (`49,152`), `m1_epilogue_pipe.sv` (`4,096`).
+| Check | Previous errors | Current errors |
+|---|---:|---:|
+| Dense mean | 46 | 0/216 |
+| RMSNorm mean square | 36 | 0/216 |
+| Softmax sum | 30 | 0/216 |
+| LayerNorm variance | 18 | 0/64 |
+| LayerNorm centered words (signed zero) | 1,152 | 0/49,152 |
+| Whisper small normalization | 631,270 | 0/1,152,000 |
+| New frozen holdout, three selected outputs per row | — | 0/768 |
 
-### Remaining — offline reverse engineering & RTL
-- [x] **T3/T4 replay:** `make test-h13-reduce test-h13-activation` passes all of B and C, including cancellation and exponent-31 probes.
-- [x] **T5 stage isolation:** `make test-h13-norm` and `python -m silicon.h13_stages` separate variance from rsqrt and show the GPT-2 reciprocal fails transfer.
-- [x] **Coverage & verification:** audit updated; `make test-m1-oracles test-reduction-rtl`, `.venv/bin/python -m pytest -q oracle/`, `git diff --check`.
-- [ ] **T3 generalization:** distinguish competing wide and folded trees with independent position/cancellation probes. Resolve the dense 768/4096 failures before treating the schedule as general.
-- [ ] **T5 end-to-end:** resolve within-octet centering, 18/64 LayerNorm variances, 36/216 RMSNorm mean squares and 30/216 softmax sums. Verify whole graphs and older archives; input-only Whisper currently matches 568/1,500 rows.
-- [ ] **GGML integration:** pinned RTL declines 15 SUM_ROWS, 61 NORM and 121 RMS_NORM cases. Require native replay, actual CPU fallback and CPU/projection benchmarks before enabling offload.
+The GPT-2 reciprocal applied to **staged** softmax remains a negative
+control (8/124 sums differ). Staged softmax uses standalone inverse;
+whole softmax uses the GPT-2 table.
 
-### Remaining — blocked / separate branch
+## Remaining work
+
+### GGML integration
+
+- [x] Pinned RTL declines 15 SUM_ROWS, 61 NORM and 121 RMS_NORM cases.
+- [ ] Verify actual CPU fallback on unsupported shapes and layouts. Compare
+  native results and timing against CPU and the experimental projection
+  on identical inputs before enabling offload.
+
+### Independent hardware work
 - [ ] **T6 · Internal timing:** obtain internal ANE counters or tracepoints separating DMA overlap, SRAM banking, and tile stalls (explain the >64 MiB slowdown).
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
+
+## Offline verification
+
+```sh
+.venv/bin/python -m silicon.h13_stages
+.venv/bin/python -m silicon.oracle_rtl_coverage --summary
+.venv/bin/python -m pytest -q oracle/
+make test-m1-oracles test-reduction-rtl
+git diff --check
+```
 
 ## Pins
 - `allbilly/freeane`: `2fb695284a5e3935ee5d0cda830c4332d1551bc6`

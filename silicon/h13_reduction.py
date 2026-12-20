@@ -3,12 +3,13 @@ from pathlib import Path
 import re
 
 import numpy as np
+from silicon.layernorm_affine import round_extended_away
 
 ROOT = Path(__file__).parent
 
 
 def round_grid(x, bits=11):
-    step = np.exp2(np.maximum(-24, np.frexp(x)[1] - bits))
+    step = np.exp2(np.frexp(x)[1] - bits)
     return np.sign(x) * np.floor(np.abs(x)/step + 0.5) * step
 
 
@@ -19,36 +20,59 @@ def decode(x, direct=True):
     return np.where(special, np.where(x & 0x8000, -high, high), finite)
 
 
-def reduce(x, op='sum', *, direct=True, folded=False):
-    values = decode(x, direct)
-    width = x.shape[-1]
+def partials(tile, folded):
+    """Effective binary trees from the three-position cancellation probes."""
+    def add(a, b):
+        return round_grid(a + b)
+
+    def triple(i):
+        return add(add(tile[i], tile[i+1]), tile[i+2])
+
+    def six(i):
+        return add(triple(i), triple(i+3))
+
+    def nine(i):
+        return add(six(i), triple(i+6))
+
+    if len(tile) == 8:
+        return add(six(0), add(tile[6], tile[7]))
+    tail = add(tile[30], tile[31])
+    if folded:
+        first = add(add(six(0), add(tile[6], tile[7])), add(tile[8], tile[9]))
+        left = add(first, six(10))
+        middle = add(add(tile[16], triple(17)), add(triple(20), tile[23]))
+        return add(add(left, add(middle, six(24))), tail)
+    return add(add(add(nine(0), nine(9)), nine(18)), add(triple(27), tail))
+
+
+def reduce_values(values, op='sum', folded=False):
+    width = values.shape[-1]
     if op == 'max':
         total = values.max(-1)
     else:
-        lanes = np.pad(values.reshape(-1, width), ((0, 0), (0, -width % 8)))
-        a, b, c, d, e, f, g, h = lanes.reshape(len(lanes), -1, 8).T
-        left = round_grid(round_grid(a + b) + c)
-        right = round_grid(round_grid(d + e) + f)
-        parts = round_grid(round_grid(left + right) + round_grid(g + h))
+        lanes = values.reshape(-1, width)
         if folded:
-            # Candidate for 4-row tiles. Only sparse probes constrain this tree.
-            tile = lanes.reshape(len(lanes), -1, 32).T
-            parts = np.zeros_like(tile[0])
-            for i in range(0, 32, 3):
-                triple = round_grid(tile[i] + tile[i+1])
-                if i+2 < 32:
-                    triple = round_grid(triple + tile[i+2])
-                parts = round_grid(parts + triple)
-        elif width > 256:
-            parts = round_grid(left + d) + round_grid(round_grid(round_grid(e + f) + g) + h)
-        acc = np.zeros((2, len(lanes)))
-        for i, p in enumerate(parts):
-            acc[i % 2] = round_grid(acc[i % 2] + p, 24)
-        total = round_grid(acc[0] + acc[1], 24).reshape(x.shape[:-1])
+            lanes = lanes.reshape(len(lanes), 4, -1, 8).transpose(0, 2, 1, 3).reshape(len(lanes), width)
+        total = np.zeros(len(lanes))
+        for start in range(0, width, 256 if folded else 512):
+            block = lanes[:, start:start+(256 if folded else 512)]
+            size = 32 if folded or block.shape[1] > 256 else 8
+            padded = np.pad(block, ((0, 0), (0, -block.shape[1] % size)))
+            parts = partials(padded.reshape(len(lanes), -1, size).T, folded)
+            acc = np.zeros((2, len(lanes)))
+            for i, p in enumerate(parts):
+                acc[i % 2] = round_grid(acc[i % 2] + p, 24)
+            total = round_grid(total + round_grid(acc[0] + acc[1], 24), 24)
+        total = total.reshape(values.shape[:-1])
         if op == 'mean':
             total /= width
+    return total
+
+
+def reduce(x, op='sum', *, direct=True, folded=False):
+    total = reduce_values(decode(x, direct), op, folded)
     with np.errstate(over='ignore'):
-        return round_grid(total).astype('<f2').view('<u2')
+        return round_extended_away(total + 0.).view('<u2')
 
 
 def graphs():
@@ -80,5 +104,7 @@ def verify(out=None):
 
 
 if __name__ == '__main__':
+    with np.load(ROOT / 'm1_h13_tree.npz') as data:
+        np.savetxt('build/h13-gain.hex', data['gains_npz_D_rmsnorm_normal768_whole'], fmt='%04x')
     with open('build/h13-reduce.txt', 'w') as out:
         print(verify(out))

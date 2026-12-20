@@ -1,4 +1,8 @@
-from silicon import h13_reduction, h13_stages
+from silicon import h13_reduction, h13_stages, h13_tree
+
+
+def test_tree_probes():
+    h13_tree.verify()
 
 
 def test_native_reductions():
@@ -16,4 +20,8 @@ def test_stage_transfer():
         assert counts['rmsnorm '+op] == [0, 216]
     assert counts['max'] == [0, 216]
     assert counts['GPT2 reciprocal vs inverse'] == [8, 124]
-    assert counts['Whisper rows'][0] <= 932
+    assert counts['Whisper rows'] == [0, 1500]
+    assert counts['Whisper words'] == [0, 1152000]
+    for name, (misses, total) in counts.items():
+        if not name.startswith('GPT2'):
+            assert total and not misses, name
