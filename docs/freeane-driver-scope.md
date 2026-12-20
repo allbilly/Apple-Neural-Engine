@@ -111,6 +111,36 @@ and keep project priority on hardware oracle acquisition: either physical
 qualification on a matching kernel or an independently reviewed base-M1
 capture via [issue-2-base-m1.md](issue-2-base-m1.md).
 
+## Fairydust `7.1.13+` live backend (`~/ane_driver` `92f1005`)
+
+After restoring the Fairydust `7.1.13+` build tree in `~/linux`
+(`ce9f2eba72c0`, preserving USB-C monitor support), `~/ane_driver`
+commit `dcb5b44` ported `omacom/linux-aurora` (`aurora-7.3.0-6`)
+per-job DART confinement (`ane_dart_confine`), explicit `dart1`/`dart2`
+TLB flushes (`ane_dart_invalidate_all`), latch-first DART fault
+containment with zeroed scratch-page draining, two-line terminal
+completion matching (`0x05000000 | (nid << 16) | (td_count - 1)`), and
+fail-closed wedge retention. Commit `92f1005` logs once and W1C-clears
+only unmanaged `dart1`/`dart2` stream-15 `NO_TTBR` (`0x8f000001`), while
+keeping all `dart0` faults and all other `dart1`/`dart2` fault words
+fail-closed. `ane->dart_irq` stays masked under `apple,ane-polled-fault-irq`.
+
+Loaded directly via `insmod` (build ID
+`46e9cc2b70e1c4949554e69d556865e735bd5482`; original installed `ane.ko`
+backed up at `~/ane_driver/previous-7.1.13+/installed-7.1.13+-ane.ko`),
+this module passed:
+- All 10 `smoke.py` operations and post-autosuspend `elementwise:add`.
+- FreeANE hardware regressions (`verify_asahi.py` 7,488 exact × 2,
+  `check_boundaries.py` 0 mismatches, `raw_linear.py` 0/3,072).
+- The 4-submission T2 width-64 admission test (`0x5400` control,
+  `0x6c10` wide sum on both `0x55` and `0xaa` fills).
+- All 318/318 compiled Apple H13 HWX graphs via
+  `silicon/h13_capture.py` (45,250 submissions, 4,159,344 raw FP16
+  output words, zero DART faults, zero fill mismatches, zero tail
+  overwrites).
+
+Driver engineering is complete for Batches B–D and remains frozen.
+
 ## Earlier prototype
 
 An isolated prototype explored bounds checks, completion events, DMA

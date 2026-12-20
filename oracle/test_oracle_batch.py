@@ -270,10 +270,10 @@ def test_unified_oracle_batch_manifest():
     m2 = oracle_batch.manifest()
     assert m1['manifest_sha256'] == m2['manifest_sha256']
     assert m1['experimental_qualified_count'] == 0
-    assert m1['captured_batches'] == ['A']
+    assert m1['captured_batches'] == ['A', 'B', 'C', 'D']
     assert m1['ready_batches'] == []
-    assert m1['blocked_batches'] == ['B', 'C', 'D', 'E']
-    assert m1['archive_inventory']['total_files'] == 46
+    assert m1['blocked_batches'] == ['E']
+    assert m1['archive_inventory']['total_files'] == 51
     assert m1['batches']['A']['discovery']['staged_extended_away_poszero_errors'] == 0
     assert m1['batches']['A']['holdout']['staged_extended_away_poszero_errors'] == 0
     assert m1['batches']['C']['total_target_words'] == 1_572_864

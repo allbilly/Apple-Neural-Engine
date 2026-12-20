@@ -1,7 +1,7 @@
 """Unified offline oracle-batch registry, archive inventory, and freeze verifier.
 
 Implements step 1 of the oracle-first, batch-oriented workflow in
-``plan.md#oracle-batches`` across all five batches:
+``todo.md#oracle-batches`` across all five batches:
   - Batch A (T5 affine):        locally ready on validated 32x768 GPT-2 forward
   - Batch B (T2 + T3):          T2 4-submission admission + T3 240 original + 189 supplemental cases
   - Batch C (T4 activations):   6 ops x 2 modes x 65,536 words x 2 fills + K=1/K=256 matmul controls
@@ -46,9 +46,13 @@ ARCHIVE_GROUPS = {
         'm1_sum32_special.npz',
         'm1_sum32_cancellation.npz',
         'm1_softmax_readout.npz',
+        'm1_reduce_w64.npz',
+        'm1_reduce_widths.npz',
+        'm1_reduce_batch_b.npz',
     ),
     'T4-activation-controls': (
         'm1_activations.npz',
+        'm1_activations_batch_c.npz',
     ),
     'T5-elementwise-and-epilogues': (
         'm1_elementwise.npz',
@@ -56,6 +60,7 @@ ARCHIVE_GROUPS = {
         'm1_softmax_reciprocal.npz',
         'm1_gpt2_scratch.npz',
         'm1_prefill_scratch.npz',
+        'm1_norm_batch_d.npz',
     ),
     'T5-gpt2-layernorm': (
         'm1_layernorm_nonzero.npz',
@@ -198,12 +203,15 @@ def _batch_b_reductions():
 
     supp = reduction_batch.summary()
     require(supp['plan_sha256'] == reduction_batch.PLAN, 'Batch B supplemental drift')
+    b_captured = all((ROOT / name).is_file() for name in (
+        'm1_reduce_w64.npz', 'm1_reduce_widths.npz', 'm1_reduce_batch_b.npz'))
+    b_status = 'captured' if b_captured else ('qualified' if t2_qualified else 'blocked-path')
     return dict(
         id='B',
         area='T2-admission+T3-reductions',
-        status='qualified' if t2_qualified else 'blocked-path',
+        status=b_status,
         t2_admission=dict(
-            status='qualified' if t2_qualified else 'blocked-path',
+            status='captured' if b_captured else ('qualified' if t2_qualified else 'blocked-path'),
             package_sha256=anec_reduction.PACKAGES['sum'],
             admission_submissions=len(admission_rows),
             stop_after_admission=True,
@@ -212,7 +220,7 @@ def _batch_b_reductions():
             followup_input_sha256=sha256(followup_rows.tobytes()).hexdigest(),
         ),
         t3_reductions=dict(
-            status='blocked-path',
+            status='captured' if b_captured else 'blocked-path',
             priority_widths=[48, 64, 1025],
             preserved_original=dict(
                 cases=len(orig_cases),
@@ -256,10 +264,11 @@ def _batch_c_activations():
         },
         archived_standalone_controls=sorted(activation_probe.hashes),
     )
+    c_captured = (ROOT / 'm1_activations_batch_c.npz').is_file()
     return dict(
         id='C',
         area='T4-activations',
-        status='blocked-path',
+        status='captured' if c_captured else 'blocked-path',
         plan_sha256=_canonical_sha256(spec),
         **spec,
     )
@@ -288,10 +297,11 @@ def _batch_d_normalization():
         graph_kinds=['primitive', 'staged', 'end-to-end'],
         corpus_keys_sha256=_canonical_sha256(sorted(wide_keys)),
     )
+    d_captured = (ROOT / 'm1_norm_batch_d.npz').is_file()
     return dict(
         id='D',
         area='T5-normalization-stages',
-        status='blocked-path',
+        status='captured' if d_captured else 'blocked-path',
         rmsnorm_softmax_corpus=rmsnorm_spec,
         layernorm_order_sensitive_stages=dict(
             schema=norm_stages.SCHEMA,
