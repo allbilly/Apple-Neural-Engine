@@ -5,6 +5,7 @@ and no need to read process memory.  Scanning the cache files is safe: it only
 reads mapped file contents and works for every framework image.
 """
 import glob
+import mmap
 import os
 import re
 import stat
@@ -111,6 +112,19 @@ def _classify(text, needles=NEEDLES):
     return None
 
 
+def option_context(stream):
+    """Keep neighboring strings even when separated by NUL bytes."""
+    if not os.fstat(stream.fileno()).st_size:
+        return
+    with mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        for key in (b'EnableSummaryPerformanceStats', b'enable-summary-performance-stats'):
+            at = data.find(key)
+            while at >= 0:
+                window = data[max(0, at - 1024):at + 1024]
+                yield at, re.findall(rb'[\x20-\x7e]{4,}', window)
+                at = data.find(key, at + len(key))
+
+
 def main():
     paths = cache_files()
     if not paths:
@@ -124,6 +138,8 @@ def main():
         print(f'scanning {path}', flush=True)
         try:
             with open(path, 'rb') as stream:
+                for offset, strings in option_context(stream):
+                    print(f'cache context {path}+{offset:#x}:', strings)
                 texts = scan_stream(stream, seen=seen)
         except OSError as exc:
             failed += 1

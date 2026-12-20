@@ -113,11 +113,14 @@ grows an H13 program by one page.
   identity, 50 module flags, input/output paths); the binary record stream is
   still open, with no public format specification found. Compare any counter
   descriptors against the 24-counter list in the ANE-REFERENCE gist.
-- [ ] If two runs of the same request return identical debug payloads, repeat
-  with a per-trial MIL salt to rule out the ANECompiler cache.
-- [ ] Dump ANECompiler strings around `EnableSummaryPerformanceStats` to find
-  sibling keys and the `h13g` options-plist structure.
-- [ ] Compare macOS 15 and 26 payloads for the same graph (compiler drift).
+- [ ] Review `stats_probe.json` → `cache_probe` on both runners. CI repeats
+  debug at identical paths, then adds two distinct trailing whitespace salts
+  if payloads match. A compiler may normalize whitespace before caching;
+  equal hashes alone cannot exclude cache reuse.
+- [ ] Review `probe.txt` for strings around `EnableSummaryPerformanceStats`
+  and `h13g` plist entries. Shared-cache neighbors may span frameworks.
+- [ ] Review `h13-drift-<sha>/drift.json` for macOS 15 vs 26 payload and flag
+  changes on the same MIL. Both workflows run on the next push.
 
 Public workflow artifacts can be fetched without a token through
 `https://nightly.link/allbilly/Apple-Neural-Engine/actions/artifacts/<id>.zip`;

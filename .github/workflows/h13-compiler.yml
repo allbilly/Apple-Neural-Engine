@@ -1,11 +1,6 @@
 name: H13 offline compiler comparison
 on:
   workflow_dispatch:
-    inputs:
-      compare_legacy:
-        description: Include the macOS 15 compiler baseline
-        type: boolean
-        default: false
   push:
     branches: [main]
     paths:
@@ -16,6 +11,7 @@ on:
       - silicon/h13_batch.py
       - silicon/h13_bridge.mm
       - silicon/h13_stats_probe.py
+      - silicon/h13_drift.py
       - silicon/audit_h13.py
 permissions:
   contents: read
@@ -24,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.compare_legacy && '["macos-15","macos-26"]' || '["macos-26"]') }}
+        os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -78,7 +74,7 @@ jobs:
           fi
       - name: Probe whether debug compiler options emit __DEBUG,__debug_info
         if: ${{ !cancelled() && steps.bridge.outcome == 'success' }}
-        run: python -m silicon.h13_stats_probe build/reference build/ane-compile-hwx build/reports --keep-hwx
+        run: TMPDIR=/tmp python -m silicon.h13_stats_probe build/reference build/ane-compile-hwx build/reports --keep-hwx --check-cache
       - name: Compile identical MIL and compare with decoded H13 references
         run: python -m silicon.compare_h13 build/reference build/compiler/build/mil-hwxc build/ane-compile-hwx build/reports
       - name: Probe matmul activation chains, standalone operations and reductions offline
@@ -94,3 +90,22 @@ jobs:
         with:
           name: h13-compiler-${{ matrix.os }}-${{ github.sha }}
           path: build/reports/
+  drift:
+    needs: compile
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: h13-compiler-macos-*-${{ github.sha }}
+          path: reports
+      - name: Compare debug payloads and effective flags
+        run: python -m silicon.h13_drift reports/h13-compiler-macos-{15,26}-${{ github.sha }} | tee drift.json
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h13-drift-${{ github.sha }}
+          path: drift.json

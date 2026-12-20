@@ -46,6 +46,55 @@ def test_sections_roundtrip():
                           size=2232, offset=16384)]
 
 
+def test_cache_probe(tmp_path):
+    bridge = fake_bridge(tmp_path, hwx_with_payload())
+    base = probe.compile_once(bridge, tmp_path, tmp_path / 'debug', 'debug')
+    trials = probe.cache_probe(bridge, tmp_path, 'mil', base, tmp_path)
+    assert trials.pop('status') == 'salted trials complete'
+    assert trials['repeat']['mil_sha256'] == sha256(b'mil').hexdigest()
+    assert len({r['mil_sha256'] for r in trials.values()}) == 3
+    assert all(r['command'] == base['command'] and r['matches_baseline']
+               for r in trials.values())
+    base['debug_info_sha256'] = 'different'
+    trials = probe.cache_probe(bridge, tmp_path, 'mil', base, None)
+    assert trials['status'] == 'repeat differs' and 'salted-1' not in trials
+
+
+def test_drift(tmp_path):
+    from silicon.h13_drift import compare
+    left, right = tmp_path / '15', tmp_path / '26'
+
+    def save(directory, flag, mil='same'):
+        directory.mkdir(exist_ok=True)
+        raw = f'{directory}/model.mil --flag={flag}'.encode()
+        (directory / 'debug.hwx').write_bytes(hwx_with_payload(raw))
+        run = dict(command=['bridge', str(directory)], debug_info=True,
+                   debug_info_sha256=sha256(raw).hexdigest())
+        report = dict(case='sum', requested_target='h13', mil_sha256=mil,
+                      weights_bytes=0, modes=['debug'], runs={'debug': run})
+        (directory / 'stats_probe.json').write_text(json.dumps(report))
+
+    save(left, 1)
+    save(right, 1)
+    assert compare(left, right)['modes']['debug']['normalized_equal']
+    save(right, 2)
+    row = compare(left, right)['modes']['debug']
+    assert not row['normalized_equal']
+    assert row['added'] == ['--flag=2'] and row['removed'] == ['--flag=1']
+    save(right, 2, 'different')
+    with pytest.raises(ValueError, match='mil_sha256'):
+        compare(left, right)
+
+
+def test_option_neighbors(tmp_path):
+    from silicon.probe_ane_compiler import option_context
+    path = tmp_path / 'cache'
+    path.write_bytes(b'Before\0EnableSummaryPerformanceStats\0After')
+    with path.open('rb') as stream:
+        assert list(option_context(stream)) == [
+            (7, [b'Before', b'EnableSummaryPerformanceStats', b'After'])]
+
+
 def test_sections_rejects_bad_magic():
     with pytest.raises(ValueError, match='invalid HWX magic'):
         probe.sections(hwx([], magic=0xDEADBEEF))

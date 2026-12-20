@@ -1,5 +1,5 @@
 name: ANE compiler option probe
-# Dispatch-only: dumps the stats-related option names ANECompiler carries so
+# Dumps the stats-related option names ANECompiler carries so
 # the stats-descriptor key can be identified before any compile experiment.
 on:
   workflow_dispatch:
@@ -49,11 +49,19 @@ jobs:
           if [ -n "$binary" ] && strings -a "$binary" > build/ane-strings.txt; then
             {
               echo "source=ipsw cache=$cache binary=$binary"
+              LC_ALL=C grep -inE -C 40 'EnableSummaryPerformanceStats|enable-summary-performance-stats|h13g' build/ane-strings.txt || echo "No matching option context"
               grep -Ei 'enable-summary-performance-stats|Summary|StatsMask|PerfStats|PerfCtr|initStatsBufferSection|stats-descriptor' build/ane-strings.txt || true
             } | tee build/probe.txt
           else
             echo "ipsw extraction unavailable; falling back to the dyld cache scan" >&2
             python3 silicon/probe_ane_compiler.py | tee -a build/probe.txt
+          fi
+          resources=/System/Library/PrivateFrameworks/ANECompiler.framework/Resources
+          if [ -d "$resources" ]; then
+            find "$resources" -name '*.plist' -print | while IFS= read -r plist; do
+              echo "plist=$plist"
+              plutil -p "$plist" | grep -iE -C 20 'h13g|SummaryPerformanceStats' || true
+            done >> build/probe.txt
           fi
           test -s build/probe.txt
       - name: Probe the runner kernelcache for H13 ANE counter symbols

@@ -16,6 +16,8 @@ section, is reported as a finding in stats_probe.json.
 import argparse
 from hashlib import sha256
 import json
+import secrets
+import shutil
 from pathlib import Path
 import struct
 import subprocess
@@ -168,12 +170,41 @@ def compare(default, other):
     return finding
 
 
+def cache_probe(bridge, root, mil, baseline, reports):
+    """Keep the paths fixed and remove previous compiler output before reuse."""
+    key = 'debug_info_sha256'
+    if not baseline.get(key):
+        return {'status': 'no baseline payload'}
+    result = {}
+    for label in ('repeat', 'salted-1', 'salted-2'):
+        source = mil
+        if label != 'repeat':
+            # Encode a random nonce in trailing MIL whitespace.
+            bits = format(secrets.randbits(64), '064b')
+            source += '\n' + bits.translate(str.maketrans('01', ' \t')) + '\n'
+        (root / 'model.mil').write_text(source)
+        out = root / 'debug'
+        if out.exists():
+            shutil.rmtree(out)
+        run = compile_once(bridge, root, out, 'debug',
+                           keep=reports / f'debug-{label}.hwx' if reports else None)
+        run['mil_sha256'] = sha256(source.encode()).hexdigest()
+        result[label] = run
+        if not run.get(key):
+            return dict(result, status=f'{label} missing payload')
+        run['matches_baseline'] = run[key] == baseline[key]
+        if label == 'repeat' and not run['matches_baseline']:
+            return dict(result, status='repeat differs')
+    return dict(result, status='salted trials complete')
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('reference', type=Path)
     parser.add_argument('bridge', type=Path)
     parser.add_argument('reports', type=Path)
     parser.add_argument('--case', default=DEFAULT_CASE)
+    parser.add_argument('--check-cache', action='store_true')
     parser.add_argument('--modes', default=','.join(MODES),
                         help='comma-separated subset of ' + ', '.join(MODES))
     parser.add_argument('--keep-hwx', action='store_true',
@@ -186,6 +217,8 @@ def main(argv=None):
         parser.error(f'--modes must be a unique subset of {", ".join(MODES)}')
     if 'default' not in selected:
         parser.error('--modes must include the default control')
+    if args.check_cache and 'debug' not in selected:
+        parser.error('--check-cache requires debug mode')
     source = args.reference / 'research' / 'oracles' / 'h13' / f'{args.case}.json'
     mil = json.loads(source.read_bytes())['mil']
     weights = weights_for(mil, apple=True)
@@ -207,6 +240,9 @@ def main(argv=None):
             keep = args.reports / f'{mode}.hwx' if args.keep_hwx else None
             runs[mode] = compile_once(bridge, root, root / mode, mode,
                                       parse, keep)
+        if args.check_cache:
+            cache = cache_probe(bridge, root, mil, runs['debug'],
+                                args.reports if args.keep_hwx else None)
     report = dict(schema='freeane-h13-stats-probe-v2', case=args.case,
                   requested_target='h13', hardware_execution=False,
                   mil_sha256=sha256(mil.encode()).hexdigest(),
@@ -214,6 +250,8 @@ def main(argv=None):
                   runs=runs,
                   comparisons={mode: compare(runs['default'], runs[mode])
                                for mode in selected if mode != 'default'})
+    if args.check_cache:
+        report['cache_probe'] = cache
     text = json.dumps(report, indent=2)
     (args.reports / 'stats_probe.json').write_text(text + '\n')
     print(text)

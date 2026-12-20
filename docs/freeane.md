@@ -961,7 +961,8 @@ runs on macOS arm64 when the workflow or comparison code changes on `main`,
 or on manual dispatch. It uses a [repository-local compiler bridge](../silicon/h13_bridge.mm) and
 the pinned `mint_oracles` decoder. Inspect the environment, link log and
 three reference reports plus `candidates/` in `h13-compiler-<OS>-<SHA>`
-for `macos-26` (manual `compare_legacy` also runs `macos-15`).
+for both `macos-15` and `macos-26`. The `drift` job compares debug payload
+hashes before and after replacing temporary roots and lists flag differences.
 Either matmul control failing to decode
 fails that job; inspect individual activation rejections even on success.
 The probe rejects an emitted
