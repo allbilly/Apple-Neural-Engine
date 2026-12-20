@@ -18,23 +18,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Dump stats-related ANECompiler strings
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build
-          fw=/System/Library/PrivateFrameworks/ANECompiler.framework
-          defaults read "$fw/Resources/Info" CFBundleVersion 2>/dev/null || true
-          binary=$(ls "$fw/Versions/A/ANECompiler" "$fw/ANECompiler" 2>/dev/null | head -1 || true)
-          if [[ -z $binary ]]; then
-            binary=$(find "$fw" -type f -name 'ANECompiler*' | head -1)
-          fi
-          test -n "$binary" && test -f "$binary"
-          echo "binary: $binary"
-          shasum -a 256 "$binary"
-          strings -a "$binary" |
-            grep -iE 'summary|perfstats|statsmask|performance.?stat|stats.?buffer|statistics' |
-            sort -u | tee build/probe.txt
+          python3 silicon/probe_ane_compiler.py | tee build/probe.txt
           test -s build/probe.txt
       - uses: actions/upload-artifact@v4
         with:
