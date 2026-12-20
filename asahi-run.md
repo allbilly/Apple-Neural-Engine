@@ -1,0 +1,127 @@
+# Asahi runbook: base M1 (`apple,t8103`)
+
+**Start with the read-only inventory.** Keep the 64 MiB weight cap in normal
+use. The [Linux timing controls](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments)
+locate the slowdown in the final task-manager (TM) interval. They do not
+identify the event causing it or establish a driver defect.
+
+## 1. Find a supported source
+
+From the repository root on the running Asahi host:
+
+```sh
+uname -r
+tr '\0' '\n' </proc/device-tree/compatible
+python3 -m silicon.timing_audit
+```
+
+Confirm `apple,t8103`. Save the kernel release and JSON. `host` describes
+this machine; `archived` and `proposed` are historical data and experiment
+design. The command submits no jobs.
+
+- Inspect `host.perf_sources`, `host.driver_profile` and `host.tracefs`.
+  The [previous audit](docs/freeane.md#internal-timing-evidence-and-experiment-design)
+  could not read tracefs. `PermissionError` leaves event availability unknown.
+  Ask an authorized operator to inspect `/sys/kernel/tracing/available_events`.
+  If missing, have them verify the tracefs mount and kernel tracing support.
+- For each candidate, inspect `events/<system>/<event>/format` under tracefs
+  or the PMU's `events/` and `format/` in `/sys/bus/event_source/devices/`.
+  Record scope, units, clock, submission identifier and loss reporting.
+  Check driver sysfs statistics for the same information. A host-wide total
+  or `busy_ns` alone cannot identify a stall.
+- If a supported source meets the [experiment requirements](silicon/timing_audit.py),
+  go to [step 3](#3-join-and-calibrate). Otherwise document what is missing
+  before considering a driver extension.
+
+## 2. If the driver needs instrumentation
+
+**Stop here until the [offline safety review](mac-run.md#counter-access)
+establishes safe register access and predicts the readings.** Do not probe
+unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
+
+1. Preserve the Fairydust `7.1.13+` rollback module at `92f1005`, build ID
+   `46e9cc2b70e1c4949554e69d556865e735bd5482`. Keep a separate trial build.
+   Leave `/lib/modules/7.1.13+/extra/ane/ane.ko` untouched. Obtain explicit
+   approval before replacing the running module or installing a validated build.
+2. Extend the [TM recorder](https://github.com/allbilly/ane_driver/blob/8626092926cd4cb27fffcf9e8641b730006d4b13/README.md#raw-task-manager-events)
+   with opt-in snapshots keyed by submission ID inside the verified powered
+   window. Mock registers first. Require unchanged MMIO order when disabled,
+   no access in unsafe states, and explicit reset, overflow and loss reporting.
+3. Review trial hashes, kernel compatibility and rollback before loading.
+   On an idle device, preserve power settings, use the exclusive `~/ane.lock`
+   and restore settings and the baseline on exit, including failures. Verify
+   the loaded build ID, `profile_submit=Y` and `poll_sleep_us=1` afterward.
+
+**Do not use [t6_sweep.sh](silicon/t6_sweep.sh) as a counter collector.**
+It swaps in the pinned TM-only `8626092` trial. A new collector needs its
+own reviewed identity checks and rollback path. Never bypass the hash checks.
+
+## 3. Join and calibrate
+
+Extend [capture and analysis](silicon/tm_calibrate.py) to join each submission
+to its telemetry and final TM interval. Test synthetic traces first: reject
+missing, duplicate, ambiguous or dropped records. Preserve individual tile
+extents and IDs before summing a split call.
+
+On an idle physical M1, compare recording off and on. Vary bytes and compute
+work independently. Establish Linux units, counter width, reset and read
+semantics. Difference adjacent samples only for verified cumulative counters;
+reject negative deltas and ambiguous wraps. The [Mac's 64-byte DMA unit](docs/macos-measurements.md#calibration-outcome)
+is a comparison point. Reject any compute proxy that fails scaling controls.
+
+| Claim | Minimum evidence |
+|---|---|
+| DMA overlap | Transfer bytes and synchronized DMA and compute busy intervals |
+| Banking | Verified pitch and bank mapping plus conflict cycles |
+| Tile stalls | Verified tile boundaries, ready/start/end times and a stall reason or dependency trace |
+
+## 4. Run Batch E
+
+Separate discovery and holdout input families. **Before viewing holdouts**,
+freeze event predictions, numerical bounds, rejection rules and the expected
+change for both onset and recovery. Use the [60–72 MiB and split controls](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments)
+only once the selected telemetry is available.
+
+Archive raw events, submission IDs, tile extents, counter deltas, final TM
+intervals and build identities. Require bit-exact outputs, matching IRQ lines,
+valid clock bounds and zero lost records. Report misses without widening
+bounds. Keep [T6](todo.md#t6-attribution-blockers) open unless one event
+explains both the slowdown above 64 MiB and recovery after splitting.
+
+## Independent validation
+
+Use these prerequisites only for changes requiring fresh validation. See
+[prior physical results](docs/freeane.md#local-m1-replay) and the
+[integration workflow](.github/workflows/freeane.yml). These checks do not
+provide Batch E telemetry.
+
+- `test-runtime` needs Linux with a GNU-compatible linker, CMake/CTest,
+  Verilator, C++17 with `_Float16`, libatomic, pthread and Python/NumPy.
+  Hosted Linux works without an ANE. Darwin cannot load the Linux ELF libraries.
+- `test-hw` and the replay targets need native arm64 Asahi T8103, `flock`,
+  an idle ANE and user read/write access to `/dev/accel/accel0`. If missing,
+  verify the loaded driver, matching kernel and udev permissions with the
+  operator. Preserve the rollback module.
+
+### GGML replay
+
+Use isolated checkouts at the [integration pins](todo.md#constraints-and-pins)
+under `build/freeane` and `build/llama.cpp`. Leave sibling trees read-only.
+Install the checkout's `gguf-py` dependencies in the Linux Python environment.
+The build script runs backend checks, including live work for `HW`.
+
+```sh
+export FREEANE="$PWD/build/freeane" LLAMA="$PWD/build/llama.cpp" JOBS=4
+bash silicon/build_ggml.sh "$FREEANE" "$LLAMA" HW "$LLAMA/build-ane"
+# Additional backend for test-models only:
+bash silicon/build_ggml.sh "$FREEANE" "$LLAMA" ORACLE "$LLAMA/build-freeane-sim"
+```
+
+`make test-layer`, `make test-prefill` and `make test-decode` capture live
+references using shared HW `llama-simple`, `libggml-freeane.so`, Verilator
+and SmolLM2. `make test-models` also builds `test-runtime` and needs ORACLE
+`llama-simple` and Qwen. Check the Hugging Face cache first and symlink the
+matching GGUF snapshots to the [Makefile](Makefile) paths:
+
+- `~/.cache/freeane/models/SmolLM2-135M-Instruct-F16.gguf`
+- `~/.cache/ane-models/Qwen3.5-0.8B-Q8_0.gguf`

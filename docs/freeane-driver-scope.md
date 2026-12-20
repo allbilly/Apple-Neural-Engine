@@ -200,12 +200,11 @@ reports the H13 counter register block at `0x0190c0xx`; and macOS IOReport
 may expose aggregate DRAM bytes, energy and clock residency. A prior
 macOS ioreg capture lists the
 counter machinery's kext classes (`AppleANEPerfCounterReadFunction`,
-`ANEProgramLegacyResource`) but no register map. Not
-established: the per-counter offsets, widths, read order and power-domain
-requirements (the H13 base is decompile-derived, not measured on T8103), or
-any way to arm the block from our stack. The compiled program needs a
-debug section. Reports of `aned` zeroing third-party masks and loads failing
-with nonzero masks still need testing with a debug program on this machine.
+`ANEProgramLegacyResource`) but no register map. The [restore analysis](#t8103-restore-analysis)
+below recovers offsets and read paths. Power requirements and Linux arming
+remain open. On [physical macOS](macos-measurements.md#runtime-and-counters-macos-on-the-physical-m1),
+third-party MIL mask 2 reaches program creation as 4 and returns calibrated
+DMA differences without an explicit debug flag.
 Apple's compiler does expose a related switch: our HWX samples
 embed `--enable-summary-performance-stats=false`, and the option probe
 recovered its key as `EnableSummaryPerformanceStats` from ANECompiler on
@@ -246,9 +245,8 @@ The matrix at `a09bfbf` showed that only the debug flag adds the section
 (+16 KiB). The eight-byte size change is confined to the text-bearing
 record, including a changed output path. The section embeds the compiler's
 50-flag command line, in which no stats-mask or PMU-counter option appears.
-See [record comparisons](freeane.md#h13-debug-records), the
-[CI checklist](../todo.md#macos-compiler-experiments-hosted-ci-no-ane) and runtime
-steps in [macos-run.md](../macos-run.md).
+See [record comparisons](freeane.md#h13-debug-records) and runtime
+steps in the [macOS measurement archive](macos-measurements.md).
 
 The readable whole-engine channels are aggregate, not
 per-descriptor; [freedomtan's
@@ -265,23 +263,21 @@ probed from Linux without an offline-validated prediction. m1n1 has full
 register access and could physically read the block, but that does not make it
 a validated source: the register mapping is decompile-derived, the per-TD
 counters still need the stats-descriptor section to be armed, and an
-unverified access while a power domain is off can hang the SoC. The one
-accessible counter path with documented semantics is a macOS boot on the same
-M1: IOReport whole-engine DRAM byte counters around a CoreML workload could
-test whether above-cap work re-reads weights, but they cannot bracket our
-Linux submissions and need a separate measurement session.
+unverified access while a power domain is off can hang the SoC. On the same
+M1, [IOReport around Core ML](macos-measurements.md#ioreport-outcome) showed
+flat ANE reads per MiB and [mask 2](macos-measurements.md#calibration-outcome)
+gave calibrated DMA differences. Neither brackets our Linux submissions.
 
 A survey of public Linux ANE drivers (`eiln/ane`, `hitori-chan/libane`,
 `awesome-os/omarchy-ane`) found no stats-mask or stats-buffer interface;
 `omarchy-ane` exposes only PMU power-state addresses, and those are for
 T6022/T8112.
 
-The ANE-REFERENCE gist identifies the stats
-section: `initStatsBufferSection` sizes the buffer from
-`__DEBUG,__debug_info`, ANECompiler is said to emit it for `h13g`, and
+The ANE-REFERENCE gist associates stats with `__DEBUG,__debug_info`.
+The 25G83 analysis below separates task mapping from buffer sizing.
 `CompileANEProgramForDebugging=YES` grows the compiled program by one 16 KiB
 page (81,920 to 98,304 bytes through the E5RT options channel). Loading a
-debug-compiled program with a nonzero mask remains untried here.
+verified debug program through the service cache with a nonzero mask remains open.
 
 #### T8103 restore analysis
 
@@ -312,9 +308,92 @@ instruction bytes. No Apple binary is checked in.
 entries. Names cover NE nominal, throttle and compute cycles, input/output/
 kernel stalls, L2 throttle, DMA read/write bytes, DMA read bytes and DPE
 energy. These correspond to ten of the 24 framework names (the input stall
-label ends in singular `CYCLE`). Treat availability per descriptor as
-unverified. `initStatsBufferSection` references `__DEBUG` and `__debug_info`;
-no literal `statsMask` appeared in the kext text or symbol names.
+label ends in singular `CYCLE`). Each entry is `char name[32]`, a 32-bit
+counter ID at `0x20`, a 32-bit register offset at `0x28` and a 32-bit
+per-instance stride at `0x34` (zero in the static image):
+
+| ID | Name | Register | ID | Name | Register |
+|---:|---|---:|---:|---|---:|
+| 0x17 | NE nominal | 0x190c080 | 0x19 | L2 throttle | 0x190c090 |
+| 0x18 | NE throttle | 0x190c088 | 0x1e | DMA read/write | 0x190c0b8 |
+| 0x1a | NE compute | 0x190c098 | 0x1f | DMA read | 0x190c0c0 |
+| 0x1b | input stall | 0x190c0a0 | 0x20 | DPE energy | 0x190c0c8 |
+| 0x1c | output stall | 0x190c0a8 |  |  |  |
+| 0x1d | kernel stall | 0x190c0b0 |  |  |  |
+
+This is the `0x0190c0xx` block the public gist mentions. Re-decode the table
+from the extracted kernelcache with
+`build/ipsw/bin/python -m silicon.h13_perfcounter build/t8103-25G83`; the
+script checks the extent, unique IDs, uniform zero stride and the 8-byte
+register spacing. `ReadPerformanceCounters` has both a direct 64-bit load
+and a split-word path. In carry-check mode the helper at `0xfffffe00092bbd9c`
+reads high (offset + 4), then low and high, accepting the pair if the two
+high words agree. It allows up to 21 low/high attempts. Selection is by the request's
+ID list (`ANEPerfCounter`, 32-bit entries) matched against entry `0x20`, in
+request order; with a null list, results are written in descriptor-table
+order. No kernel-side mask-to-ID table exists: the kext has no bit-scan over
+the mask, and the only mapping in evidence is the user-space
+[`driverMaskForANEFMask:` permutation](#t6-telemetry-only) applied by `aned`.
+`StartPerformanceCounters` is called from `0x9276280` and `0x9276c90`,
+`StopPerformanceCounters` from `0x9276ffc`; Start and Stop call
+`ReadPerformanceCounters` themselves, and the `ANEPerfRequest` wrapper at
+`0x92bb928` forwards a caller-supplied ID list to it. The read is skipped
+unless the enable byte at `0x372d` is set (initialized to 1 in
+`initializeANEProperties` on this build), the count at `0x3720` is nonzero and
+the request passes its flag checks. These offsets are fields of Apple's
+device object; the hardware access is `MMIO_base + offset`, where
+`MMIO_base` is `[[device + 0xe0e0] + 8]`.
+
+On the base-M1 branch (`aneType 0x20`), `StartPerformanceCounters` writes only
+the sole `ANEH13_PerfCtrConfig` entry: `0x190c000 ← 0x00000fff00000fff`
+(64-bit, read back as two 32-bit words); `StopPerformanceCounters` writes
+`0x190c000 ← 0x0000000000000fff`. The per-instance programming at
+`0x1c09000 + 0x300 × i + 0x54 … 0x78` belongs to the `[+0x372c] & 1` path,
+which the M1 branch does not select: `[+0x372c]` is 2 there. The 8-byte
+constant at `+0x3718` packs the config-entry count (low word, 1) and the
+descriptor count (high word, 10); the high word is also the Read loop bound
+at `+0x371c`. The instance count `[+0x3720]` is 16, and the descriptor read adds
+`descriptor.stride × instance`; all M1 strides are zero, so the same register
+is read 16 times and summed. With no intervening work, a stable persistent
+value `v` would sum to `16v`; a read-to-clear value would sum to `v`.
+The macOS calibration measures the client-visible unit. Without an independent
+raw unit and a verified path from that sum to the client, it cannot distinguish
+these behaviors. The control-field meanings remain undecoded.
+
+No power, clock or firmware-handshake call occurs in Start, Stop or Read:
+every gate is a cached software byte. Besides `0x372d` these include
+`[+0x372c]`, the flag bytes `[+0x3764–0x3766]` and the running flag `[+0x3767]`.
+`[+0x3764]` is zero in the static image and only read: a query at `0x92794f0`
+returns `[+0x3764] & 1`, and no writer of that byte was found in the text. At
+`0x9276b2c` the program-start path executes `sturh 0x0101, [x24, #1]` with
+`x24 = x + 0x3764`, so it sets `[+0x3765]` and `[+0x3766]` (not `[+0x3764]`);
+later start paths test each with `tbz #0`. `[+0x3767]` is set and cleared by
+Start and Stop. That the
+macOS service returns counter values is then consistent with this
+program-start arming rather than with counters running without Start.
+
+Units are raw: cycles for the cycle counters (not nanoseconds), 64-byte beats
+for DMA (measured on M1 by [the paired capture](macos-measurements.md#calibration-outcome),
+despite the `BYTES` names), and an uncalibrated unit for DPE energy.
+
+`initStatsBufferSection` (`0x9211ff0`) looks up the program's
+`__DEBUG,__debug_info` Mach-O section and takes the 32-bit value at
+`[lookup + 0x28]`, storing it at `ANEProgramCreateArgsOutput + 0xac710`. That
+value is a byte length, not a mask: it is the `memcpy` length and the length
+argument to `ZinComputeProgramGetIndexOfCompilationUnitFromDebugInfo`, whose
+data pointer is `[lookup + 0x18]`. A zero length skips allocation; otherwise
+the buffer is allocated, filled from `__debug_info`, mapped into the client
+task and recorded at program `+0x49380`. The stats buffer is therefore
+Apple's collection and metadata path, while the MMIO counter block is
+programmed and read independently by Start and Stop. Whether firmware
+additionally gates counting on the stats mask cannot be decided from this
+kext.
+
+For Linux, `0x372d` is an Apple software flag, not an MMIO address.
+The decode does not establish whether Linux needs Apple's program creation
+mask or buffer protocol. Verify power, control sequencing and expected
+readings offline before any powered access. See the [Asahi runbook](../asahi-run.md)
+for the driver decision and calibration criteria.
 
 In `ANEHWDevice::initializeANEProperties`, the following instructions
 establish the previously missing write (unslid addresses on 25G83):
@@ -483,7 +562,7 @@ the calibration interval but slightly above nominal 24 MHz.
 Each entry sums first-to-terminal TM spans across the call's tiles,
 excluding time between submissions. The slowdown above 64 MiB appears
 inside these spans. No validated independent DMA, compute or stall counter
-source is available on base M1, so the cause is not attributed.
+source brackets these Linux jobs, so the cause is not attributed.
 
 Across all 50 archived physical jobs (15 trial, 19 calibration and 16 matched
 attribution), every job produced the same literal per-line event sequence.
@@ -577,8 +656,8 @@ rotated blocks, 64 samples per shape) locates the knee at 64 MiB: segment
 slopes are 3.7, 14.1 and 72.3 µs/MiB from 60 to 64 MiB, then 316, 262 and
 315 µs/MiB from 64 to 68. The 64 MiB median (2.06 ms) agrees with the
 independent matched-cliff archive (2.06 ms). This is the host-timed analogue
-of E1 and supports H1 over H2, H3 and H4; the TM sweep remains the planned
-confirmation, and host timing cannot separate the mechanism.
+of E1 and supports H1 over H2, H3 and H4. The TM sweep below confirmed
+the knee location with misses on magnitude.
 
 A second sweep at K = 3072
 ([`silicon/m1_weight_sweep_3072.json`](../silicon/m1_weight_sweep_3072.json))
@@ -593,8 +672,8 @@ Input density at 72 MiB
 zero-row skipping: a dense 32-row input took a median 4.73 ms and a
 single-active-row input 4.77 ms (ratio 0.992, inside the ±3% band). The
 projection is dominated by weight handling, not by the number of active input
-rows, so H3 with row skipping is rejected at this granularity. The TM-based E3
-remains the planned confirmation.
+rows, so H3 with row skipping is rejected at this granularity. The TM-based
+E3 below gave a ratio of 0.996.
 
 Hypotheses:
 
@@ -667,7 +746,7 @@ capture and first repeat sit above or below it, the second repeat inside) and
 it is not widened. At 65 MiB the repeat is 1.18x the 64 MiB mean, still short
 of H1's frozen 1.25x.
 
-Three follow-up TM captures agree with the host-timed results:
+Five follow-up TM captures tested the host-timed results:
 
 - **K = 3072 sweep** (`m1_tm_sweep_3072.json`): 10 jobs. Cost per MiB is
   575.7, 574.5 and 580.2 at 60, 62.06 and 63.94 MiB, then 714 at 66 and 1198.8
@@ -731,6 +810,25 @@ calibrated interval. Record the archive and compare against this frozen list
 before any new hypothesis is added. Evidence from this remains measured
 timing only; attributing the mechanism still needs an independent counter
 source.
+
+For the counter half of the holdout, use the [T8103 decode](#t8103-restore-analysis):
+
+- Apple's `ANEPerfRequest` path identifies ten descriptors; its kernel has
+  no mask-to-ID mapping. This is decode evidence, not a Linux API. Prefer a
+  supported Linux source. Any new MMIO requires offline validation of the
+  access sequence, power state and predicted behavior before a hardware test.
+- The macOS client reports cumulative values. Establish Linux read semantics
+  independently. If repeated reads are verified safe, compare two reads with
+  no intervening work against frozen predictions for clearing and persistent
+  counters. Two zeroes are inconclusive. Account for Apple's 16 reads of each
+  address before comparing scales.
+- For cumulative counters, compute adjacent differences per submission and
+  reject negative deltas or ambiguous wraps.
+- macOS DMA values are 64-byte beats on M1. Calibrate the Linux unit independently
+  with two byte sizes before comparing volumes.
+- `NE_COMPUTE_CYCLES` was unusable on macOS (CV 0.59–1.04, Spearman 0.37 with
+  host duration versus 0.73 for DMA). Do not gate T6 on it without scaling
+  controls.
 
 E1 is wired to `SWEEP_SHAPES` on the uncapped runtime only and can be captured
 and analyzed as:
@@ -804,7 +902,6 @@ either question. Driver work is out of scope for the current plan.
   Matmul against ones is a useful control and cannot establish native
   `reduce_sum` behavior.
 - **Timing:** [FreeANE stage measurements](freeane.md#base-m1-profiling-results)
-  cover validated workloads. The frozen sweep and factorization experiments in
-  [the T6 scope](freeane-driver-scope.md#controlled-weight-cliff-experiments)
-  can separate capacity from geometry using TM intervals. Internal DMA overlap
-  and SRAM banking still need independent evidence.
+  cover validated workloads. The TM sweeps locate the knee and show split
+  recovery. [Matched counter evidence](../todo.md#t6-attribution-blockers)
+  is still needed to distinguish traffic, stalls and overlap.

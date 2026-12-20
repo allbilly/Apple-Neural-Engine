@@ -1019,11 +1019,9 @@ is bit-identical across runs should be repeated with a per-trial MIL salt.
 
 The option probe separately recovered `enable-summary-performance-stats` and
 `EnableSummaryPerformanceStats` from ANECompiler on both macOS 15 and 26.
-Further compiler experiments are tracked in
-[todo.md](../todo.md#macos-compiler-experiments-hosted-ci-no-ane); runtime
-steps are in [macos-run.md](../macos-run.md). Even the confirmed debug
-section satisfies only the compiler prerequisite: a non-zero stats mask, a
-mapped stats buffer and a driver path are still required.
+Runtime steps are in the [macOS measurement archive](macos-measurements.md). The M1 service-compiled MIL
+path returned DMA statistics with mask 2 without requesting a debug section.
+The offline section alone does not establish a runtime buffer layout.
 
 The eight-mode matrix ran at `a09bfbf` (macOS 26.7.3, ANECompiler 9.510.0;
 artifact verified against GitHub's SHA-256). Only the three debug modes
