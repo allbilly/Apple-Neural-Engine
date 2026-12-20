@@ -28,3 +28,11 @@ callers. Work offline; no register probes.
    the evidence, proposed sequence, predictions and conditions that forbid
    access. If a prerequisite has no verified Linux equivalent, leave MMIO
    disabled and document the missing evidence.
+
+Outcome on Asahi 7.3.9 (no register access): steps 1–2 are recorded in the
+[access review](docs/freeane-driver-scope.md#counter-access-review). The
+counter block is outside the driver's 144 KiB engine mapping, and Linux has
+no verified equivalent of Apple's subblock-clock or firmware-ready
+prerequisites. MMIO therefore stays disabled. Reopen only after a reviewed
+mapping extension and evidence for each prerequisite, then repeat steps 3–4
+with the driver reviewer.

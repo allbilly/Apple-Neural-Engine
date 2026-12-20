@@ -442,6 +442,43 @@ counter is not AP-readable on T8103, and the H13 firmware string
 buffer concept with no documented layout or host interface. Any of these
 would need an offline-validated prediction before a powered TM read.
 
+#### Counter access review
+
+Static facts from the 25G83 segments (no device access): Apple's `Start`
+writes the sole config entry `0x190c000 ← 0x00000fff00000fff`, `Stop` writes
+`0x0000000000000fff`, and `Read` sums each descriptor over sixteen
+zero-stride instances using the high-word-agreement helper. All counter I/O
+goes through `[[device + 0xe0e0] + 8]` plus a table offset. The descriptor
+registers are `0x190c000`–`0x190c048` in table order (nominal, throttle,
+compute, input stall, output stall, kernel stall, L2 throttle, DMA read/write,
+DMA read, DPE energy).
+
+The Linux comparison is decisive for now:
+
+- **Not mapped.** The Asahi driver's `engine` mapping is `0x24000` bytes
+  (`0x26bc04000`–`0x26bc28000`). `0x190c000` lies outside it and outside every
+  other mapped ANE resource. Accessing it through `ane->engine` would be
+  out-of-bounds MMIO.
+- **No verified power equivalent.** Apple calls `Start` from
+  `EnableANEClocksAndPower` after `EnableSubblocksClocksAndPower`. Linux
+  resume only remaps TTBR, clears DART faults and enables TM; genpd handles
+  the five power domains, and the node declares no clocks.
+- **No firmware handshake.** The Linux driver loads no ANE firmware and has
+  no ready protocol, so Apple's cached firmware-readiness guards have no
+  verified Linux equivalent.
+
+Predictions for a future approved capture: for a persistent counter, sixteen
+instance reads return equal values and a second read returns the same sum;
+for a read-to-clear counter, one read returns `v` followed by fifteen zeros
+and a second read returns zero. A known 64 MiB FP16 projection should move
+DMA read bytes by at least the weight bytes if weights stream per submission,
+and an idle control should not. These predictions are recorded, not tested.
+
+Access remains forbidden while the counter block is unmapped or any power,
+clock or firmware prerequisite lacks a verified Linux equivalent. The
+snapshot collector in the driver is therefore gated at compile time
+(`ANE_PERF_MMIO_VERIFIED = 0`) and exercises only mock registers.
+
 ### Telemetry implementation and calibration
 
 Driver `1db687e` builds against Fairydust `7.1.13+`. `make test` in
@@ -897,6 +934,41 @@ wrapper): E4 records 11 repeats of each buffer schedule and E5 two repeats of
 the four split configurations, both within the 23-submission ring. E5 uses
 separate prepared calls rather than a capped build, so dispatch overhead is
 included in its totals.
+
+### Counter measurement matrix
+
+Proposed controls (not yet run): B = 64 MiB padded weights, W = 72 MiB,
+S = 64+8 split, C = compute-matched 64 MiB at 36 rows (same MACs and outputs
+as W, 12.5% more input bytes), F = 72 MiB reshaped to the same bytes and MACs
+as W, D = 72 MiB with one active row. All are 32-row FP16 projections at
+K = 4096. Predictions are relative to the measured 4.09 ms (W) and 1.76 ms
+(S) final-interval totals and the 80 → 344–394 µs/MiB whole-call rise.
+
+| Descriptors | Hypothesis | Frozen prediction | Needs interval? | Cannot support |
+|---|---|---|---|---|
+| nominal, throttle | clock/rate vs longer run | nominal(W)/nominal(B) near the time ratio if the rate held; a rate drop must appear as throttle growth | aggregate totals, interval to place it | Hz, or which block throttled |
+| compute | compute work | compute(C) ≈ compute(W) if MAC-proportional; a value tracking time instead points to stalls | aggregate; interval for busy time | MAC utilization |
+| input stall | weight starvation | ≥ B per MiB if weights starve the array; flat rejects a weight-side signature | sync to final interval | the missing resource |
+| kernel stall | tile dependency, reload, banks | ≥ B per MiB if dominant; flat rejects | sync, per tile ideally | stall reason |
+| output stall | writeback pressure (control) | output(W)/output(B) ≈ 1.125 from output elements | aggregate | proves little if flat |
+| L2 throttle | L2 capacity, thrash or bandwidth | grows with the weight footprint; L2(C) ≈ L2(W) supports footprint | sync for overlap | capacity vs bandwidth vs banks |
+| DMA read, read/write | re-fetch vs proportional streaming | proportional: read(W)/read(B) ≈ 1.125; re-fetch: a larger multiple; read(S) ≈ read(B)+read(8) if recovery is per tile | aggregate per tile | overlap, memory tier, or that bytes are weights |
+| DPE energy | real extra work vs waiting | grows with re-fetch or MACs; flat while time rises indicates waiting | aggregate; sync for average power | power of a specific unit |
+
+These counters cannot by themselves prove DMA/compute overlap, bank
+conflicts or a stall reason. That is why the evidence table in
+[asahi-run.md](../asahi-run.md#3-join-and-calibrate) requires synchronized
+busy intervals or dependency traces for those claims.
+
+Minimal closing experiment if the counters behave ideally: one module load,
+per-tile bracketed reads joined to TM events, alternating B, W, S, C and F
+with bit-exact outputs, both IRQ lines and zero loss. First establish
+semantics with two reads and no intervening work (16v persistent versus 0
+after clearing; two zeros are inconclusive) and two known byte sizes for the
+DMA unit. Then: if the DMA excess appears at W and vanishes on S, T6 closes as
+per-tile above-64-MiB weight re-fetch in the memory path. H1 versus H4 (both
+can re-fetch), DRAM versus L2, the exact stall reason and generality beyond
+K = 4096 stay open without a verified bank map or dependency trace.
 
 ## Earlier prototype
 

@@ -45,6 +45,16 @@ tracepoint and ftrace event sections. Among 1,717 `__tracepoint_` symbols
 in `/proc/kallsyms`, none belonged to `ane`. Generic DMA mapping and fence
 events do not measure ANE transfers or stalls.
 
+The driver maps only the `engine` resource: `0x26bc04000`–`0x26bc28000`
+(`0x24000`, 144 KiB) on `/soc/ane@26a000000`. The H13 counter block at offset
+`0x190c000` is far outside it, and no other DT `reg` entry covers it.
+`power-domains` lists five genpds (`ane_set1..5`) under `ane_base`,
+`ane_sys_cpu` and `ane_sys`; the node declares no clocks. Runtime PM resume
+remaps TTBR, clears DART faults and enables TM, while genpd powers the rails;
+the driver loads no ANE firmware and has no ready handshake. Autosuspend is
+one second, so the ANE is suspended between spaced submissions. The ioctl
+wrapper holds runtime PM across `ane_tm_run`.
+
 Tracefs is mounted with tracing enabled in the kernel config. The directory
 is root-only and `sudo -n` required authentication. An authorized operator
 can export the full event list from the repository root:
@@ -74,10 +84,13 @@ unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
    Verify the rollback image matches the running build. Stop on mismatch.
    Keep the installed image untouched and build the trial separately for
    that kernel. Obtain explicit approval before loading or installing it.
-2. Extend the [TM recorder](https://github.com/allbilly/ane_driver/blob/8626092926cd4cb27fffcf9e8641b730006d4b13/README.md#raw-task-manager-events)
-   with opt-in snapshots keyed by submission ID inside the verified powered
-   window. Mock registers first. Require unchanged MMIO order when disabled,
-   no access in unsafe states, and explicit reset, overflow and loss reporting.
+2. The snapshot collector now exists in `~/ane_driver`: `perf_snapshot` and
+   `perf_mask` record raw per-instance reads keyed by TM submission ID in
+   `ane_perf_<device>`, with lost, reset, overflow and read-error reporting.
+   Host mock tests cover mask selection, ring wrap, failures and
+   persistent-versus-clear-on-read values. MMIO is gated at compile time
+   (`ANE_PERF_MMIO_VERIFIED`); enabling it is a reviewed code change, not a
+   parameter. See the driver README.
 3. Review trial hashes, kernel compatibility and rollback before loading.
    On an idle device, preserve power settings, use the exclusive `~/ane.lock`
    and restore settings and the baseline on exit, including failures. Verify
