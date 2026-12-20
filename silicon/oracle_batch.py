@@ -120,6 +120,9 @@ ARCHIVE_GROUPS = {
         'm1_tm_density.json',
         'm1_tm_reuse.json',
         'm1_tm_composition.json',
+        'm1_counters.json',
+        'm1_ioreport.json',
+        'm1_paired.json',
     ),
 }
 

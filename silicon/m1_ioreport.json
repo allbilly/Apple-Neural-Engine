@@ -1,0 +1,835 @@
+[
+  {
+    "logical_mib": [
+      60
+    ],
+    "repeats": 32,
+    "elapsed_ns": {
+      "active": 60806542,
+      "idle": 65828625
+    },
+    "placement_verified": false,
+    "physical_tiling_verified": false,
+    "macos": "27.3",
+    "active_idle": {
+      "AMC Stats / Perf Counters / ANE RD / B": [
+        2027908296,
+        570368
+      ],
+      "AMC Stats / Perf Counters / ANE WR / B": [
+        17090476,
+        213504
+      ],
+      "AMC Stats / Perf Counters / ANE DCS RD / B": [
+        2017181184,
+        329728
+      ],
+      "AMC Stats / Perf Counters / ANE DCS WR / B": [
+        17285632,
+        104448
+      ],
+      "PMP / DRAM Bandwidth / F0 RD / B": [
+        2503115520,
+        456898048
+      ],
+      "PMP / DRAM Bandwidth / F0 WR / B": [
+        265637888,
+        198915840
+      ],
+      "PMP / Energy Counters / DRAM / mJ": [
+        92,
+        29
+      ],
+      "PMP / Energy Counters / ANE / mJ": [
+        56,
+        0
+      ],
+      "PMP / Energy Counters / DCS / mJ": [
+        58,
+        18
+      ],
+      "SoC Stats / Events / DCS_VNOM / 24Mticks": [
+        {
+          "INACT": 1543312,
+          "ACT": 0
+        },
+        {
+          "INACT": 1631863,
+          "ACT": 30104
+        }
+      ],
+      "SoC Stats / Events / DCS_VMAX / 24Mticks": [
+        {
+          "INACT": 0,
+          "ACT": 1543320
+        },
+        {
+          "INACT": 30102,
+          "ACT": 1631864
+        }
+      ],
+      "SoC Stats / Events / ANE_ADCLK_TRIG / 24Mticks": [
+        {
+          "INACT": 1543356,
+          "ACT": 0
+        },
+        {
+          "INACT": 1662002,
+          "ACT": 0
+        }
+      ]
+    },
+    "net_per_repeat_mib": {
+      "AMC Stats / Perf Counters / ANE RD / B": 1055927.8341269,
+      "AMC Stats / Perf Counters / ANE WR / B": 8798.5730604,
+      "AMC Stats / Perf Counters / ANE DCS RD / B": 1050456.5682475,
+      "AMC Stats / Perf Counters / ANE DCS WR / B": 8952.6835235,
+      "PMP / DRAM Bandwidth / F0 RD / B": 1083892.8872154,
+      "PMP / DRAM Bandwidth / F0 WR / B": 42654.8903143,
+      "PMP / Energy Counters / DRAM / mJ": 0.0339648,
+      "PMP / Energy Counters / ANE / mJ": 0.0291667,
+      "PMP / Energy Counters / DCS / mJ": 0.0215486
+    }
+  },
+  {
+    "logical_mib": [
+      63
+    ],
+    "repeats": 32,
+    "elapsed_ns": {
+      "active": 157168000,
+      "idle": 162195875
+    },
+    "placement_verified": false,
+    "physical_tiling_verified": false,
+    "macos": "27.3",
+    "active_idle": {
+      "AMC Stats / Perf Counters / ANE RD / B": [
+        2129640868,
+        1349888
+      ],
+      "AMC Stats / Perf Counters / ANE WR / B": [
+        18182288,
+        505408
+      ],
+      "AMC Stats / Perf Counters / ANE DCS RD / B": [
+        2117605888,
+        636416
+      ],
+      "AMC Stats / Perf Counters / ANE DCS WR / B": [
+        17821184,
+        238592
+      ],
+      "PMP / DRAM Bandwidth / F0 RD / B": [
+        2804706304,
+        967170560
+      ],
+      "PMP / DRAM Bandwidth / F0 WR / B": [
+        432813312,
+        571455488
+      ],
+      "PMP / Energy Counters / DRAM / mJ": [
+        119,
+        67
+      ],
+      "PMP / Energy Counters / ANE / mJ": [
+        52,
+        0
+      ],
+      "PMP / Energy Counters / DCS / mJ": [
+        75,
+        43
+      ],
+      "SoC Stats / Events / DCS_VNOM / 24Mticks": [
+        {
+          "INACT": 3852268,
+          "ACT": 0
+        },
+        {
+          "INACT": 3943414,
+          "ACT": 36208
+        }
+      ],
+      "SoC Stats / Events / DCS_VMAX / 24Mticks": [
+        {
+          "INACT": 0,
+          "ACT": 3852264
+        },
+        {
+          "INACT": 36121,
+          "ACT": 3943440
+        }
+      ],
+      "SoC Stats / Events / ANE_ADCLK_TRIG / 24Mticks": [
+        {
+          "INACT": 3852369,
+          "ACT": 0
+        },
+        {
+          "INACT": 3979821,
+          "ACT": 0
+        }
+      ]
+    },
+    "net_per_repeat_mib": {
+      "AMC Stats / Perf Counters / ANE RD / B": 1055720.6472656,
+      "AMC Stats / Perf Counters / ANE WR / B": 8776.0649969,
+      "AMC Stats / Perf Counters / ANE DCS RD / B": 1050093.8492671,
+      "AMC Stats / Perf Counters / ANE DCS WR / B": 8725.1924911,
+      "PMP / DRAM Bandwidth / F0 RD / B": 926347.6467797,
+      "PMP / DRAM Bandwidth / F0 WR / B": -59984.0031703,
+      "PMP / Energy Counters / DRAM / mJ": 0.0268239,
+      "PMP / Energy Counters / ANE / mJ": 0.0257937,
+      "PMP / Energy Counters / DCS / mJ": 0.0165342
+    }
+  },
+  {
+    "logical_mib": [
+      64
+    ],
+    "repeats": 32,
+    "elapsed_ns": {
+      "active": 117994333,
+      "idle": 123010208
+    },
+    "placement_verified": false,
+    "physical_tiling_verified": false,
+    "macos": "27.3",
+    "active_idle": {
+      "AMC Stats / Perf Counters / ANE RD / B": [
+        2162748520,
+        1031296
+      ],
+      "AMC Stats / Perf Counters / ANE WR / B": [
+        18308548,
+        385600
+      ],
+      "AMC Stats / Perf Counters / ANE DCS RD / B": [
+        2151121920,
+        363008
+      ],
+      "AMC Stats / Perf Counters / ANE DCS WR / B": [
+        18130944,
+        151040
+      ],
+      "PMP / DRAM Bandwidth / F0 RD / B": [
+        2754448640,
+        550186496
+      ],
+      "PMP / DRAM Bandwidth / F0 WR / B": [
+        356659968,
+        310899456
+      ],
+      "PMP / Energy Counters / DRAM / mJ": [
+        110,
+        42
+      ],
+      "PMP / Energy Counters / ANE / mJ": [
+        51,
+        0
+      ],
+      "PMP / Energy Counters / DCS / mJ": [
+        70,
+        27
+      ],
+      "SoC Stats / Events / DCS_VNOM / 24Mticks": [
+        {
+          "INACT": 2906963,
+          "ACT": 0
+        },
+        {
+          "INACT": 3024414,
+          "ACT": 0
+        }
+      ],
+      "SoC Stats / Events / DCS_VMAX / 24Mticks": [
+        {
+          "INACT": 0,
+          "ACT": 2906976
+        },
+        {
+          "INACT": 0,
+          "ACT": 3024432
+        }
+      ],
+      "SoC Stats / Events / ANE_ADCLK_TRIG / 24Mticks": [
+        {
+          "INACT": 2907069,
+          "ACT": 0
+        },
+        {
+          "INACT": 3024501,
+          "ACT": 0
+        }
+      ]
+    },
+    "net_per_repeat_mib": {
+      "AMC Stats / Perf Counters / ANE RD / B": 1055546.5215898,
+      "AMC Stats / Perf Counters / ANE WR / B": 8759.1168258,
+      "AMC Stats / Perf Counters / ANE DCS RD / B": 1050182.4775615,
+      "AMC Stats / Perf Counters / ANE DCS WR / B": 8782.2572365,
+      "PMP / DRAM Bandwidth / F0 RD / B": 1087254.197598,
+      "PMP / DRAM Bandwidth / F0 WR / B": 28534.0700241,
+      "PMP / Energy Counters / DRAM / mJ": 0.0340394,
+      "PMP / Energy Counters / ANE / mJ": 0.0249023,
+      "PMP / Energy Counters / DCS / mJ": 0.0215337
+    }
+  },
+  {
+    "logical_mib": [
+      65
+    ],
+    "repeats": 32,
+    "elapsed_ns": {
+      "active": 161095125,
+      "idle": 167695083
+    },
+    "placement_verified": false,
+    "physical_tiling_verified": false,
+    "macos": "27.3",
+    "active_idle": {
+      "AMC Stats / Perf Counters / ANE RD / B": [
+        2196910176,
+        1408512
+      ],
+      "AMC Stats / Perf Counters / ANE WR / B": [
+        18742428,
+        526912
+      ],
+      "AMC Stats / Perf Counters / ANE DCS RD / B": [
+        2187617792,
+        779264
+      ],
+      "AMC Stats / Perf Counters / ANE DCS WR / B": [
+        18267136,
+        356352
+      ],
+      "PMP / DRAM Bandwidth / F0 RD / B": [
+        4792171008,
+        1370351104
+      ],
+      "PMP / DRAM Bandwidth / F0 WR / B": [
+        893338368,
+        751714048
+      ],
+      "PMP / Energy Counters / DRAM / mJ": [
+        191,
+        86
+      ],
+      "PMP / Energy Counters / ANE / mJ": [
+        58,
+        0
+      ],
+      "PMP / Energy Counters / DCS / mJ": [
+        123,
+        55
+      ],
+      "SoC Stats / Events / DCS_VNOM / 24Mticks": [
+        {
+          "INACT": 3944719,
+          "ACT": 0
+        },
+        {
+          "INACT": 4137768,
+          "ACT": 0
+        }
+      ],
+      "SoC Stats / Events / DCS_VMAX / 24Mticks": [
+        {
+          "INACT": 0,
+          "ACT": 3944704
+        },
+        {
+          "INACT": 0,
+          "ACT": 4137800
+        }
+      ],
+      "SoC Stats / Events / ANE_ADCLK_TRIG / 24Mticks": [
+        {
+          "INACT": 3944454,
+          "ACT": 0
+        },
+        {
+          "INACT": 4137914,
+          "ACT": 0
+        }
+      ]
+    },
+    "net_per_repeat_mib": {
+      "AMC Stats / Perf Counters / ANE RD / B": 1055556.2974331,
+      "AMC Stats / Perf Counters / ANE WR / B": 8767.4296255,
+      "AMC Stats / Perf Counters / ANE DCS RD / B": 1051379.4218329,
+      "AMC Stats / Perf Counters / ANE DCS WR / B": 8617.6965907,
+      "PMP / DRAM Bandwidth / F0 RD / B": 1671034.9376745,
+      "PMP / DRAM Bandwidth / F0 WR / B": 82312.2364768,
+      "PMP / Energy Counters / DRAM / mJ": 0.052108,
+      "PMP / Energy Counters / ANE / mJ": 0.0278846,
+      "PMP / Energy Counters / DCS / mJ": 0.033733
+    }
+  },
+  {
+    "logical_mib": [
+      68
+    ],
+    "repeats": 32,
+    "elapsed_ns": {
+      "active": 182211583,
+      "idle": 186603500
+    },
+    "placement_verified": false,
+    "physical_tiling_verified": false,
+    "macos": "27.3",
+    "active_idle": {
+      "AMC Stats / Perf Counters / ANE RD / B": [
+        2298432996,
+        1553152
+      ],
+      "AMC Stats / Perf Counters / ANE WR / B": [
+        19607796,
+        582208
+      ],
+      "AMC Stats / Perf Counters / ANE DCS RD / B": [
+        2287122944,
+        866304
+      ],
+      "AMC Stats / Perf Counters / ANE DCS WR / B": [
+        18531328,
+        318464
+      ],
+      "PMP / DRAM Bandwidth / F0 RD / B": [
+        3441388800,
+        1503513600
+      ],
+      "PMP / DRAM Bandwidth / F0 WR / B": [
+        649783552,
+        684828672
+      ],
+      "PMP / Energy Counters / DRAM / mJ": [
+        147,
+        91
+      ],
+      "PMP / Energy Counters / ANE / mJ": [
+        56,
+        0
+      ],
+      "PMP / Energy Counters / DCS / mJ": [
+        94,
+        57
+      ],
+      "SoC Stats / Events / DCS_VNOM / 24Mticks": [
+        {
+          "INACT": 4562851,
+          "ACT": 0
+        },
+        {
+          "INACT": 4555383,
+          "ACT": 0
+        }
+      ],
+      "SoC Stats / Events / DCS_VMAX / 24Mticks": [
+        {
+          "INACT": 0,
+          "ACT": 4562864
+        },
+        {
+          "INACT": 0,
+          "ACT": 4555424
+        }
+      ],
+      "SoC Stats / Events / ANE_ADCLK_TRIG / 24Mticks": [
+        {
+          "INACT": 4562824,
+          "ACT": 0
+        },
+        {
+          "INACT": 4555420,
+          "ACT": 0
+        }
+      ]
+    },
+    "net_per_repeat_mib": {
+      "AMC Stats / Perf Counters / ANE RD / B": 1055568.1981283,
+      "AMC Stats / Perf Counters / ANE WR / B": 8749.6741271,
+      "AMC Stats / Perf Counters / ANE DCS RD / B": 1050678.781898,
+      "AMC Stats / Perf Counters / ANE DCS WR / B": 8373.3269291,
+      "PMP / DRAM Bandwidth / F0 RD / B": 906829.9785186,
+      "PMP / DRAM Bandwidth / F0 WR / B": -8698.0376371,
+      "PMP / Energy Counters / DRAM / mJ": 0.0267196,
+      "PMP / Energy Counters / ANE / mJ": 0.0257353,
+      "PMP / Energy Counters / DCS / mJ": 0.0176202
+    }
+  },
+  {
+    "logical_mib": [
+      72
+    ],
+    "repeats": 32,
+    "elapsed_ns": {
+      "active": 64410917,
+      "idle": 70326000
+    },
+    "placement_verified": false,
+    "physical_tiling_verified": false,
+    "macos": "27.3",
+    "active_idle": {
+      "AMC Stats / Perf Counters / ANE RD / B": [
+        2431550912,
+        603264
+      ],
+      "AMC Stats / Perf Counters / ANE WR / B": [
+        20214900,
+        225856
+      ],
+      "AMC Stats / Perf Counters / ANE DCS RD / B": [
+        2418803200,
+        223744
+      ],
+      "AMC Stats / Perf Counters / ANE DCS WR / B": [
+        20302848,
+        97280
+      ],
+      "PMP / DRAM Bandwidth / F0 RD / B": [
+        2772908288,
+        375951104
+      ],
+      "PMP / DRAM Bandwidth / F0 WR / B": [
+        249206784,
+        208012032
+      ],
+      "PMP / Energy Counters / DRAM / mJ": [
+        100,
+        27
+      ],
+      "PMP / Energy Counters / ANE / mJ": [
+        52,
+        0
+      ],
+      "PMP / Energy Counters / DCS / mJ": [
+        64,
+        18
+      ],
+      "SoC Stats / Events / DCS_VNOM / 24Mticks": [
+        {
+          "INACT": 1621784,
+          "ACT": 0
+        },
+        {
+          "INACT": 1760801,
+          "ACT": 0
+        }
+      ],
+      "SoC Stats / Events / DCS_VMAX / 24Mticks": [
+        {
+          "INACT": 0,
+          "ACT": 1621800
+        },
+        {
+          "INACT": 0,
+          "ACT": 1760816
+        }
+      ],
+      "SoC Stats / Events / ANE_ADCLK_TRIG / 24Mticks": [
+        {
+          "INACT": 1621811,
+          "ACT": 0
+        },
+        {
+          "INACT": 1760804,
+          "ACT": 0
+        }
+      ]
+    },
+    "net_per_repeat_mib": {
+      "AMC Stats / Perf Counters / ANE RD / B": 1055120.82822,
+      "AMC Stats / Perf Counters / ANE WR / B": 8684.0454122,
+      "AMC Stats / Perf Counters / ANE DCS RD / B": 1049738.8346313,
+      "AMC Stats / Perf Counters / ANE DCS WR / B": 8773.3290668,
+      "PMP / DRAM Bandwidth / F0 RD / B": 1054070.4141971,
+      "PMP / DRAM Bandwidth / F0 WR / B": 25473.3224766,
+      "PMP / Energy Counters / DRAM / mJ": 0.0326697,
+      "PMP / Energy Counters / ANE / mJ": 0.0225694,
+      "PMP / Energy Counters / DCS / mJ": 0.0206224
+    }
+  },
+  {
+    "logical_mib": [
+      64,
+      8
+    ],
+    "repeats": 32,
+    "elapsed_ns": {
+      "active": 140150791,
+      "idle": 145167375
+    },
+    "placement_verified": false,
+    "physical_tiling_verified": false,
+    "macos": "27.3",
+    "active_idle": {
+      "AMC Stats / Perf Counters / ANE RD / B": [
+        2446010648,
+        1210880
+      ],
+      "AMC Stats / Perf Counters / ANE WR / B": [
+        21543492,
+        453184
+      ],
+      "AMC Stats / Perf Counters / ANE DCS RD / B": [
+        2422213632,
+        430080
+      ],
+      "AMC Stats / Perf Counters / ANE DCS WR / B": [
+        21008896,
+        177664
+      ],
+      "PMP / DRAM Bandwidth / F0 RD / B": [
+        3345854464,
+        944925184
+      ],
+      "PMP / DRAM Bandwidth / F0 WR / B": [
+        582597120,
+        532251904
+      ],
+      "PMP / Energy Counters / DRAM / mJ": [
+        136,
+        64
+      ],
+      "PMP / Energy Counters / ANE / mJ": [
+        65,
+        0
+      ],
+      "PMP / Energy Counters / DCS / mJ": [
+        87,
+        40
+      ],
+      "SoC Stats / Events / DCS_VNOM / 24Mticks": [
+        {
+          "INACT": 3438179,
+          "ACT": 0
+        },
+        {
+          "INACT": 3565790,
+          "ACT": 0
+        }
+      ],
+      "SoC Stats / Events / DCS_VMAX / 24Mticks": [
+        {
+          "INACT": 0,
+          "ACT": 3438208
+        },
+        {
+          "INACT": 0,
+          "ACT": 3565832
+        }
+      ],
+      "SoC Stats / Events / ANE_ADCLK_TRIG / 24Mticks": [
+        {
+          "INACT": 3438182,
+          "ACT": 0
+        },
+        {
+          "INACT": 3565776,
+          "ACT": 0
+        }
+      ]
+    },
+    "net_per_repeat_mib": {
+      "AMC Stats / Perf Counters / ANE RD / B": 1061129.1721668,
+      "AMC Stats / Perf Counters / ANE WR / B": 9160.5767313,
+      "AMC Stats / Perf Counters / ANE DCS RD / B": 1051127.7840184,
+      "AMC Stats / Perf Counters / ANE DCS WR / B": 9043.9980806,
+      "PMP / DRAM Bandwidth / F0 RD / B": 1056242.7463324,
+      "PMP / DRAM Bandwidth / F0 WR / B": 29834.3634783,
+      "PMP / Energy Counters / DRAM / mJ": 0.0322099,
+      "PMP / Energy Counters / ANE / mJ": 0.0282118,
+      "PMP / Energy Counters / DCS / mJ": 0.0209993
+    }
+  },
+  {
+    "logical_mib": [
+      36,
+      36
+    ],
+    "repeats": 32,
+    "elapsed_ns": {
+      "active": 81878041,
+      "idle": 86903208
+    },
+    "placement_verified": false,
+    "physical_tiling_verified": false,
+    "macos": "27.3",
+    "active_idle": {
+      "AMC Stats / Perf Counters / ANE RD / B": [
+        2445499776,
+        742400
+      ],
+      "AMC Stats / Perf Counters / ANE WR / B": [
+        21362292,
+        278080
+      ],
+      "AMC Stats / Perf Counters / ANE DCS RD / B": [
+        2420532224,
+        220160
+      ],
+      "AMC Stats / Perf Counters / ANE DCS WR / B": [
+        20602880,
+        94208
+      ],
+      "PMP / DRAM Bandwidth / F0 RD / B": [
+        2932881152,
+        415364864
+      ],
+      "PMP / DRAM Bandwidth / F0 WR / B": [
+        346797824,
+        273987328
+      ],
+      "PMP / Energy Counters / DRAM / mJ": [
+        109,
+        33
+      ],
+      "PMP / Energy Counters / ANE / mJ": [
+        62,
+        0
+      ],
+      "PMP / Energy Counters / DCS / mJ": [
+        70,
+        20
+      ],
+      "SoC Stats / Events / DCS_VNOM / 24Mticks": [
+        {
+          "INACT": 2039751,
+          "ACT": 0
+        },
+        {
+          "INACT": 2166291,
+          "ACT": 0
+        }
+      ],
+      "SoC Stats / Events / DCS_VMAX / 24Mticks": [
+        {
+          "INACT": 0,
+          "ACT": 2039760
+        },
+        {
+          "INACT": 0,
+          "ACT": 2166320
+        }
+      ],
+      "SoC Stats / Events / ANE_ADCLK_TRIG / 24Mticks": [
+        {
+          "INACT": 2039705,
+          "ACT": 0
+        },
+        {
+          "INACT": 2166352,
+          "ACT": 0
+        }
+      ]
+    },
+    "net_per_repeat_mib": {
+      "AMC Stats / Perf Counters / ANE RD / B": 1061111.2435703,
+      "AMC Stats / Perf Counters / ANE WR / B": 9158.1128215,
+      "AMC Stats / Perf Counters / ANE DCS RD / B": 1050488.1921546,
+      "AMC Stats / Perf Counters / ANE DCS WR / B": 8903.6977282,
+      "PMP / DRAM Bandwidth / F0 RD / B": 1103096.6617502,
+      "PMP / DRAM Bandwidth / F0 WR / B": 38478.2024969,
+      "PMP / Energy Counters / DRAM / mJ": 0.0338143,
+      "PMP / Energy Counters / ANE / mJ": 0.0269097,
+      "PMP / Energy Counters / DCS / mJ": 0.0222033
+    }
+  },
+  {
+    "logical_mib": [
+      18,
+      18,
+      18,
+      18
+    ],
+    "repeats": 32,
+    "elapsed_ns": {
+      "active": 163907542,
+      "idle": 168922625
+    },
+    "placement_verified": false,
+    "physical_tiling_verified": false,
+    "macos": "27.3",
+    "active_idle": {
+      "AMC Stats / Perf Counters / ANE RD / B": [
+        2473720648,
+        1411072
+      ],
+      "AMC Stats / Perf Counters / ANE WR / B": [
+        23737940,
+        526912
+      ],
+      "AMC Stats / Perf Counters / ANE DCS RD / B": [
+        2419639296,
+        173056
+      ],
+      "AMC Stats / Perf Counters / ANE DCS WR / B": [
+        19476992,
+        58368
+      ],
+      "PMP / DRAM Bandwidth / F0 RD / B": [
+        3126754048,
+        747076096
+      ],
+      "PMP / DRAM Bandwidth / F0 WR / B": [
+        532973824,
+        541210624
+      ],
+      "PMP / Energy Counters / DRAM / mJ": [
+        132,
+        62
+      ],
+      "PMP / Energy Counters / ANE / mJ": [
+        82,
+        0
+      ],
+      "PMP / Energy Counters / DCS / mJ": [
+        83,
+        39
+      ],
+      "SoC Stats / Events / DCS_VNOM / 24Mticks": [
+        {
+          "INACT": 4008529,
+          "ACT": 0
+        },
+        {
+          "INACT": 4128829,
+          "ACT": 0
+        }
+      ],
+      "SoC Stats / Events / DCS_VMAX / 24Mticks": [
+        {
+          "INACT": 0,
+          "ACT": 4008576
+        },
+        {
+          "INACT": 0,
+          "ACT": 4128864
+        }
+      ],
+      "SoC Stats / Events / ANE_ADCLK_TRIG / 24Mticks": [
+        {
+          "INACT": 4008601,
+          "ACT": 0
+        },
+        {
+          "INACT": 4128870,
+          "ACT": 0
+        }
+      ]
+    },
+    "net_per_repeat_mib": {
+      "AMC Stats / Perf Counters / ANE RD / B": 1073069.2138926,
+      "AMC Stats / Perf Counters / ANE WR / B": 10081.0205298,
+      "AMC Stats / Perf Counters / ANE DCS RD / B": 1050117.7855023,
+      "AMC Stats / Perf Counters / ANE DCS WR / B": 8428.9743344,
+      "PMP / DRAM Bandwidth / F0 RD / B": 1042472.9276303,
+      "PMP / DRAM Bandwidth / F0 WR / B": 3398.8747289,
+      "PMP / Energy Counters / DRAM / mJ": 0.0311809,
+      "PMP / Energy Counters / ANE / mJ": 0.0355903,
+      "PMP / Energy Counters / DCS / mJ": 0.0195998
+    }
+  }
+]

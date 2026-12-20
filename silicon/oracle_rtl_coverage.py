@@ -112,6 +112,9 @@ for name in ('nonzero', 'swaps', 'distinct', 'precision', 'multiple', 'multiple_
 RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_prefill_scratch.npz': dict(status='diagnostic', note='prefill scratch visibility only (Q/V exposed)'),
     'm1_latency.csv': dict(status='timing-data', note='T6 wall-clock sweep; internal telemetry blocked'),
+    'm1_counters.json': dict(status='timing-data', note='T6 macOS service MIL DMA calibration'),
+    'm1_paired.json': dict(status='timing-data', note='T6 matched-vector macOS timings and DMA'),
+    'm1_ioreport.json': dict(status='timing-data', note='T6 macOS Core ML aggregate IOReport windows'),
     'm1_driver_timing.csv': dict(status='timing-data', note='T6 driver drain signatures'),
     'm1_tm_trial.json': dict(status='timing-data', note='T6 physical TM timestamps and Coreglass counters'),
     'm1_tm_calibration.json': dict(status='timing-data', note='T6 suspend, wrap and recording overhead'),

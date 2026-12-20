@@ -33,12 +33,14 @@ def host(monkeypatch):
             raise FileNotFoundError('driver note')
         return info['note']
 
-    node = SimpleNamespace(st_mode=stat.S_IFCHR, st_rdev=os.makedev(261, 0))
+    # Darwin's dev_t truncates Linux major 261 to 5. Keep the fake node
+    # and its sysfs entry in the range both platforms can represent.
+    node = SimpleNamespace(st_mode=stat.S_IFCHR, st_rdev=os.makedev(42, 1))
     class FakePath(type(Path())):
         read_bytes = read
 
         def read_text(self):
-            return '261:0\n'
+            return '42:1\n'
 
         def resolve(self, strict):
             return Path('/sys/bus/platform/drivers/ane')

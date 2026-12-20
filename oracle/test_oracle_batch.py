@@ -84,6 +84,19 @@ def test_batch_b_reduction_supplemental_and_split():
     assert int(arr[0, 1, 0]) == 0xfc01
 
 
+def test_batch_b_manifest_nan_signs(monkeypatch):
+    # Simulate different host NaN propagation without changing input words.
+    for native in (0x7fff, 0xffff):
+        monkeypatch.setattr(reduction_batch, 'predict_raw_row', lambda *_: native)
+        pair = np.array([0x7dff, 0xfdff], dtype='<u2')
+        assert reduction_batch._manifest_word(pair, 'serial16') == 0x7fff
+        assert reduction_batch._manifest_word(pair, 'serial32') == 0xffff
+    monkeypatch.setattr(reduction_batch, 'predict_raw_row', lambda *_: 0xfe00)
+    infs = np.array([0x7c00, 0xfc00], dtype='<u2')
+    assert reduction_batch._manifest_word(infs, 'wide-sum') == 0x7e00
+    assert reduction_batch._manifest_word(infs, 'sum32-raw') == 0x7e00
+
+
 def test_batch_d_layernorm_stages_and_attribution(tmp_path):
     disc = norm_stages.design('discovery')
     hold = norm_stages.design('holdout')
@@ -273,7 +286,7 @@ def test_unified_oracle_batch_manifest():
     assert m1['captured_batches'] == ['A', 'B', 'C', 'D']
     assert m1['ready_batches'] == []
     assert m1['blocked_batches'] == ['E']
-    assert m1['archive_inventory']['total_files'] == 73
+    assert m1['archive_inventory']['total_files'] == 76
     assert m1['batches']['A']['discovery']['staged_extended_away_poszero_errors'] == 0
     assert m1['batches']['A']['holdout']['staged_extended_away_poszero_errors'] == 0
     assert m1['batches']['C']['total_target_words'] == 1_572_864

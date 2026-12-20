@@ -9,7 +9,7 @@ module ln_regional_full_tb;
     logic [399:0] header;
     logic [31:0]  pair;
     int file, rows;
-    int words /* verilator public */;
+    int words;
 
     assign neg_center = (center[14:0] == 15'd0) ? 16'h0000 : {~center[15], center[14:0]};
 

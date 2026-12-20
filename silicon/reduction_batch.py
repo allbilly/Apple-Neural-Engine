@@ -311,6 +311,30 @@ def audit_split():
     )
 
 
+def _manifest_word(row, model):
+    """Serialize NaNs using the original supplemental plan's sign convention.
+
+    NumPy's invalid infinity sum and competing NaN signs vary by CPU and
+    ufunc implementation. Keep raw inputs, measured outputs and non-NaN
+    predictions untouched. This convention only defines the offline plan.
+    """
+    word = predict_raw_row(row, model)
+    if (word & 0x7fff) <= 0x7c00:
+        return word
+    if model == 'sum32-raw':
+        # Opposite infinite partials in the chunk combiner generate +qNaN.
+        return 0x7e00 if (word & 0x7fff) == 0x7e00 else word
+    if model == 'paper-mac':
+        return word
+    operands = row[(row & 0x7fff) > 0x7c00]
+    if not len(operands):
+        return word & 0x7fff
+    if len(operands) == 1:
+        return word
+    sign = int(operands[-1 if model == 'serial32' else 0]) & 0x8000
+    return (word & 0x7fff) | sign
+
+
 def frozen_manifest():
     """Freeze supplemental case IDs, input digests, controls, splits, and predictions."""
     split_audit = audit_split()
@@ -325,7 +349,7 @@ def frozen_manifest():
         lanes[1, 1, -1] = np.uint16(0xc700)
         preds = {}
         for model in MODELS:
-            out = [predict_raw_row(lanes[i // 2, i % 2], model) for i in range(4)]
+            out = [_manifest_word(lanes[i // 2, i % 2], model) for i in range(4)]
             require(out[2:] == [0x4200, 0xc700], f'bad endpoint control for {name}/{model}')
             preds[model] = [f'{w:04x}' for w in out]
         lin0 = _finite_linear_prediction(lanes[0, 0])
