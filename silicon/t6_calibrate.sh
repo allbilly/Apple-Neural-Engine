@@ -74,7 +74,7 @@ load_trial() {
     [[ $(build_id) == "$trial_id" ]]
     udevadm settle --timeout=10
     [[ $(<"$params/profile_submit") == Y ]]
-    [[ $(<"$params/profile_events") == N && $(<"$params/poll_sleep_us") == 1 ]]
+    [[ $(sudo -n cat "$params/profile_events") == N && $(<"$params/poll_sleep_us") == 1 ]]
     [[ -r $stats ]]
 }
 
