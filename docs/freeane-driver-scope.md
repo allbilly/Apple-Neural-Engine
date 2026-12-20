@@ -197,7 +197,10 @@ stalls, DMA bytes, energy), enabled by a stats mask at
 `ANEProgramCreateArgs+0x6c`; the [ANE-REFERENCE
 gist](https://gist.github.com/andyoneal/f1227ad5a5583704bb75a49b703b180f)
 reports the H13 counter register block at `0x0190c0xx`; and macOS IOReport
-exposes aggregate whole-engine DRAM bytes, energy and clock residency. Not
+exposes aggregate whole-engine DRAM bytes, energy and clock residency. No
+local source contains that base: a prior macOS ioreg capture lists the
+counter machinery's kext classes (`AppleANEPerfCounterReadFunction`,
+`ANEProgramLegacyResource`) but no register map. Not
 established: the per-counter offsets, widths, read order and power-domain
 requirements (the H13 base is decompile-derived, not measured on T8103), or
 any way to arm the block from our stack. The compiled program needs a
