@@ -114,6 +114,12 @@ RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_latency.csv': dict(status='timing-data', note='T6 wall-clock sweep; internal telemetry blocked'),
     'm1_driver_timing.csv': dict(status='timing-data', note='T6 driver drain signatures'),
     'm1_tm_trial.json': dict(status='timing-data', note='T6 physical TM timestamps and Coreglass counters'),
+    'm1_tm_cliff_historical.json': dict(
+        status='timing-data',
+        note='T6 historical capped vs old uncapped cliff; host overhead confounded'),
+    'm1_tm_cliff_matched.json': dict(
+        status='timing-data',
+        note='T6 matched new-runtime capped vs uncapped cliff; isolates tile cap'),
     'm1_weight_split_1.json': dict(status='timing-data', note='T6 weight split measurements'),
     'm1_weight_split_2.json': dict(status='timing-data', note='T6 weight split measurements'),
     'm1_sum_comparison.json': dict(status='timing-data', note='GGML CPU, projection and native ioctl'),

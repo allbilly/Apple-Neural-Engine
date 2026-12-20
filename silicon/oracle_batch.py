@@ -98,6 +98,8 @@ ARCHIVE_GROUPS = {
     'GGML-timing': ('m1_sum_comparison.json',),
     'T6-timing': (
         'm1_tm_trial.json',
+        'm1_tm_cliff_historical.json',
+        'm1_tm_cliff_matched.json',
         'm1_latency.csv',
         'm1_driver_timing.csv',
         'm1_weight_split_1.json',

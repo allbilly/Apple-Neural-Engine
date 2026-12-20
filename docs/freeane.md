@@ -711,6 +711,38 @@ the fit predicted 4.65 ms for one call versus 7.69 and 7.99 ms measured.
 aligned calls separately. Changing tile boundaries can change scaling for
 general weights. These wall times cannot isolate banking, DMA or tile stalls.
 
+A matched control isolates the tile cap from runtime revisions. The new
+tiled runtime `e7c442e` was prepared twice from identical sources: the
+capped build enforces `tile_n <= 8192` at K=4096; the control changes only
+`tile_n` back to `max_n`. Both received 32 alternated repeats after four
+warmups at M=32 with the same exact-integer ±1 fixture and independent
+output checks. [Matched archive](../silicon/m1_tm_cliff_matched.json) and
+[historical archive](../silicon/m1_tm_cliff_historical.json) record every
+plan, submission stage and output hash. Both validate with
+`python3 -m silicon.cliff_compare ARCHIVE`:
+
+| N (K=4096) | Weight MiB | Capped tiles | Capped wait / total µs | Matched uncapped wait / total µs | Matched ratio |
+|---:|---:|---|---:|---:|---:|
+| 8192 | 64 | [8192] | 1579.50 / 2107.18 | 1581.27 / 2062.04 | 1.022 |
+| 8704 | 68 | [8192, 512] | 1700.73 / 2482.72 | 2779.86 / 3371.57 | 0.736 |
+| 9216 | 72 | [8192, 1024] | 1799.60 / 2577.45 | 4141.74 / 4814.36 | 0.535 |
+
+At 64 MiB both builds use one submission and perform similarly. Above the
+cap, the capped build splits into two submissions; the matched uncapped
+control remains one submission and slows further. The per-tile capped
+wait medians are `(1580.50 + 120.14)` and `(1581.54 + 217.16)` µs across the
+two submissions, so the second, smaller tile's wait is much smaller than
+the first tile's. The earlier comparison against old runtime `2fb6952`
+had totals 2110.43/2462.74/2752.80 µs capped versus
+4332.99/5729.20/7284.96 µs uncapped (ratio 0.487/0.430/0.378). At
+64 MiB the old-runtime uncapped total was 4332.99 µs with summed wait
+1578.73 µs, versus the new-runtime uncapped control total 2062.04 µs
+with summed wait 1581.27 µs: about 2.27 ms of extra time outside submission
+wait confounded the old-versus-new comparison. The matched pair removes
+that runtime change and localizes the cliff to the tile split. These are
+host wall times and driver stages only; no DMA, compute or stall counter
+was measured.
+
 `FREEANE_LINEAR` selects the measured overflow rules. A finite prefix may
 reach −2³¹ grid units and recover. A product at either ±2³¹ is already
 infinite; opposite infinite products give sticky zero. The default M2

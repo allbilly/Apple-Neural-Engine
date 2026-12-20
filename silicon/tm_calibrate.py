@@ -1,0 +1,842 @@
+"""Capture and validate calibrated T6 telemetry and matched cliff evidence.
+
+The capture side runs only after the caller has loaded the reviewed telemetry
+module and arranged sudo authorization.  The offline side validates complete
+256-record snapshots, computes recording deltas from interleaved rounds and
+brackets long idle gaps against the short-job clock interval.  A transition is
+called continuous only when the observed 32-bit tick delta admits one wrap
+count whose rate interval overlaps the clock interval estimated from short
+jobs.  A stop, reset or jump is reported as such, never repaired.
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+import platform
+import re
+import time
+from hashlib import sha256
+from statistics import median
+
+import numpy as np
+
+from silicon.cliff_compare import Runtime, host_state
+from silicon.tm_timeline import bounds as timeline_bounds
+from silicon.weight_split import vectors
+
+CALIBRATION_SCHEMA = 'freeane-m1-tm-calibration-capture-v1'
+ATTRIBUTION_SCHEMA = 'freeane-m1-tm-attribution-capture-v1'
+CALIBRATION_ARCHIVE_SCHEMA = 'freeane-m1-tm-calibration-archive-v1'
+ATTRIBUTION_ARCHIVE_SCHEMA = 'freeane-m1-tm-attribution-archive-v1'
+RING = Path('/sys/kernel/debug/ane_tm_26bc04000.ane')
+STATS = Path('/sys/class/accel/accel0/device/ane_stats')
+PARAMS = Path('/sys/module/ane/parameters')
+POWER = Path('/sys/bus/platform/devices/26bc04000.ane/power')
+T6_BUILD_ID = 'c1af35e14698d7f79bef892b0c431e7f93b038d1'
+CAL_LIBRARY = 'build/cliff-capped.so'
+CAL_LIBRARY_SHA256 = '183bb2b01c599014b535e3e12625ebc28ebe8374695065ce3c1179f3adcb2ef9'
+RUNTIME_LIBRARIES = {
+    'capped': ('build/cliff-capped.so',
+               '183bb2b01c599014b535e3e12625ebc28ebe8374695065ce3c1179f3adcb2ef9'),
+    'matched-uncapped': ('build/cliff-matched-uncapped.so',
+                         '8dd6ffa2666070217093626a9135b8e4e4342d12334879880f101d9dab54321e'),
+}
+ATTRIBUTION_RUNTIMES = ('capped', 'matched-uncapped')
+ATTRIBUTION_REPEATS = 2
+ATTRIBUTION_WARMUPS = 1
+SHAPES = ((8192, 4096), (8704, 4096), (9216, 4096))
+WORKLOAD = (32, 768, 768)
+ROUNDS = 5
+JOBS_PER_PHASE = 3
+WARMUPS = 2
+GAP_NS = 182_000_000_000
+SUSPEND_IDLE_NS = 5_000_000_000
+HEADER = '# seq id ns nid tasks kind line info tick rc'
+REPO = Path(__file__).resolve().parent.parent
+STAGE_KEYS = ('blocking_ns', 'enqueue_ns', 'push_ns', 'wait_ns', 'irq_ns',
+              'release_ns', 'submission_ns', 'cleanup_ns', 'unaccounted_ns', 'run_ns')
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def file_sha256(path):
+    return sha256(Path(path).read_bytes()).hexdigest()
+
+
+def parse_header(text):
+    lines = text.splitlines()
+    require(len(lines) >= 2 and lines[1] == HEADER, 'ring header')
+    m = re.fullmatch(r'# overwritten=(\d+) head=(\d+)', lines[0])
+    require(m, 'ring header counts')
+    overwritten, head = map(int, m.groups())
+    require(overwritten == 0 and head == len(lines) - 2, 'ring overwrite or truncation')
+    return lines
+
+
+def parse_records(text):
+    """Parse a complete successful trace, preserving every marker and event."""
+    lines = parse_header(text)
+    jobs, active = [], None
+    previous_ns, previous_id = -1, 0
+    for seq, row in enumerate(lines[2:]):
+        fields = row.split()
+        require(len(fields) == 10, 'record field count')
+        try:
+            index, job, ns, nid, tasks, line, info, tick, rc = map(int, fields[:5] + fields[6:])
+        except ValueError:
+            raise ValueError('non-numeric record') from None
+        kind = fields[5]
+        require(index == seq and ns >= previous_ns and rc == 0 and
+                0 <= tick < 2**32 and 0 <= nid < 256 and 0 < tasks <= 65536 and
+                0 <= info < 2**32 and line in (-1, 0, 1),
+                'invalid record values')
+        previous_ns = ns
+        if kind == 'B':
+            require(active is None and job == previous_id + 1, 'job order')
+            active = dict(id=job, nid=nid, tasks=tasks, rc=rc, b_ns=ns, p_ns=None,
+                          f_ns=None, events=[], stale=[])
+        require(active is not None and active['id'] == job and active['nid'] == nid and
+                active['tasks'] == tasks and active['b_ns'] <= ns, 'job identity')
+        if kind in ('B', 'P', 'F'):
+            require(line == -1 and info == 0 and tick == 0, 'marker fields')
+        if kind == 'B':
+            pass
+        elif kind == 'P':
+            require(active['p_ns'] is None and active['f_ns'] is None, 'duplicate push')
+            active['p_ns'] = ns
+        elif kind == 'S':
+            require(active['f_ns'] is None and line in (0, 1), 'stale event order')
+            active['stale'].append(dict(line=line, info=info, tick=tick, ns=ns))
+        elif kind == 'E':
+            require(active['p_ns'] is not None and active['f_ns'] is None and line in (0, 1),
+                    'event order')
+            active['events'].append(dict(line=line, info=info, tick=tick, ns=ns))
+        elif kind == 'X':
+            raise ValueError('event count overflow')
+        elif kind == 'F':
+            require(active['p_ns'] is not None and active['f_ns'] is None, 'finish order')
+            active['f_ns'] = ns
+            finish_job(active)
+            jobs.append(active)
+            active = None
+            previous_id = job
+        else:
+            raise ValueError('unknown record kind')
+    require(active is None, 'incomplete job')
+    return jobs
+
+
+def finish_job(job):
+    require(job['rc'] == 0, 'failed profiled execution')
+    nid, tasks = job['nid'], job['tasks']
+    first_info = 0x03000000 | (nid << 16)
+    terminal_info = 0x05000000 | (nid << 16) | (tasks - 1)
+    job['first'], job['terminal'] = {}, {}
+    for line in (0, 1):
+        first = [e for e in job['events'] if e['line'] == line and e['info'] == first_info]
+        terminal = [e for e in job['events'] if e['line'] == line and e['info'] == terminal_info]
+        require(len(first) == 1 and len(terminal) == 1, 'missing first or terminal event')
+        job['first'][line] = (job['p_ns'], first[0]['ns'], first[0]['tick'])
+        job['terminal'][line] = (job['p_ns'], terminal[0]['ns'], terminal[0]['tick'])
+
+
+def parse_stats(text):
+    fields = {}
+    for line in text.splitlines():
+        parts = line.split()
+        require(len(parts) == 2 and parts[0] in ('busy_ns', 'jobs', 'in_flight') and
+                parts[0] not in fields and parts[1].isdigit(), 'bad ane_stats')
+        fields[parts[0]] = int(parts[1])
+    require(set(fields) == {'busy_ns', 'jobs', 'in_flight'} and fields['in_flight'] in (0, 1),
+            'incomplete ane_stats')
+    return fields
+
+
+def clock_interval(jobs, indices, max_hz=10_000_000_000):
+    require(len(indices) >= 3, 'clock calibration needs three jobs')
+    ranges = []
+    for kind in ('first', 'terminal'):
+        events = [jobs[i][kind] for i in indices]
+        for line in (0, 1):
+            ranges.append(timeline_bounds(events, line, max_hz))
+    lo = max(r['min_hz'] for r in ranges)
+    hi = min(r['max_hz'] for r in ranges)
+    require(0 < lo <= hi, 'inconsistent calibrated clock interval')
+    return dict(min_hz=lo, max_hz=hi, ranges=ranges)
+
+
+def transition(pre, post, kind, line, lo, hi):
+    p = pre[kind][line]
+    q = post[kind][line]
+    min_ns = q[0] - p[1]
+    max_ns = q[1] - p[0]
+    require(min_ns > 0 and max_ns >= min_ns, 'invalid transition bracket')
+    raw = (q[2] - p[2]) & 0xffffffff
+    candidates = []
+    limit = int(math.floor(hi * max_ns / 1e9 / 2**32)) + 1
+    for wraps in range(limit + 1):
+        ticks = raw + wraps * 2**32
+        low_hz = ticks * 1e9 / max_ns
+        high_hz = ticks * 1e9 / min_ns
+        if high_hz >= lo and low_hz <= hi:
+            candidates.append(dict(wraps=wraps, ticks=ticks,
+                                   min_hz=low_hz, max_hz=high_hz))
+    return dict(kind=kind, line=line, raw_ticks=raw, host_min_ns=min_ns,
+                host_max_ns=max_ns, candidates=candidates,
+                continuous=len(candidates) == 1,
+                wraps=candidates[0]['wraps'] if len(candidates) == 1 else None)
+
+
+def analyze_gap(pre, post, clock):
+    lo, hi = clock['min_hz'], clock['max_hz']
+    checks = [transition(pre, post, kind, line, lo, hi)
+              for kind in ('first', 'terminal') for line in (0, 1)]
+    wraps = sorted({c['wraps'] for c in checks if c['continuous']})
+    return dict(checks=checks,
+                continuous=all(c['continuous'] for c in checks) and len(wraps) == 1,
+                wraps=wraps,
+                raw_ticks=sorted({c['raw_ticks'] for c in checks}),
+                host_min_ns=min(c['host_min_ns'] for c in checks),
+                host_max_ns=max(c['host_max_ns'] for c in checks))
+
+
+def summarize_mode(samples, round_ids):
+    rows = []
+    for sample in samples:
+        p = sample['profile'][0]
+        row = {key: p[key] for key in p if key.endswith('_ns')}
+        row['run_ns'] = sample['run_ns']
+        row['round'] = sample['round']
+        rows.append(row)
+    summary = dict(samples=len(rows))
+    for key in STAGE_KEYS:
+        summary[key] = median(r[key] for r in rows)
+    per_round = {}
+    for rid in round_ids:
+        selected = [r for r in rows if r['round'] == rid]
+        per_round[str(rid)] = {key: median(r[key] for r in selected) for key in STAGE_KEYS}
+    summary['round_medians'] = per_round
+    return summary
+
+
+def calibration_samples(capture):
+    by_mode = {'off': [], 'on': []}
+    for entry in capture['rounds']:
+        rid = entry['round']
+        require(entry['order'] in (['off', 'on'], ['on', 'off']), 'round order')
+        for mode in ('off', 'on'):
+            phase = entry['phases'][mode]
+            require(phase['profile_events'] == (1 if mode == 'on' else 0) and
+                    len(phase['samples']) == JOBS_PER_PHASE, 'phase samples')
+            for index, sample in enumerate(phase['samples']):
+                require(sample['submissions'] == 1 and len(sample['profile']) == 1,
+                        'calibration submission count')
+                item = dict(sample, mode=mode, round=rid, index=index)
+                by_mode[mode].append(item)
+    return by_mode
+
+
+def check_phase_stats(phase, expected_jobs):
+    before, after = parse_stats(phase['stats_before']), parse_stats(phase['stats_after'])
+    require(before['in_flight'] == after['in_flight'] == 0 and
+            after['jobs'] - before['jobs'] == expected_jobs and
+            after['busy_ns'] >= before['busy_ns'], 'phase stats delta')
+    return after['busy_ns'] - before['busy_ns']
+
+
+def check_profile(profile):
+    require(profile['tasks'] == 4 and profile['result'] == 0 and
+            profile['irq0'] + profile['irq1'] > 0 and profile['blocking_ns'] > 0 and
+            all(profile[key] >= 0 for key in (
+                'blocking_ns', 'enqueue_ns', 'push_ns', 'wait_ns', 'irq_ns',
+                'release_ns', 'submission_ns', 'cleanup_ns', 'unaccounted_ns')),
+            'invalid profile snapshot')
+    stages = sum(profile[key] for key in
+                 ('enqueue_ns', 'push_ns', 'wait_ns', 'irq_ns', 'release_ns'))
+    require(profile['submission_ns'] == profile['enqueue_ns'] + profile['push_ns'] and
+            profile['cleanup_ns'] == profile['irq_ns'] + profile['release_ns'] and
+            profile['unaccounted_ns'] == profile['blocking_ns'] - stages,
+            'inconsistent profile stages')
+
+
+def job_spans(tag, job):
+    rows = {}
+    for line in (0, 1):
+        first, terminal = job['first'][line], job['terminal'][line]
+        host_ns = terminal[1] - first[1]
+        require(host_ns > 0, 'negative event span')
+        rows[line] = dict(first_tick=first[2], terminal_tick=terminal[2],
+                          tick_span=(terminal[2] - first[2]) & 0xffffffff,
+                          host_span_ns=host_ns, first_ns=first[1], terminal_ns=terminal[1])
+    return dict(tag=tag, id=job['id'], spans=rows,
+                lines_agree_first=rows[0]['first_tick'] == rows[1]['first_tick'],
+                lines_agree_terminal=rows[0]['terminal_tick'] == rows[1]['terminal_tick'])
+
+
+def check_sample(sample):
+    require(sample['submissions'] == 1 and len(sample['profile']) == 1 and
+            sample['host_start_ns'] <= sample['host_end_ns'] and
+            sample['run_ns'] >= sample['profile'][0]['blocking_ns'] and
+            sample['run_ns'] <= sample['host_end_ns'] - sample['host_start_ns'],
+            'calibration submission sample')
+    check_profile(sample['profile'][0])
+
+
+def validate_plan(label, plan, n, k):
+    tiles = plan['tiles']
+    require((plan['n'], plan['k']) == (n, k) and
+            plan['tile_count'] == len(tiles) and plan['chunks'] == 1 and
+            0 < len(tiles) <= 2, f'{label}: unexpected plan')
+    require(all(t['split'] == 0 and 0 <= t['col'] < n and t['inner'] == 0 and
+                t['n'] > 0 and t['k'] == k and t['pitch_n'] >= t['n'] and
+                t['pitch_k'] >= k and t['pitch_n'] % 32 == t['pitch_k'] % 32 == 0 and
+                t['padded_weight_bytes'] == t['pitch_n'] * t['pitch_k'] * 2 and
+                t['weight_buffer_bytes'] == t['padded_weight_bytes']
+                for t in tiles), f'{label}: invalid tile metadata')
+    require(sum(t['n'] for t in tiles) == n and
+            [t['col'] for t in tiles] == [0, tiles[0]['n']][:len(tiles)],
+            f'{label}: tile coverage')
+    if label == 'capped':
+        expected = [(n, k)] if n <= 8192 else [(8192, k), (n - 8192, k)]
+        require([(t['n'], t['k']) for t in tiles] == expected and
+                max(t['padded_weight_bytes'] for t in tiles) <= 64 * 2**20,
+                'capped tile plan')
+    else:
+        require(plan['tile_count'] == 1 and
+                tiles[0]['padded_weight_bytes'] == 2 * n * k,
+                'uncapped tile plan')
+    return plan
+
+
+def analyze_calibration(capture, before_text, events_text):
+    require(capture['schema'] == CALIBRATION_SCHEMA and
+            capture['driver_build_id'] == T6_BUILD_ID and
+            capture['profile_submit'] == 'enabled' and
+            capture['poll_sleep_us'] == 1 and
+            capture['library'] == CAL_LIBRARY and
+            capture['library_sha256'] == CAL_LIBRARY_SHA256 and
+            capture['device'] == 'apple,t8103' and
+            isinstance(capture['kernel'], str) and capture['kernel'] and
+            capture['workload']['shape'] == list(WORKLOAD) and
+            len(capture['workload']['output_sha256']) == 64,
+            'capture identity')
+    validate_plan('capped', capture['plan'], WORKLOAD[1], WORKLOAD[2])
+    require(parse_records(before_text) == [], 'ring not empty at start')
+    jobs = parse_records(events_text)
+    require(len(capture['rounds']) == ROUNDS, 'round count')
+    warm = capture['warmups']
+    require(warm['profile_events'] == 0, 'warmup recording state')
+    check_phase_stats(warm, WARMUPS)
+    require(len(warm['samples']) == WARMUPS, 'warmup count')
+    for sample in warm['samples']:
+        check_sample(sample)
+    by_mode = calibration_samples(capture)
+    round_ids = [entry['round'] for entry in capture['rounds']]
+    require(round_ids == list(range(ROUNDS)), 'round ids')
+    require([entry['order'] for entry in capture['rounds']] ==
+            [['off', 'on'] if rid % 2 == 0 else ['on', 'off']
+             for rid in range(ROUNDS)], 'round order')
+    busy = {'off': 0, 'on': 0}
+    for entry in capture['rounds']:
+        for mode in ('off', 'on'):
+            phase = entry['phases'][mode]
+            delta = check_phase_stats(phase, JOBS_PER_PHASE)
+            for sample in phase['samples']:
+                check_sample(sample)
+            busy[mode] += delta
+    suspend, wrap = capture['suspend'], capture['wrap']
+    require(suspend['runtime_status_before'] == 'active' and
+            suspend['runtime_status_at_suspend'] == 'suspended' and
+            suspend['runtime_status_after'] == 'active' and
+            suspend['control'] == 'auto' and
+            suspend['idle_ns'] >= SUSPEND_IDLE_NS and
+            wrap['runtime_status_before'] == 'active' and
+            wrap['control_during_gap'] == 'on' and
+            wrap['runtime_status_at_end'] == 'active' and
+            wrap['runtime_status_after'] == 'active' and
+            wrap['idle_ns'] >= GAP_NS, 'gap power state')
+    gap_samples = []
+    for gap_name in ('suspend', 'wrap'):
+        gap = capture[gap_name]
+        check_phase_stats(gap, 2)
+        for position in ('before', 'after'):
+            sample = gap['work_' + position]
+            check_sample(sample)
+            gap_samples.append((gap_name + '.' + position, sample))
+    entries = [(f"round{sample['round']}.on.{sample['index']}", sample)
+               for sample in by_mode['on']]
+    entries += gap_samples
+    entries.sort(key=lambda item: item[1]['host_start_ns'])
+    require(len(entries) == len(jobs), 'recorded ring job count')
+    require(all(a[1]['host_start_ns'] <= b[1]['host_start_ns']
+                for a, b in zip(entries, entries[1:])), 'host sample order')
+    span_rows, tag_to_job = [], {}
+    for (tag, sample), job in zip(entries, jobs):
+        require(sample['host_start_ns'] <= job['b_ns'] <= job['f_ns'] <= sample['host_end_ns'],
+                'ring job outside host call')
+        row = job_spans(tag, job)
+        span_rows.append(row)
+        tag_to_job[tag] = job
+    rounds_indices = [i for i, (tag, _) in enumerate(entries) if tag.startswith('round')]
+    clock = clock_interval(jobs, rounds_indices)
+    gaps = {}
+    for gap_name in ('suspend', 'wrap'):
+        gaps[gap_name] = analyze_gap(tag_to_job[gap_name + '.before'],
+                                     tag_to_job[gap_name + '.after'], clock)
+        gaps[gap_name]['capture_state'] = {
+            key: value for key, value in capture[gap_name].items()
+            if key not in ('work_before', 'work_after', 'stats_before', 'stats_after')}
+    off = summarize_mode(by_mode['off'], round_ids)
+    on = summarize_mode(by_mode['on'], round_ids)
+    paired = {}
+    for key in STAGE_KEYS:
+        differences = [on['round_medians'][str(rid)][key] -
+                       off['round_medians'][str(rid)][key] for rid in round_ids]
+        paired[key] = dict(median_diff_ns=median(differences),
+                           round_diffs_ns=differences,
+                           pooled_diff_ns=on[key] - off[key])
+    spans = [r['spans'][0]['tick_span'] for r in span_rows]
+    all_stats_before, all_stats_after = (parse_stats(capture['stats_before']),
+                                         parse_stats(capture['stats_after']))
+    require(all_stats_before['in_flight'] == all_stats_after['in_flight'] == 0 and
+            all_stats_after['jobs'] - all_stats_before['jobs'] ==
+            WARMUPS + ROUNDS * 2 * JOBS_PER_PHASE + 4, 'total stats delta')
+    return dict(schema='freeane-m1-tm-calibration-analysis-v1',
+                jobs=len(jobs), stale_records=sum(len(j['stale']) for j in jobs),
+                kernel=capture['kernel'], library_sha256=capture['library_sha256'],
+                workload=capture['workload'],
+                stats=dict(jobs=all_stats_after['jobs'] - all_stats_before['jobs'],
+                           busy_ns=all_stats_after['busy_ns'] - all_stats_before['busy_ns'],
+                           phase_busy_ns=busy),
+                overhead=dict(off=off, on=on, paired=paired),
+                clock=clock, job_spans=span_rows,
+                span_tick_median=median(spans), span_tick_max=max(spans),
+                lines_agree=dict(first=sum(r['lines_agree_first'] for r in span_rows),
+                                 terminal=sum(r['lines_agree_terminal'] for r in span_rows)),
+                gaps=gaps)
+
+
+def analyze_attribution(capture, before_text, events_text):
+    require(capture['schema'] == ATTRIBUTION_SCHEMA and
+            capture['driver_build_id'] == T6_BUILD_ID and
+            capture['profile_submit'] == 'enabled' and
+            capture['poll_sleep_us'] == 1 and
+            capture['device'] == 'apple,t8103' and
+            isinstance(capture['kernel'], str) and capture['kernel'] and
+            capture['shapes'] == [list(shape) for shape in SHAPES] and
+            capture['repeats'] == ATTRIBUTION_REPEATS and
+            capture['warmups'] == ATTRIBUTION_WARMUPS,
+            'capture identity')
+    require(set(capture['libraries']) == set(ATTRIBUTION_RUNTIMES), 'runtime set')
+    for label in ATTRIBUTION_RUNTIMES:
+        require(capture['libraries'][label]['library_sha256'] ==
+                RUNTIME_LIBRARIES[label][1], 'runtime hash')
+    require(parse_records(before_text) == [], 'ring not empty at start')
+    jobs = parse_records(events_text)
+    cases = sorted(capture['cases'], key=lambda case: case['call']['host_start_ns'])
+    expected_order = [
+        (n, k, label, iteration)
+        for n, k in SHAPES
+        for iteration in range(ATTRIBUTION_REPEATS)
+        for label in (ATTRIBUTION_RUNTIMES if iteration % 2 == 0
+                      else tuple(reversed(ATTRIBUTION_RUNTIMES)))
+    ]
+    seen = {(case['n'], case['k'], case['runtime'], case['iteration'])
+            for case in cases}
+    expected_cases = {(n, k, label, iteration)
+                      for n, k in SHAPES for label in ATTRIBUTION_RUNTIMES
+                      for iteration in range(ATTRIBUTION_REPEATS)}
+    require(seen == expected_cases and len(cases) == len(expected_cases),
+            'incomplete attribution matrix')
+    require([(case['n'], case['k'], case['runtime'], case['iteration'])
+             for case in cases] == expected_order, 'attribution case order')
+    by_shape = {}
+    for case in cases:
+        label, n, k = case['runtime'], case['n'], case['k']
+        require(case['storage_MiB'] == 2 * n * k / 2**20 and
+                case['output_verified'] is True and
+                len(case['output_sha256']) == 64, 'case identity')
+        by_shape.setdefault((n, k), set()).add(case['output_sha256'])
+        plan = validate_plan(label, case['plan'], n, k)
+        call = case['call']
+        require(call['host_start_ns'] <= call['host_end_ns'] and
+                call['run_ns'] >= sum(p['blocking_ns'] for p in call['profile']) and
+                call['run_ns'] <= call['host_end_ns'] - call['host_start_ns'] and
+                call['submissions'] == plan['tile_count'] == len(call['profile']) and
+                case['warmup_submissions'] == plan['tile_count'], 'call plan mismatch')
+        for profile in call['profile']:
+            check_profile(profile)
+    require(all(len(hashes) == 1 for hashes in by_shape.values()) and
+            set(by_shape) == set(SHAPES), 'inconsistent attribution outputs')
+    ordered = []
+    for case in cases:
+        for tile in range(case['call']['submissions']):
+            ordered.append((case, tile))
+    require(len(ordered) == len(jobs), 'attribution ring job count')
+    rows, index = [], 0
+    for case, tile in ordered:
+        job = jobs[index]
+        index += 1
+        call = case['call']
+        require(call['host_start_ns'] <= job['b_ns'] <= job['f_ns'] <= call['host_end_ns'],
+                'ring job outside host call')
+        span = job_spans(f"job{job['id']}", job)
+        profile = call['profile'][tile]
+        plan_tile = case['plan']['tiles'][tile]
+        rows.append(dict(runtime=case['runtime'], n=case['n'], k=case['k'],
+                         iteration=case['iteration'], tile=tile,
+                         tile_n=plan_tile['n'],
+                         padded_weight_bytes=plan_tile['padded_weight_bytes'],
+                         wait_ns=profile['wait_ns'],
+                         blocking_ns=profile['blocking_ns'],
+                         ring=span))
+    stats_before, stats_after = (parse_stats(capture['stats_before']),
+                                 parse_stats(capture['stats_after']))
+    expected_jobs = sum(case['call']['submissions'] + case['warmup_submissions']
+                        for case in capture['cases'])
+    require(stats_before['in_flight'] == stats_after['in_flight'] == 0 and
+            stats_after['jobs'] - stats_before['jobs'] == expected_jobs,
+            'attribution stats delta')
+    clock = clock_interval(jobs, list(range(len(jobs))))
+    summaries = []
+    for case in cases:
+        summaries.append(dict(runtime=case['runtime'], n=case['n'], k=case['k'],
+                              iteration=case['iteration'],
+                              storage_MiB=case['storage_MiB'],
+                              tiles=case['plan']['tile_count'],
+                              tile_widths=[t['n'] for t in case['plan']['tiles']],
+                              submissions=case['call']['submissions'],
+                              run_ns=case['call']['run_ns'],
+                              profiles=case['call']['profile'],
+                              output_sha256=case['output_sha256']))
+    return dict(schema='freeane-m1-tm-attribution-analysis-v1',
+                jobs=len(jobs), stale_records=sum(len(j['stale']) for j in jobs),
+                kernel=capture['kernel'], clock=clock,
+                stats=dict(jobs=stats_after['jobs'] - stats_before['jobs'],
+                           busy_ns=stats_after['busy_ns'] - stats_before['busy_ns']),
+                cases=summaries, tiles=rows,
+                lines_agree=dict(
+                    first=sum(row['ring']['lines_agree_first'] for row in rows),
+                    terminal=sum(row['ring']['lines_agree_terminal'] for row in rows)))
+
+
+def make_archive(schema, capture, files):
+    return dict(schema=schema, capture=capture, files=dict(files),
+                sha256={name: sha256(text.encode()).hexdigest()
+                        for name, text in files.items()})
+
+
+def verify_archive(archive, schema, capture_schema):
+    require(archive.get('schema') == schema, 'archive schema')
+    files = archive.get('files')
+    require(isinstance(files, dict) and set(files) == {'before', 'events'} and
+            all(isinstance(text, str) for text in files.values()), 'archive files')
+    require(archive.get('sha256') ==
+            {name: sha256(text.encode()).hexdigest() for name, text in files.items()},
+            'archive file digest')
+    capture = archive.get('capture')
+    require(isinstance(capture, dict) and capture.get('schema') == capture_schema,
+            'archive capture schema')
+    return capture, files['before'], files['events']
+
+
+def power_value(name):
+    return (POWER / name).read_text().strip()
+
+
+def bool_parameter(path):
+    value = path.read_text().strip()
+    if value in ('Y', '1'):
+        return 1
+    if value in ('N', '0'):
+        return 0
+    raise ValueError(f'unexpected boolean parameter {value!r}')
+
+
+def set_profile_events(value):
+    param = PARAMS / 'profile_events'
+    param.write_text(f'{value}\n')
+    require(bool_parameter(param) == value, 'profile_events write failed')
+
+
+def call_runtime(runtime, plan, x, y, expected):
+    y.fill(np.nan)
+    start_ns = time.perf_counter_ns()
+    call = runtime.run(plan, len(x), x, y)
+    end_ns = time.perf_counter_ns()
+    require(call['run_ns'] >= 0 and end_ns >= start_ns and
+            call['submissions'] > 0 and call['submissions'] == len(call['profile']),
+            'host call timing')
+    require(np.array_equal(y.view('I'), expected.view('I')),
+            'projection output mismatch')
+    call.update(host_start_ns=start_ns, host_end_ns=end_ns)
+    return call
+
+
+def single_sample(runtime, plan, x, y, expected):
+    sample = call_runtime(runtime, plan, x, y, expected)
+    require(sample['submissions'] == 1, 'calibration submission count')
+    check_sample(sample)
+    return sample
+
+
+def capture_calibration():
+    state = host_state(PARAMS)
+    require(state['module_build_id'] == T6_BUILD_ID and
+            state['profile_events_parameter'] and state['ane_stats_attribute'],
+            'telemetry module is not loaded with stats')
+    library = REPO / CAL_LIBRARY
+    require(file_sha256(library) == CAL_LIBRARY_SHA256, 'calibration library hash')
+    original_events = bool_parameter(PARAMS / 'profile_events')
+    runtime = Runtime('calibration', library, PARAMS)
+    runtime.open()
+    plan = None
+    report = dict(
+        schema=CALIBRATION_SCHEMA, kernel=platform.release(), device='apple,t8103',
+        driver_build_id=state['module_build_id'], profile_submit=state['profile_submit'],
+        poll_sleep_us=state['poll_sleep_us'], library=CAL_LIBRARY,
+        library_sha256=CAL_LIBRARY_SHA256,
+    )
+    try:
+        set_profile_events(0)
+        before_text = RING.read_text()
+        require(parse_records(before_text) == [], 'ring not empty before capture')
+        stats_before = STATS.read_text()
+        n, k = WORKLOAD[1], WORKLOAD[2]
+        weights, x, expected = vectors(n, k)
+        report['workload'] = dict(
+            shape=list(WORKLOAD), output_sha256=sha256(expected.tobytes()).hexdigest())
+        plan = runtime.prepare(n, k, weights)
+        report['plan'] = runtime.plan_info(plan, n, k)
+        del weights
+        y = np.empty_like(expected)
+
+        stats = STATS.read_text()
+        warm_samples = [single_sample(runtime, plan, x, y, expected)
+                        for _ in range(WARMUPS)]
+        report['warmups'] = dict(profile_events=0, stats_before=stats,
+                                 stats_after=STATS.read_text(), samples=warm_samples)
+
+        rounds = []
+        for rid in range(ROUNDS):
+            order = ['off', 'on'] if rid % 2 == 0 else ['on', 'off']
+            phases = {}
+            for mode in order:
+                events = 1 if mode == 'on' else 0
+                set_profile_events(events)
+                phase_stats = STATS.read_text()
+                samples = [single_sample(runtime, plan, x, y, expected)
+                           for _ in range(JOBS_PER_PHASE)]
+                phases[mode] = dict(profile_events=events, stats_before=phase_stats,
+                                    stats_after=STATS.read_text(), samples=samples)
+            rounds.append(dict(round=rid, order=order, phases=phases))
+        report['rounds'] = rounds
+
+        set_profile_events(1)
+        suspend_stats = STATS.read_text()
+        suspend_before = single_sample(runtime, plan, x, y, expected)
+        status_before = power_value('runtime_status')
+        suspended_time_before = int(power_value('runtime_suspended_time'))
+        active_time_before = int(power_value('runtime_active_time'))
+        started = time.perf_counter_ns()
+        time.sleep(6.0)
+        status_at = power_value('runtime_status')
+        deadline = started + SUSPEND_IDLE_NS + 4_000_000_000
+        while status_at != 'suspended' and time.perf_counter_ns() < deadline:
+            time.sleep(0.05)
+            status_at = power_value('runtime_status')
+        if status_at == 'suspended':
+            while time.perf_counter_ns() - started < SUSPEND_IDLE_NS:
+                time.sleep(0.01)
+        idle_ns = time.perf_counter_ns() - started
+        require(status_at == 'suspended' and idle_ns >= SUSPEND_IDLE_NS,
+                'device did not remain suspended across idle gap')
+        suspended_time_at = int(power_value('runtime_suspended_time'))
+        suspend_after = single_sample(runtime, plan, x, y, expected)
+        status_after_suspend = power_value('runtime_status')
+        report['suspend'] = dict(
+            stats_before=suspend_stats, stats_after=STATS.read_text(),
+            work_before=suspend_before, work_after=suspend_after,
+            idle_ns=idle_ns, runtime_status_before=status_before,
+            runtime_status_at_suspend=status_at,
+            runtime_status_after=status_after_suspend,
+            control=power_value('control'),
+            autosuspend_delay_ms=int(power_value('autosuspend_delay_ms')),
+            runtime_suspended_time_before_ms=suspended_time_before,
+            runtime_suspended_time_at_suspend_ms=suspended_time_at,
+            runtime_suspended_time_after_ms=int(power_value('runtime_suspended_time')),
+            runtime_active_time_before_ms=active_time_before,
+            runtime_active_time_after_ms=int(power_value('runtime_active_time')),
+        )
+
+        control_original = power_value('control')
+        delay_original = int(power_value('autosuspend_delay_ms'))
+        wrap_report = None
+        try:
+            (POWER / 'control').write_text('on\n')
+            require(power_value('control') == 'on', 'failed to hold runtime PM on')
+            wrap_stats = STATS.read_text()
+            wrap_before = single_sample(runtime, plan, x, y, expected)
+            wrap_status_before = power_value('runtime_status')
+            started = time.perf_counter_ns()
+            target = started + GAP_NS
+            while True:
+                remaining = (target - time.perf_counter_ns()) / 1e9
+                if remaining <= 0:
+                    break
+                time.sleep(min(remaining, 30.0))
+            idle_ns = time.perf_counter_ns() - started
+            require(idle_ns >= GAP_NS, 'wrap gap too short')
+            status_at_end = power_value('runtime_status')
+            control_during = power_value('control')
+            wrap_after = single_sample(runtime, plan, x, y, expected)
+            wrap_report = dict(
+                stats_before=wrap_stats, stats_after=STATS.read_text(),
+                work_before=wrap_before, work_after=wrap_after,
+                idle_ns=idle_ns, control_before=control_original,
+                control_during_gap=control_during,
+                runtime_status_before=wrap_status_before,
+                runtime_status_at_end=status_at_end,
+                runtime_status_after=power_value('runtime_status'),
+                autosuspend_delay_ms=delay_original,
+            )
+        finally:
+            (POWER / 'control').write_text(control_original + '\n')
+            require(power_value('control') == control_original,
+                    'failed to restore runtime PM control')
+        require(wrap_report is not None and
+                wrap_report['control_during_gap'] == 'on' and
+                wrap_report['runtime_status_at_end'] == 'active',
+                'device did not stay active across wrap gap')
+        wrap_report['control_after'] = power_value('control')
+        report['wrap'] = wrap_report
+        report['stats_before'] = stats_before
+        report['stats_after'] = wrap_report['stats_after']
+        events_text = RING.read_text()
+        require(len(parse_records(events_text)) ==
+                ROUNDS * JOBS_PER_PHASE + 4, 'unexpected calibration job count')
+        require(host_state(PARAMS) == state, 'driver state changed during capture')
+    finally:
+        if plan is not None:
+            runtime.free_plan(plan)
+        runtime.close()
+        set_profile_events(original_events)
+    return make_archive(CALIBRATION_ARCHIVE_SCHEMA, report,
+                        {'before': before_text, 'events': events_text})
+
+
+def capture_attribution():
+    state = host_state(PARAMS)
+    require(state['module_build_id'] == T6_BUILD_ID and
+            state['profile_events_parameter'] and state['ane_stats_attribute'],
+            'telemetry module is not loaded with stats')
+    libraries = {}
+    for label, (library, digest) in RUNTIME_LIBRARIES.items():
+        path = REPO / library
+        require(file_sha256(path) == digest, f'{label} library hash')
+        libraries[label] = path
+    original_events = bool_parameter(PARAMS / 'profile_events')
+    runtimes = {label: Runtime(label, libraries[label], PARAMS)
+                for label in ATTRIBUTION_RUNTIMES}
+    report = dict(
+        schema=ATTRIBUTION_SCHEMA, kernel=platform.release(), device='apple,t8103',
+        driver_build_id=state['module_build_id'], profile_submit=state['profile_submit'],
+        poll_sleep_us=state['poll_sleep_us'],
+        shapes=[list(shape) for shape in SHAPES],
+        repeats=ATTRIBUTION_REPEATS, warmups=ATTRIBUTION_WARMUPS,
+        libraries={}, cases=[],
+    )
+    try:
+        for label, runtime in runtimes.items():
+            runtime.open()
+            report['libraries'][label] = runtime.describe()
+        set_profile_events(0)
+        before_text = RING.read_text()
+        require(parse_records(before_text) == [], 'ring not empty before capture')
+        report['stats_before'] = STATS.read_text()
+        for n, k in SHAPES:
+            weights, x, expected = vectors(n, k)
+            plans, outputs, infos = {}, {}, {}
+            try:
+                for label in ATTRIBUTION_RUNTIMES:
+                    plans[label] = runtimes[label].prepare(n, k, weights)
+                    outputs[label] = np.empty_like(expected)
+                    infos[label] = validate_plan(
+                        label, runtimes[label].plan_info(plans[label], n, k), n, k)
+                del weights
+                for iteration in range(ATTRIBUTION_REPEATS):
+                    order = (ATTRIBUTION_RUNTIMES if iteration % 2 == 0
+                             else tuple(reversed(ATTRIBUTION_RUNTIMES)))
+                    for label in order:
+                        runtime = runtimes[label]
+                        plan, y = plans[label], outputs[label]
+                        set_profile_events(0)
+                        warm = call_runtime(runtime, plan, x, y, expected)
+                        require(warm['submissions'] == infos[label]['tile_count'],
+                                'warmup submission count')
+                        for profile in warm['profile']:
+                            check_profile(profile)
+                        set_profile_events(1)
+                        call = call_runtime(runtime, plan, x, y, expected)
+                        require(call['submissions'] == infos[label]['tile_count'],
+                                'measured submission count')
+                        for profile in call['profile']:
+                            check_profile(profile)
+                        report['cases'].append(dict(
+                            runtime=label, n=n, k=k, iteration=iteration,
+                            storage_MiB=2 * n * k / 2**20,
+                            plan=dict(infos[label]),
+                            call=call,
+                            warmup_submissions=warm['submissions'],
+                            output_verified=True,
+                            output_sha256=sha256(expected.tobytes()).hexdigest(),
+                        ))
+            finally:
+                for label, plan in plans.items():
+                    runtimes[label].free_plan(plan)
+        set_profile_events(0)
+        report['stats_after'] = STATS.read_text()
+        events_text = RING.read_text()
+        recorded = sum(case['call']['submissions'] for case in report['cases'])
+        require(len(parse_records(events_text)) == recorded,
+                'unexpected attribution job count')
+        require(host_state(PARAMS) == state, 'driver state changed during capture')
+    finally:
+        for runtime in runtimes.values():
+            runtime.close()
+        set_profile_events(original_events)
+    return make_archive(ATTRIBUTION_ARCHIVE_SCHEMA, report,
+                        {'before': before_text, 'events': events_text})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    for name in ('capture-calibration', 'capture-attribution'):
+        commands.add_parser(name)
+    for name in ('analyze-calibration', 'analyze-attribution'):
+        sub = commands.add_parser(name)
+        sub.add_argument('archive', type=Path)
+    args = parser.parse_args()
+    if args.command == 'capture-calibration':
+        result = capture_calibration()
+    elif args.command == 'capture-attribution':
+        result = capture_attribution()
+    else:
+        archive = json.loads(args.archive.read_text())
+        if args.command == 'analyze-calibration':
+            capture, before, events = verify_archive(
+                archive, CALIBRATION_ARCHIVE_SCHEMA, CALIBRATION_SCHEMA)
+            result = analyze_calibration(capture, before, events)
+        else:
+            capture, before, events = verify_archive(
+                archive, ATTRIBUTION_ARCHIVE_SCHEMA, ATTRIBUTION_SCHEMA)
+            result = analyze_attribution(capture, before, events)
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == '__main__':
+    main()

@@ -10,7 +10,7 @@ physical M1 submissions, **4,159,344** raw FP16 output words, dual fills
 (`~/ane_driver` `92f1005`). Hardware acquisition for Batches B–D is complete.
 **Numerical replay:** all captured Batch B–D outputs and the 1,500 Whisper
 small normalization rows match. See [replay methods and limits](docs/freeane.md#native-h13-replay-after-physical-capture).
-Next: validate T6 clock continuity and event meaning. Keep GGML reductions on CPU.
+Next: run `bash silicon/t6_calibrate.sh` once interactively for T6 calibration and matched attribution; keep GGML reductions on CPU.
 
 ## Scope and rules
 
@@ -50,9 +50,9 @@ Next: validate T6 clock continuity and event meaning. Keep GGML reductions on CP
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
 | E · T6 internal timing | Evidence pending | Calibrate event timestamps and validate counter sources before collecting new timings. |
 
-Current archive coverage (`silicon/oracle_rtl_coverage.py`): **54 total** —
+Current archive coverage (`silicon/oracle_rtl_coverage.py`): **56 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
-**1** prefill layout diagnostic and **6** timing. Includes calibration data.
+**1** prefill layout diagnostic and **8** timing. Includes calibration data.
 Tiny and base Whisper replay starts at normalized scratch; small also
 reconstructs the normalized tensor from residual inputs.
 
@@ -98,10 +98,14 @@ whole softmax uses the GPT-2 table.
 - [x] **T6 · First physical trial:** [30 submissions, 165 records, no overwrites](docs/freeane-driver-scope.md#first-physical-tm-trial).
   Both lines support 24 MHz. Baseline restored.
 - [ ] **T6 · Calibration:** validate wrap and suspend behavior, event meaning
-  and recording overhead with repeated interleaved trials.
+  and recording overhead with repeated interleaved trials. Capture/analysis
+  is prepared in `silicon/tm_calibrate.py` and `silicon/t6_calibrate.sh`;
+  awaiting one operator-run privileged capture.
 - [ ] **T6 · Attribution:** validate independent DMA traffic, compute activity
   and stall counters before attributing the slowdown to a hardware mechanism.
-  Compare matched runs with actual tile sizes recorded; avoid repeating wall-time-only sweeps.
+  Matched new-runtime capped/uncapped cliffs are archived with actual tile
+  metadata; matched telemetry attribution is prepared in the same capture
+  script. No independent DMA, compute or stall counters exist yet.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
 
 ## Offline verification

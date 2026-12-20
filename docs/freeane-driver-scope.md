@@ -220,7 +220,7 @@ identify DMA activity or prove a counter survives power transitions.
 Driver `8626092` adds load-time `stats=1`. Coreglass `6299491` reads
 `busy_ns`, `jobs` and `in_flight` at `accel0/device/ane_stats`. Its Xray
 counter importer requires three key/value lines. The offline exporter
-`python3 -m silicon.tm_timeline events --coreglass ane_timeline` converts
+`python3 -m silicon.tm_timeline ane_events.txt --coreglass ane_timeline` converts
 validated B/P/F host timestamps to newest-first submission rows. Xray
 labels this format `omarchy-ane`; the actual producer is `ane_driver`.
 The exec interval includes polling and cleanup. Keep the original events
@@ -262,6 +262,46 @@ The discrepancy is outside the measured event interval. Its cause is
 unresolved. Coreglass's 20.6% describes host windows in this short run.
 Neither the event codes nor this fraction identify DMA utilization,
 bank conflicts or the cause of the large-weight slowdown.
+
+### Matched runtime comparison and prepared calibration capture
+
+Two matched cliff archives extend the host-window evidence without claiming
+internal counters. [The matched archive](../silicon/m1_tm_cliff_matched.json)
+compares capped `e7c442e` against an uncapped build of the same runtime
+(only `tile_n = max_n` differs), at K=4096 and N=8192/8704/9216 with 32
+alternated repeats after four warmups. [The historical archive](../silicon/m1_tm_cliff_historical.json)
+retains the earlier comparison against old runtime `2fb6952`. All calls
+verified exact outputs; each archive records actual tile metadata,
+submission counts and per-submission driver stages. Matched median totals
+were 2107.18 vs 2062.04 µs, 2482.72 vs 3371.57 µs and 2577.45 vs 4814.36 µs
+(capped uncapped-over-capped ratios 1.022, 0.736, 0.535). The historical
+0.487/0.430/0.378 ratios are confounded by runtime revisions and extra
+host time outside submission wait (about 2.27 ms at 64 MiB: old uncapped
+total 4332.99 versus new uncapped control 2062.04 µs at nearly equal wait
+medians). The matched comparison isolates the tile-cap cliff and removes
+that confound.
+
+`silicon/tm_calibrate.py` and `silicon/t6_calibrate.sh` prepare one
+operator-run capture that restores unit `92f1005` on exit and restores the
+original runtime-PM control. Run `bash silicon/t6_calibrate.sh` in an
+interactive terminal on the idle host. After loading trial `c1af35e...`,
+it executes two unrecorded warmups and five alternating off/on rounds of
+three `(32,768,768)` submissions each, then brackets a 6 s idle gap
+verified `runtime_status=suspended` and a 182 s gap held active by
+`power/control=on` (longer than the 24 MHz 32-bit wrap) with recorded
+submissions. Events are recorded only in the on phases and the four gap
+bracket submissions, for 19 recorded jobs (209 records plus any stale
+events). It then reloads the telemetry module for a fresh ring and records
+two alternating repeats of matched capped/uncapped calls at all three
+cliff shapes, leaving warmups unrecorded and recording 16 measured jobs
+in the 256-record ring. Analysis validates complete snapshots, exact
+archive digests, paired recording overhead, fitted clock intervals from
+short jobs and gap wrap counts; it reports discontinuities rather than
+repairing them. A capture has not yet run because module replacement
+requires the operator's sudo password. The loaded module remains baseline
+`92f1005` (build ID `46e9cc2b70e1c4949554e69d556865e735bd5482`). The TM
+stream still supplies no independent DMA-transfer, compute-activity or
+stall counter; those questions remain open.
 
 ## Earlier prototype
 

@@ -1,0 +1,5854 @@
+{
+  "schema": "freeane-m1-tm-cliff-v1",
+  "kernel": "7.1.13+",
+  "device": "apple,t8103",
+  "driver": {
+    "module_build_id": "46e9cc2b70e1c4949554e69d556865e735bd5482",
+    "profile_submit": "enabled",
+    "poll_sleep_us": 1,
+    "profile_events_parameter": false,
+    "ane_stats_attribute": false
+  },
+  "repeats": 32,
+  "warmups": 4,
+  "shapes": [
+    [
+      8192,
+      4096
+    ],
+    [
+      8704,
+      4096
+    ],
+    [
+      9216,
+      4096
+    ]
+  ],
+  "runtimes": {
+    "capped": {
+      "library_sha256": "183bb2b01c599014b535e3e12625ebc28ebe8374695065ce3c1179f3adcb2ef9"
+    },
+    "uncapped": {
+      "library_sha256": "8dd6ffa2666070217093626a9135b8e4e4342d12334879880f101d9dab54321e"
+    }
+  },
+  "cases": [
+    {
+      "n": 8192,
+      "k": 4096,
+      "m": 32,
+      "logical_weight_bytes": 67108864,
+      "logical_weight_MiB": 64.0,
+      "output_sha256": "35d4c16d73854b7feae27f9d9611e73730e67bbbe27259d42edceb46ba33217f",
+      "plans": {
+        "capped": {
+          "n": 8192,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8192,
+              "k": 4096,
+              "pitch_n": 8192,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 67108864,
+              "weight_buffer_bytes": 67108864
+            }
+          ]
+        },
+        "uncapped": {
+          "n": 8192,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8192,
+              "k": 4096,
+              "pitch_n": 8192,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 67108864,
+              "weight_buffer_bytes": 67108864
+            }
+          ]
+        }
+      },
+      "calls": {
+        "capped": [
+          {
+            "run_ns": 1900686,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 1042,
+                "wait_ns": 1553274,
+                "irq_ns": 875,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 875,
+                "unaccounted_ns": 3416,
+                "blocking_ns": 1565148
+              }
+            ],
+            "iteration": 0,
+            "position": 0
+          },
+          {
+            "run_ns": 2100475,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 875,
+                "wait_ns": 1587148,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7417,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 185414,
+                "blocking_ns": 1780396
+              }
+            ],
+            "iteration": 1,
+            "position": 1
+          },
+          {
+            "run_ns": 2174017,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 12541,
+                "push_ns": 1000,
+                "wait_ns": 1680855,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 13541,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 5876,
+                "blocking_ns": 1700730
+              }
+            ],
+            "iteration": 2,
+            "position": 0
+          },
+          {
+            "run_ns": 2140642,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 1582731,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 205164,
+                "blocking_ns": 1795937
+              }
+            ],
+            "iteration": 3,
+            "position": 1
+          },
+          {
+            "run_ns": 1878812,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 1042,
+                "wait_ns": 1569357,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7709,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 5041,
+                "blocking_ns": 1582523
+              }
+            ],
+            "iteration": 4,
+            "position": 0
+          },
+          {
+            "run_ns": 2089559,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 834,
+                "wait_ns": 1579106,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 183415,
+                "blocking_ns": 1770355
+              }
+            ],
+            "iteration": 5,
+            "position": 1
+          },
+          {
+            "run_ns": 1839354,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 875,
+                "wait_ns": 1551732,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3375,
+                "blocking_ns": 1562982
+              }
+            ],
+            "iteration": 6,
+            "position": 0
+          },
+          {
+            "run_ns": 2056934,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6708,
+                "push_ns": 875,
+                "wait_ns": 1579607,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 188456,
+                "blocking_ns": 1776104
+              }
+            ],
+            "iteration": 7,
+            "position": 1
+          },
+          {
+            "run_ns": 1880770,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7917,
+                "push_ns": 1333,
+                "wait_ns": 1544732,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 9250,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 4417,
+                "blocking_ns": 1558816
+              }
+            ],
+            "iteration": 8,
+            "position": 0
+          },
+          {
+            "run_ns": 2087517,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 1578398,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 207623,
+                "blocking_ns": 1794104
+              }
+            ],
+            "iteration": 9,
+            "position": 1
+          },
+          {
+            "run_ns": 1952560,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 20708,
+                "push_ns": 1792,
+                "wait_ns": 1584898,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 22500,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 4542,
+                "blocking_ns": 1612356
+              }
+            ],
+            "iteration": 10,
+            "position": 0
+          },
+          {
+            "run_ns": 2310098,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 875,
+                "wait_ns": 1645897,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 193207,
+                "blocking_ns": 1847020
+              }
+            ],
+            "iteration": 11,
+            "position": 1
+          },
+          {
+            "run_ns": 2113892,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7041,
+                "push_ns": 875,
+                "wait_ns": 1671106,
+                "irq_ns": 458,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7916,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 4042,
+                "blocking_ns": 1683522
+              }
+            ],
+            "iteration": 12,
+            "position": 0
+          },
+          {
+            "run_ns": 2197724,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6624,
+                "push_ns": 834,
+                "wait_ns": 1579398,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 183332,
+                "blocking_ns": 1770605
+              }
+            ],
+            "iteration": 13,
+            "position": 1
+          },
+          {
+            "run_ns": 1986102,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 1544357,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 4208,
+                "blocking_ns": 1556607
+              }
+            ],
+            "iteration": 14,
+            "position": 0
+          },
+          {
+            "run_ns": 2225724,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6708,
+                "push_ns": 875,
+                "wait_ns": 1589064,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 189664,
+                "blocking_ns": 1786770
+              }
+            ],
+            "iteration": 15,
+            "position": 1
+          },
+          {
+            "run_ns": 2130892,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7167,
+                "push_ns": 959,
+                "wait_ns": 1654230,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8126,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 3874,
+                "blocking_ns": 1666689
+              }
+            ],
+            "iteration": 16,
+            "position": 0
+          },
+          {
+            "run_ns": 2216391,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 834,
+                "wait_ns": 1583315,
+                "irq_ns": 375,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 190748,
+                "blocking_ns": 1781854
+              }
+            ],
+            "iteration": 17,
+            "position": 1
+          },
+          {
+            "run_ns": 2019060,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 1041,
+                "wait_ns": 1550066,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7708,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 5250,
+                "blocking_ns": 1563440
+              }
+            ],
+            "iteration": 18,
+            "position": 0
+          },
+          {
+            "run_ns": 2445513,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7708,
+                "push_ns": 1166,
+                "wait_ns": 1772480,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8874,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 208540,
+                "blocking_ns": 1990352
+              }
+            ],
+            "iteration": 19,
+            "position": 1
+          },
+          {
+            "run_ns": 2030768,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 1562315,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 3416,
+                "blocking_ns": 1573815
+              }
+            ],
+            "iteration": 20,
+            "position": 0
+          },
+          {
+            "run_ns": 2243141,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7333,
+                "push_ns": 917,
+                "wait_ns": 1635814,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8250,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 186832,
+                "blocking_ns": 1831354
+              }
+            ],
+            "iteration": 21,
+            "position": 1
+          },
+          {
+            "run_ns": 2169100,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7083,
+                "push_ns": 833,
+                "wait_ns": 1704689,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7916,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 3375,
+                "blocking_ns": 1716438
+              }
+            ],
+            "iteration": 22,
+            "position": 0
+          },
+          {
+            "run_ns": 2222266,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 1042,
+                "wait_ns": 1582232,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 189290,
+                "blocking_ns": 1779521
+              }
+            ],
+            "iteration": 23,
+            "position": 1
+          },
+          {
+            "run_ns": 1994310,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 11750,
+                "push_ns": 1000,
+                "wait_ns": 1550024,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 12750,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3541,
+                "blocking_ns": 1566732
+              }
+            ],
+            "iteration": 24,
+            "position": 0
+          },
+          {
+            "run_ns": 2181475,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6708,
+                "push_ns": 834,
+                "wait_ns": 1577023,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7542,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 182373,
+                "blocking_ns": 1767396
+              }
+            ],
+            "iteration": 25,
+            "position": 1
+          },
+          {
+            "run_ns": 1967769,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6624,
+                "push_ns": 833,
+                "wait_ns": 1546774,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7457,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3042,
+                "blocking_ns": 1557690
+              }
+            ],
+            "iteration": 26,
+            "position": 0
+          },
+          {
+            "run_ns": 2189016,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 833,
+                "wait_ns": 1578315,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 186747,
+                "blocking_ns": 1772854
+              }
+            ],
+            "iteration": 27,
+            "position": 1
+          },
+          {
+            "run_ns": 2028226,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7083,
+                "push_ns": 917,
+                "wait_ns": 1580940,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8000,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3583,
+                "blocking_ns": 1592940
+              }
+            ],
+            "iteration": 28,
+            "position": 0
+          },
+          {
+            "run_ns": 2250307,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7125,
+                "push_ns": 1291,
+                "wait_ns": 1599023,
+                "irq_ns": 709,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8416,
+                "cleanup_ns": 750,
+                "unaccounted_ns": 213207,
+                "blocking_ns": 1821396
+              }
+            ],
+            "iteration": 29,
+            "position": 1
+          },
+          {
+            "run_ns": 1976310,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6875,
+                "push_ns": 1041,
+                "wait_ns": 1552482,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7916,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 3333,
+                "blocking_ns": 1564190
+              }
+            ],
+            "iteration": 30,
+            "position": 0
+          },
+          {
+            "run_ns": 2194308,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 1577940,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 188123,
+                "blocking_ns": 1773938
+              }
+            ],
+            "iteration": 31,
+            "position": 1
+          }
+        ],
+        "uncapped": [
+          {
+            "run_ns": 2108517,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6624,
+                "push_ns": 834,
+                "wait_ns": 1614898,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 168124,
+                "blocking_ns": 1790938
+              }
+            ],
+            "iteration": 0,
+            "position": 1
+          },
+          {
+            "run_ns": 1849687,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 834,
+                "wait_ns": 1551523,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7459,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 4416,
+                "blocking_ns": 1563857
+              }
+            ],
+            "iteration": 1,
+            "position": 0
+          },
+          {
+            "run_ns": 2396597,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6959,
+                "push_ns": 875,
+                "wait_ns": 1714188,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7834,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 207247,
+                "blocking_ns": 1929728
+              }
+            ],
+            "iteration": 2,
+            "position": 1
+          },
+          {
+            "run_ns": 1898102,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6875,
+                "push_ns": 875,
+                "wait_ns": 1559524,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7750,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 3583,
+                "blocking_ns": 1571273
+              }
+            ],
+            "iteration": 3,
+            "position": 0
+          },
+          {
+            "run_ns": 2054851,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 1600023,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 165998,
+                "blocking_ns": 1773896
+              }
+            ],
+            "iteration": 4,
+            "position": 1
+          },
+          {
+            "run_ns": 1828937,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 1042,
+                "wait_ns": 1548482,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 3626,
+                "blocking_ns": 1560149
+              }
+            ],
+            "iteration": 5,
+            "position": 0
+          },
+          {
+            "run_ns": 2023851,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6666,
+                "push_ns": 875,
+                "wait_ns": 1579107,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7541,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 159582,
+                "blocking_ns": 1746688
+              }
+            ],
+            "iteration": 6,
+            "position": 1
+          },
+          {
+            "run_ns": 1840562,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6624,
+                "push_ns": 875,
+                "wait_ns": 1550941,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7499,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 4125,
+                "blocking_ns": 1562981
+              }
+            ],
+            "iteration": 7,
+            "position": 0
+          },
+          {
+            "run_ns": 2048309,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 1581815,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 163040,
+                "blocking_ns": 1752730
+              }
+            ],
+            "iteration": 8,
+            "position": 1
+          },
+          {
+            "run_ns": 1857312,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6749,
+                "push_ns": 1042,
+                "wait_ns": 1551315,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7791,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 3584,
+                "blocking_ns": 1563148
+              }
+            ],
+            "iteration": 9,
+            "position": 0
+          },
+          {
+            "run_ns": 2094142,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7166,
+                "push_ns": 1167,
+                "wait_ns": 1590523,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8333,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 170749,
+                "blocking_ns": 1770063
+              }
+            ],
+            "iteration": 10,
+            "position": 1
+          },
+          {
+            "run_ns": 2090017,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 8250,
+                "push_ns": 833,
+                "wait_ns": 1613565,
+                "irq_ns": 541,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 9083,
+                "cleanup_ns": 583,
+                "unaccounted_ns": 3875,
+                "blocking_ns": 1627106
+              }
+            ],
+            "iteration": 11,
+            "position": 0
+          },
+          {
+            "run_ns": 2054018,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 1083,
+                "wait_ns": 1585440,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7833,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 183373,
+                "blocking_ns": 1777104
+              }
+            ],
+            "iteration": 12,
+            "position": 1
+          },
+          {
+            "run_ns": 2002476,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6708,
+                "push_ns": 833,
+                "wait_ns": 1555482,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7541,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 3376,
+                "blocking_ns": 1566857
+              }
+            ],
+            "iteration": 13,
+            "position": 0
+          },
+          {
+            "run_ns": 2182933,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6666,
+                "push_ns": 1042,
+                "wait_ns": 1586981,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7708,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 173582,
+                "blocking_ns": 1768688
+              }
+            ],
+            "iteration": 14,
+            "position": 1
+          },
+          {
+            "run_ns": 1971810,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6584,
+                "push_ns": 833,
+                "wait_ns": 1553565,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7417,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3124,
+                "blocking_ns": 1564523
+              }
+            ],
+            "iteration": 15,
+            "position": 0
+          },
+          {
+            "run_ns": 2211308,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6666,
+                "push_ns": 875,
+                "wait_ns": 1585565,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7541,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 192498,
+                "blocking_ns": 1786021
+              }
+            ],
+            "iteration": 16,
+            "position": 1
+          },
+          {
+            "run_ns": 1989435,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 1000,
+                "wait_ns": 1556774,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 4291,
+                "blocking_ns": 1569065
+              }
+            ],
+            "iteration": 17,
+            "position": 0
+          },
+          {
+            "run_ns": 2216558,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 1580732,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 180373,
+                "blocking_ns": 1769188
+              }
+            ],
+            "iteration": 18,
+            "position": 1
+          },
+          {
+            "run_ns": 2084434,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 875,
+                "wait_ns": 1598315,
+                "irq_ns": 458,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 3875,
+                "blocking_ns": 1610315
+              }
+            ],
+            "iteration": 19,
+            "position": 0
+          },
+          {
+            "run_ns": 2210516,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7333,
+                "push_ns": 1042,
+                "wait_ns": 1587898,
+                "irq_ns": 667,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8375,
+                "cleanup_ns": 667,
+                "unaccounted_ns": 178123,
+                "blocking_ns": 1775063
+              }
+            ],
+            "iteration": 20,
+            "position": 1
+          },
+          {
+            "run_ns": 2069226,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 8667,
+                "push_ns": 1250,
+                "wait_ns": 1622565,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 9917,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 3791,
+                "blocking_ns": 1636689
+              }
+            ],
+            "iteration": 21,
+            "position": 0
+          },
+          {
+            "run_ns": 2201682,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 875,
+                "wait_ns": 1587940,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7542,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 175498,
+                "blocking_ns": 1771438
+              }
+            ],
+            "iteration": 22,
+            "position": 1
+          },
+          {
+            "run_ns": 2018434,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 875,
+                "wait_ns": 1570731,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7542,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 4375,
+                "blocking_ns": 1583065
+              }
+            ],
+            "iteration": 23,
+            "position": 0
+          },
+          {
+            "run_ns": 2182558,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 834,
+                "wait_ns": 1578273,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7459,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 165622,
+                "blocking_ns": 1751771
+              }
+            ],
+            "iteration": 24,
+            "position": 1
+          },
+          {
+            "run_ns": 1975977,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6708,
+                "push_ns": 833,
+                "wait_ns": 1549857,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7541,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3167,
+                "blocking_ns": 1560982
+              }
+            ],
+            "iteration": 25,
+            "position": 0
+          },
+          {
+            "run_ns": 2162933,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6584,
+                "push_ns": 1084,
+                "wait_ns": 1576440,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7668,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 160122,
+                "blocking_ns": 1744646
+              }
+            ],
+            "iteration": 26,
+            "position": 1
+          },
+          {
+            "run_ns": 1974602,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 1125,
+                "wait_ns": 1550606,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3375,
+                "blocking_ns": 1562065
+              }
+            ],
+            "iteration": 27,
+            "position": 0
+          },
+          {
+            "run_ns": 2352140,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 834,
+                "wait_ns": 1655772,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7459,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 167915,
+                "blocking_ns": 1831604
+              }
+            ],
+            "iteration": 28,
+            "position": 1
+          },
+          {
+            "run_ns": 2135809,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7209,
+                "push_ns": 834,
+                "wait_ns": 1649397,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8043,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 4874,
+                "blocking_ns": 1662731
+              }
+            ],
+            "iteration": 29,
+            "position": 0
+          },
+          {
+            "run_ns": 2441180,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 833,
+                "wait_ns": 1790188,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 177956,
+                "blocking_ns": 1976144
+              }
+            ],
+            "iteration": 30,
+            "position": 1
+          },
+          {
+            "run_ns": 2005268,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6833,
+                "push_ns": 875,
+                "wait_ns": 1558440,
+                "irq_ns": 375,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7708,
+                "cleanup_ns": 375,
+                "unaccounted_ns": 3792,
+                "blocking_ns": 1570315
+              }
+            ],
+            "iteration": 31,
+            "position": 0
+          }
+        ]
+      }
+    },
+    {
+      "n": 8704,
+      "k": 4096,
+      "m": 32,
+      "logical_weight_bytes": 71303168,
+      "logical_weight_MiB": 68.0,
+      "output_sha256": "bb5f6a8b6289cc1ec45bdec97c76f656e7f7e46fbaa016da1bce0e7bd3b39620",
+      "plans": {
+        "capped": {
+          "n": 8704,
+          "k": 4096,
+          "tile_count": 2,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8192,
+              "k": 4096,
+              "pitch_n": 8192,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 67108864,
+              "weight_buffer_bytes": 67108864
+            },
+            {
+              "col": 8192,
+              "inner": 0,
+              "n": 512,
+              "k": 4096,
+              "pitch_n": 512,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 4194304,
+              "weight_buffer_bytes": 4194304
+            }
+          ]
+        },
+        "uncapped": {
+          "n": 8704,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8704,
+              "k": 4096,
+              "pitch_n": 8704,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 71303168,
+              "weight_buffer_bytes": 71303168
+            }
+          ]
+        }
+      },
+      "calls": {
+        "capped": [
+          {
+            "run_ns": 2453721,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 8292,
+                "push_ns": 1166,
+                "wait_ns": 1576607,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 9458,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 107124,
+                "blocking_ns": 1693605
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6834,
+                "push_ns": 916,
+                "wait_ns": 121332,
+                "irq_ns": 542,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7750,
+                "cleanup_ns": 542,
+                "unaccounted_ns": 31457,
+                "blocking_ns": 161081
+              }
+            ],
+            "iteration": 0,
+            "position": 0
+          },
+          {
+            "run_ns": 2518971,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6666,
+                "push_ns": 834,
+                "wait_ns": 1599939,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7500,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 192248,
+                "blocking_ns": 1800104
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 833,
+                "wait_ns": 118832,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7416,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 32999,
+                "blocking_ns": 159664
+              }
+            ],
+            "iteration": 1,
+            "position": 1
+          },
+          {
+            "run_ns": 2365180,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 1042,
+                "wait_ns": 1573107,
+                "irq_ns": 375,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 106749,
+                "blocking_ns": 1687855
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6584,
+                "push_ns": 834,
+                "wait_ns": 118415,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7418,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 30748,
+                "blocking_ns": 157039
+              }
+            ],
+            "iteration": 2,
+            "position": 0
+          },
+          {
+            "run_ns": 2462721,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 875,
+                "wait_ns": 1582940,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7500,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 173122,
+                "blocking_ns": 1764021
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 118874,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 31833,
+                "blocking_ns": 158623
+              }
+            ],
+            "iteration": 3,
+            "position": 1
+          },
+          {
+            "run_ns": 2353181,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 875,
+                "wait_ns": 1577399,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 105832,
+                "blocking_ns": 1691147
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 118666,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 30667,
+                "blocking_ns": 157207
+              }
+            ],
+            "iteration": 4,
+            "position": 0
+          },
+          {
+            "run_ns": 2437638,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 834,
+                "wait_ns": 1578356,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7417,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 173997,
+                "blocking_ns": 1760187
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 834,
+                "wait_ns": 121373,
+                "irq_ns": 459,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7376,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 32790,
+                "blocking_ns": 161998
+              }
+            ],
+            "iteration": 5,
+            "position": 1
+          },
+          {
+            "run_ns": 2444805,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7208,
+                "push_ns": 1083,
+                "wait_ns": 1593857,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8291,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 108874,
+                "blocking_ns": 1711480
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7041,
+                "push_ns": 875,
+                "wait_ns": 120540,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7916,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 44500,
+                "blocking_ns": 173415
+              }
+            ],
+            "iteration": 6,
+            "position": 0
+          },
+          {
+            "run_ns": 2588761,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7458,
+                "push_ns": 1000,
+                "wait_ns": 1599315,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8458,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 199165,
+                "blocking_ns": 1807396
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6791,
+                "push_ns": 875,
+                "wait_ns": 122332,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7666,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 37209,
+                "blocking_ns": 167665
+              }
+            ],
+            "iteration": 7,
+            "position": 1
+          },
+          {
+            "run_ns": 2771842,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 875,
+                "wait_ns": 1723855,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7542,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 124082,
+                "blocking_ns": 1855895
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 834,
+                "wait_ns": 118998,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 36249,
+                "blocking_ns": 163081
+              }
+            ],
+            "iteration": 8,
+            "position": 0
+          },
+          {
+            "run_ns": 2514012,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 1083,
+                "wait_ns": 1578940,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 176581,
+                "blocking_ns": 1763563
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6584,
+                "push_ns": 833,
+                "wait_ns": 121373,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7417,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 31207,
+                "blocking_ns": 160414
+              }
+            ],
+            "iteration": 9,
+            "position": 1
+          },
+          {
+            "run_ns": 2414180,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6666,
+                "push_ns": 1042,
+                "wait_ns": 1575982,
+                "irq_ns": 375,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7708,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 105791,
+                "blocking_ns": 1689897
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6708,
+                "push_ns": 875,
+                "wait_ns": 117374,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 30459,
+                "blocking_ns": 155832
+              }
+            ],
+            "iteration": 10,
+            "position": 0
+          },
+          {
+            "run_ns": 2488055,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6458,
+                "push_ns": 1000,
+                "wait_ns": 1577523,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 165749,
+                "blocking_ns": 1751188
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 833,
+                "wait_ns": 120540,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 31708,
+                "blocking_ns": 159998
+              }
+            ],
+            "iteration": 11,
+            "position": 1
+          },
+          {
+            "run_ns": 2414555,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 1000,
+                "wait_ns": 1578815,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 99749,
+                "blocking_ns": 1686605
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 833,
+                "wait_ns": 121249,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7416,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 30666,
+                "blocking_ns": 159789
+              }
+            ],
+            "iteration": 12,
+            "position": 0
+          },
+          {
+            "run_ns": 2774885,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 875,
+                "wait_ns": 1640272,
+                "irq_ns": 458,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7500,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 191207,
+                "blocking_ns": 1839437
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 874,
+                "wait_ns": 125707,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7541,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 33374,
+                "blocking_ns": 167039
+              }
+            ],
+            "iteration": 13,
+            "position": 1
+          },
+          {
+            "run_ns": 2520012,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6791,
+                "push_ns": 875,
+                "wait_ns": 1590273,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7666,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 122708,
+                "blocking_ns": 1721064
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6708,
+                "push_ns": 833,
+                "wait_ns": 120707,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7541,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 33583,
+                "blocking_ns": 162248
+              }
+            ],
+            "iteration": 14,
+            "position": 0
+          },
+          {
+            "run_ns": 2490304,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 1569065,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 176165,
+                "blocking_ns": 1753271
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6624,
+                "push_ns": 834,
+                "wait_ns": 121873,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 31667,
+                "blocking_ns": 161415
+              }
+            ],
+            "iteration": 15,
+            "position": 1
+          },
+          {
+            "run_ns": 2426346,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6584,
+                "push_ns": 1000,
+                "wait_ns": 1597065,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7584,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 107123,
+                "blocking_ns": 1712188
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 834,
+                "wait_ns": 118165,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7376,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 33248,
+                "blocking_ns": 159206
+              }
+            ],
+            "iteration": 16,
+            "position": 0
+          },
+          {
+            "run_ns": 2494638,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6708,
+                "push_ns": 875,
+                "wait_ns": 1580815,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 169873,
+                "blocking_ns": 1758729
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7125,
+                "push_ns": 875,
+                "wait_ns": 117415,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8000,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 34916,
+                "blocking_ns": 160790
+              }
+            ],
+            "iteration": 17,
+            "position": 1
+          },
+          {
+            "run_ns": 2391972,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6834,
+                "push_ns": 875,
+                "wait_ns": 1582732,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7709,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 121497,
+                "blocking_ns": 1712355
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 833,
+                "wait_ns": 118416,
+                "irq_ns": 458,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7416,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 32791,
+                "blocking_ns": 159081
+              }
+            ],
+            "iteration": 18,
+            "position": 0
+          },
+          {
+            "run_ns": 2607970,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 11000,
+                "push_ns": 1500,
+                "wait_ns": 1578106,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 12500,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 216539,
+                "blocking_ns": 1807604
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 8708,
+                "push_ns": 875,
+                "wait_ns": 119123,
+                "irq_ns": 625,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 9583,
+                "cleanup_ns": 667,
+                "unaccounted_ns": 38292,
+                "blocking_ns": 167665
+              }
+            ],
+            "iteration": 19,
+            "position": 1
+          },
+          {
+            "run_ns": 2791468,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 9333,
+                "push_ns": 1250,
+                "wait_ns": 1731855,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 10583,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 135873,
+                "blocking_ns": 1878728
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6666,
+                "push_ns": 834,
+                "wait_ns": 124956,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7500,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 34125,
+                "blocking_ns": 166998
+              }
+            ],
+            "iteration": 20,
+            "position": 0
+          },
+          {
+            "run_ns": 2528137,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 875,
+                "wait_ns": 1580190,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 178623,
+                "blocking_ns": 1766646
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 121332,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 35541,
+                "blocking_ns": 164915
+              }
+            ],
+            "iteration": 21,
+            "position": 1
+          },
+          {
+            "run_ns": 2482263,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 1041,
+                "wait_ns": 1596690,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7791,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 123082,
+                "blocking_ns": 1727980
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7834,
+                "push_ns": 1000,
+                "wait_ns": 122124,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8834,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 44623,
+                "blocking_ns": 176039
+              }
+            ],
+            "iteration": 22,
+            "position": 0
+          },
+          {
+            "run_ns": 2430638,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 1578690,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 168540,
+                "blocking_ns": 1755105
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 875,
+                "wait_ns": 119332,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7500,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 31084,
+                "blocking_ns": 158332
+              }
+            ],
+            "iteration": 23,
+            "position": 1
+          },
+          {
+            "run_ns": 2380472,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 1579815,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 105790,
+                "blocking_ns": 1693480
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6875,
+                "push_ns": 834,
+                "wait_ns": 116498,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7709,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 30832,
+                "blocking_ns": 155498
+              }
+            ],
+            "iteration": 24,
+            "position": 0
+          },
+          {
+            "run_ns": 2483179,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6458,
+                "push_ns": 834,
+                "wait_ns": 1589440,
+                "irq_ns": 666,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7292,
+                "cleanup_ns": 708,
+                "unaccounted_ns": 165873,
+                "blocking_ns": 1763313
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7208,
+                "push_ns": 1125,
+                "wait_ns": 121873,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8333,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 38833,
+                "blocking_ns": 169456
+              }
+            ],
+            "iteration": 25,
+            "position": 1
+          },
+          {
+            "run_ns": 2522512,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 833,
+                "wait_ns": 1629440,
+                "irq_ns": 916,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 916,
+                "unaccounted_ns": 106082,
+                "blocking_ns": 1743771
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6833,
+                "push_ns": 1000,
+                "wait_ns": 125123,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7833,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 30791,
+                "blocking_ns": 164206
+              }
+            ],
+            "iteration": 26,
+            "position": 0
+          },
+          {
+            "run_ns": 2532179,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 1582732,
+                "irq_ns": 375,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 189665,
+                "blocking_ns": 1780271
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6709,
+                "push_ns": 834,
+                "wait_ns": 119373,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7543,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 32333,
+                "blocking_ns": 159707
+              }
+            ],
+            "iteration": 27,
+            "position": 1
+          },
+          {
+            "run_ns": 2427263,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 1083,
+                "wait_ns": 1577232,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7666,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 106374,
+                "blocking_ns": 1691689
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 875,
+                "wait_ns": 118707,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 32750,
+                "blocking_ns": 159582
+              }
+            ],
+            "iteration": 28,
+            "position": 0
+          },
+          {
+            "run_ns": 2506012,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 833,
+                "wait_ns": 1577732,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 177623,
+                "blocking_ns": 1763104
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 833,
+                "wait_ns": 119416,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 31833,
+                "blocking_ns": 158998
+              }
+            ],
+            "iteration": 29,
+            "position": 1
+          },
+          {
+            "run_ns": 2423888,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 833,
+                "wait_ns": 1579398,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7416,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 106041,
+                "blocking_ns": 1693272
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6499,
+                "push_ns": 834,
+                "wait_ns": 119748,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 30542,
+                "blocking_ns": 158040
+              }
+            ],
+            "iteration": 30,
+            "position": 0
+          },
+          {
+            "run_ns": 2477222,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 833,
+                "wait_ns": 1585815,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7416,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 172541,
+                "blocking_ns": 1766230
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6833,
+                "push_ns": 875,
+                "wait_ns": 121415,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7708,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 33416,
+                "blocking_ns": 162998
+              }
+            ],
+            "iteration": 31,
+            "position": 1
+          }
+        ],
+        "uncapped": [
+          {
+            "run_ns": 3574959,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 10916,
+                "push_ns": 958,
+                "wait_ns": 2845050,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 11874,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 202248,
+                "blocking_ns": 3059589
+              }
+            ],
+            "iteration": 0,
+            "position": 1
+          },
+          {
+            "run_ns": 3328753,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 1042,
+                "wait_ns": 2827300,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7834,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 5750,
+                "blocking_ns": 2841342
+              }
+            ],
+            "iteration": 1,
+            "position": 0
+          },
+          {
+            "run_ns": 3460377,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 874,
+                "wait_ns": 2832634,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7499,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 171665,
+                "blocking_ns": 3012215
+              }
+            ],
+            "iteration": 2,
+            "position": 1
+          },
+          {
+            "run_ns": 3189838,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6584,
+                "push_ns": 833,
+                "wait_ns": 2721718,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7417,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 4833,
+                "blocking_ns": 2734427
+              }
+            ],
+            "iteration": 3,
+            "position": 0
+          },
+          {
+            "run_ns": 3393127,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 834,
+                "wait_ns": 2781009,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7584,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 159331,
+                "blocking_ns": 2948382
+              }
+            ],
+            "iteration": 4,
+            "position": 1
+          },
+          {
+            "run_ns": 3186546,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 1042,
+                "wait_ns": 2722968,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3958,
+                "blocking_ns": 2734968
+              }
+            ],
+            "iteration": 5,
+            "position": 0
+          },
+          {
+            "run_ns": 3536126,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 2887716,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 178789,
+                "blocking_ns": 3074547
+              }
+            ],
+            "iteration": 6,
+            "position": 1
+          },
+          {
+            "run_ns": 3364419,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7042,
+                "push_ns": 709,
+                "wait_ns": 2842925,
+                "irq_ns": 458,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7751,
+                "cleanup_ns": 500,
+                "unaccounted_ns": 9124,
+                "blocking_ns": 2860300
+              }
+            ],
+            "iteration": 7,
+            "position": 0
+          },
+          {
+            "run_ns": 3524918,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 833,
+                "wait_ns": 2866550,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 180039,
+                "blocking_ns": 3054381
+              }
+            ],
+            "iteration": 8,
+            "position": 1
+          },
+          {
+            "run_ns": 3194587,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 833,
+                "wait_ns": 2720802,
+                "irq_ns": 375,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 3584,
+                "blocking_ns": 2732427
+              }
+            ],
+            "iteration": 9,
+            "position": 0
+          },
+          {
+            "run_ns": 3447002,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 1084,
+                "wait_ns": 2833550,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7584,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 161998,
+                "blocking_ns": 3003549
+              }
+            ],
+            "iteration": 10,
+            "position": 1
+          },
+          {
+            "run_ns": 3224213,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 875,
+                "wait_ns": 2728885,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7417,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 4083,
+                "blocking_ns": 2740801
+              }
+            ],
+            "iteration": 11,
+            "position": 0
+          },
+          {
+            "run_ns": 3378711,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6666,
+                "push_ns": 875,
+                "wait_ns": 2754301,
+                "irq_ns": 459,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7541,
+                "cleanup_ns": 500,
+                "unaccounted_ns": 158374,
+                "blocking_ns": 2920716
+              }
+            ],
+            "iteration": 12,
+            "position": 1
+          },
+          {
+            "run_ns": 3363753,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6875,
+                "push_ns": 875,
+                "wait_ns": 2859342,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7750,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 5125,
+                "blocking_ns": 2872675
+              }
+            ],
+            "iteration": 13,
+            "position": 0
+          },
+          {
+            "run_ns": 3460418,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 875,
+                "wait_ns": 2835300,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 179456,
+                "blocking_ns": 3022839
+              }
+            ],
+            "iteration": 14,
+            "position": 1
+          },
+          {
+            "run_ns": 3225962,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6958,
+                "push_ns": 833,
+                "wait_ns": 2728052,
+                "irq_ns": 666,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7791,
+                "cleanup_ns": 666,
+                "unaccounted_ns": 3334,
+                "blocking_ns": 2739843
+              }
+            ],
+            "iteration": 15,
+            "position": 0
+          },
+          {
+            "run_ns": 3409127,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6459,
+                "push_ns": 917,
+                "wait_ns": 2768384,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7376,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 155789,
+                "blocking_ns": 2931966
+              }
+            ],
+            "iteration": 16,
+            "position": 1
+          },
+          {
+            "run_ns": 3172755,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 834,
+                "wait_ns": 2725301,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7334,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3916,
+                "blocking_ns": 2736968
+              }
+            ],
+            "iteration": 17,
+            "position": 0
+          },
+          {
+            "run_ns": 3509459,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 875,
+                "wait_ns": 2838050,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 160331,
+                "blocking_ns": 3006256
+              }
+            ],
+            "iteration": 18,
+            "position": 1
+          },
+          {
+            "run_ns": 3238796,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 833,
+                "wait_ns": 2748343,
+                "irq_ns": 542,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 583,
+                "unaccounted_ns": 4125,
+                "blocking_ns": 2760426
+              }
+            ],
+            "iteration": 19,
+            "position": 0
+          },
+          {
+            "run_ns": 3518876,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6791,
+                "push_ns": 875,
+                "wait_ns": 2860050,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7666,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 194165,
+                "blocking_ns": 3062339
+              }
+            ],
+            "iteration": 20,
+            "position": 1
+          },
+          {
+            "run_ns": 3176838,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 833,
+                "wait_ns": 2721802,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7500,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 3251,
+                "blocking_ns": 2732969
+              }
+            ],
+            "iteration": 21,
+            "position": 0
+          },
+          {
+            "run_ns": 3467501,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7084,
+                "push_ns": 916,
+                "wait_ns": 2845175,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8000,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 180789,
+                "blocking_ns": 3034381
+              }
+            ],
+            "iteration": 22,
+            "position": 1
+          },
+          {
+            "run_ns": 3165129,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 1042,
+                "wait_ns": 2722176,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3124,
+                "blocking_ns": 2733384
+              }
+            ],
+            "iteration": 23,
+            "position": 0
+          },
+          {
+            "run_ns": 3410502,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 875,
+                "wait_ns": 2790176,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7500,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 161039,
+                "blocking_ns": 2959132
+              }
+            ],
+            "iteration": 24,
+            "position": 1
+          },
+          {
+            "run_ns": 3159672,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 833,
+                "wait_ns": 2713636,
+                "irq_ns": 375,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7416,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 3376,
+                "blocking_ns": 2724844
+              }
+            ],
+            "iteration": 25,
+            "position": 0
+          },
+          {
+            "run_ns": 3592417,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 13416,
+                "push_ns": 1458,
+                "wait_ns": 2869259,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 14874,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 215415,
+                "blocking_ns": 3099964
+              }
+            ],
+            "iteration": 26,
+            "position": 1
+          },
+          {
+            "run_ns": 3221712,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7042,
+                "push_ns": 834,
+                "wait_ns": 2778717,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7876,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 4083,
+                "blocking_ns": 2791093
+              }
+            ],
+            "iteration": 27,
+            "position": 0
+          },
+          {
+            "run_ns": 3437918,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 2800009,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 166166,
+                "blocking_ns": 2974091
+              }
+            ],
+            "iteration": 28,
+            "position": 1
+          },
+          {
+            "run_ns": 3167088,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 1042,
+                "wait_ns": 2720010,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 3917,
+                "blocking_ns": 2732010
+              }
+            ],
+            "iteration": 29,
+            "position": 0
+          },
+          {
+            "run_ns": 3418293,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6666,
+                "push_ns": 1042,
+                "wait_ns": 2764301,
+                "irq_ns": 458,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7708,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 171123,
+                "blocking_ns": 2943590
+              }
+            ],
+            "iteration": 30,
+            "position": 1
+          },
+          {
+            "run_ns": 3181463,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 875,
+                "wait_ns": 2725552,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3416,
+                "blocking_ns": 2737052
+              }
+            ],
+            "iteration": 31,
+            "position": 0
+          }
+        ]
+      }
+    },
+    {
+      "n": 9216,
+      "k": 4096,
+      "m": 32,
+      "logical_weight_bytes": 75497472,
+      "logical_weight_MiB": 72.0,
+      "output_sha256": "014ee629ae1a20a9553a682ae1bd6ede2a22f65a2772c07d9d247526c9ba887e",
+      "plans": {
+        "capped": {
+          "n": 9216,
+          "k": 4096,
+          "tile_count": 2,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8192,
+              "k": 4096,
+              "pitch_n": 8192,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 67108864,
+              "weight_buffer_bytes": 67108864
+            },
+            {
+              "col": 8192,
+              "inner": 0,
+              "n": 1024,
+              "k": 4096,
+              "pitch_n": 1024,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 8388608,
+              "weight_buffer_bytes": 8388608
+            }
+          ]
+        },
+        "uncapped": {
+          "n": 9216,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 9216,
+              "k": 4096,
+              "pitch_n": 9216,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 75497472,
+              "weight_buffer_bytes": 75497472
+            }
+          ]
+        }
+      },
+      "calls": {
+        "capped": [
+          {
+            "run_ns": 2684719,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6624,
+                "push_ns": 833,
+                "wait_ns": 1706981,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7457,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 103833,
+                "blocking_ns": 1818729
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7125,
+                "push_ns": 834,
+                "wait_ns": 217831,
+                "irq_ns": 375,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7959,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 38166,
+                "blocking_ns": 264372
+              }
+            ],
+            "iteration": 0,
+            "position": 0
+          },
+          {
+            "run_ns": 2588053,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 1042,
+                "wait_ns": 1579273,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7792,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 176664,
+                "blocking_ns": 1764188
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 834,
+                "wait_ns": 220455,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7459,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 38666,
+                "blocking_ns": 266997
+              }
+            ],
+            "iteration": 1,
+            "position": 1
+          },
+          {
+            "run_ns": 2528762,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 833,
+                "wait_ns": 1575065,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7500,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 100873,
+                "blocking_ns": 1683855
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 833,
+                "wait_ns": 215456,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7374,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 40042,
+                "blocking_ns": 263289
+              }
+            ],
+            "iteration": 2,
+            "position": 0
+          },
+          {
+            "run_ns": 2564928,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 1042,
+                "wait_ns": 1578148,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 165289,
+                "blocking_ns": 1751521
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 834,
+                "wait_ns": 213581,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7626,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 37749,
+                "blocking_ns": 259414
+              }
+            ],
+            "iteration": 3,
+            "position": 1
+          },
+          {
+            "run_ns": 2539595,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7917,
+                "push_ns": 1125,
+                "wait_ns": 1609939,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 9042,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 101624,
+                "blocking_ns": 1721063
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 833,
+                "wait_ns": 215289,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 37167,
+                "blocking_ns": 260539
+              }
+            ],
+            "iteration": 4,
+            "position": 0
+          },
+          {
+            "run_ns": 2633594,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6709,
+                "push_ns": 1084,
+                "wait_ns": 1577689,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7793,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 186997,
+                "blocking_ns": 1772896
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 217539,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 42041,
+                "blocking_ns": 267663
+              }
+            ],
+            "iteration": 5,
+            "position": 1
+          },
+          {
+            "run_ns": 2567054,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6833,
+                "push_ns": 875,
+                "wait_ns": 1581107,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7708,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 112749,
+                "blocking_ns": 1701980
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7000,
+                "push_ns": 875,
+                "wait_ns": 214539,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7875,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 40583,
+                "blocking_ns": 263456
+              }
+            ],
+            "iteration": 6,
+            "position": 0
+          },
+          {
+            "run_ns": 2594261,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 834,
+                "wait_ns": 1576606,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 167831,
+                "blocking_ns": 1752229
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 833,
+                "wait_ns": 215956,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 38624,
+                "blocking_ns": 262330
+              }
+            ],
+            "iteration": 7,
+            "position": 1
+          },
+          {
+            "run_ns": 2507220,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 834,
+                "wait_ns": 1584398,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7459,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 98999,
+                "blocking_ns": 1691272
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 833,
+                "wait_ns": 219789,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 37292,
+                "blocking_ns": 264831
+              }
+            ],
+            "iteration": 8,
+            "position": 0
+          },
+          {
+            "run_ns": 2642719,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 833,
+                "wait_ns": 1583315,
+                "irq_ns": 458,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 189373,
+                "blocking_ns": 1780771
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7708,
+                "push_ns": 875,
+                "wait_ns": 225372,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8583,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 39291,
+                "blocking_ns": 273705
+              }
+            ],
+            "iteration": 9,
+            "position": 1
+          },
+          {
+            "run_ns": 2582386,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7417,
+                "push_ns": 834,
+                "wait_ns": 1576940,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8251,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 101041,
+                "blocking_ns": 1686648
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7249,
+                "push_ns": 875,
+                "wait_ns": 218081,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8124,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 37917,
+                "blocking_ns": 264580
+              }
+            ],
+            "iteration": 10,
+            "position": 0
+          },
+          {
+            "run_ns": 2662552,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 875,
+                "wait_ns": 1592523,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 182289,
+                "blocking_ns": 1782896
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 833,
+                "wait_ns": 216498,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 40083,
+                "blocking_ns": 264330
+              }
+            ],
+            "iteration": 11,
+            "position": 1
+          },
+          {
+            "run_ns": 2593803,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6708,
+                "push_ns": 875,
+                "wait_ns": 1579815,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 102790,
+                "blocking_ns": 1690605
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 875,
+                "wait_ns": 215622,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7542,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 43249,
+                "blocking_ns": 266830
+              }
+            ],
+            "iteration": 12,
+            "position": 0
+          },
+          {
+            "run_ns": 2608678,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6709,
+                "push_ns": 875,
+                "wait_ns": 1579523,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7584,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 171913,
+                "blocking_ns": 1759437
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 8083,
+                "push_ns": 833,
+                "wait_ns": 216789,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8916,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 42000,
+                "blocking_ns": 268164
+              }
+            ],
+            "iteration": 13,
+            "position": 1
+          },
+          {
+            "run_ns": 2572511,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6875,
+                "push_ns": 875,
+                "wait_ns": 1587649,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7750,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 102165,
+                "blocking_ns": 1698022
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 216456,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 36959,
+                "blocking_ns": 261289
+              }
+            ],
+            "iteration": 14,
+            "position": 0
+          },
+          {
+            "run_ns": 3270712,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 14834,
+                "push_ns": 2041,
+                "wait_ns": 1847395,
+                "irq_ns": 667,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 16875,
+                "cleanup_ns": 667,
+                "unaccounted_ns": 238539,
+                "blocking_ns": 2103476
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 9375,
+                "push_ns": 1333,
+                "wait_ns": 220081,
+                "irq_ns": 542,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 10708,
+                "cleanup_ns": 583,
+                "unaccounted_ns": 50791,
+                "blocking_ns": 282163
+              }
+            ],
+            "iteration": 15,
+            "position": 1
+          },
+          {
+            "run_ns": 2734510,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 10916,
+                "push_ns": 1333,
+                "wait_ns": 1628106,
+                "irq_ns": 459,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 12249,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 142290,
+                "blocking_ns": 1783104
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 8250,
+                "push_ns": 958,
+                "wait_ns": 217456,
+                "irq_ns": 583,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 9208,
+                "cleanup_ns": 583,
+                "unaccounted_ns": 45666,
+                "blocking_ns": 272913
+              }
+            ],
+            "iteration": 16,
+            "position": 0
+          },
+          {
+            "run_ns": 3005757,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 11083,
+                "push_ns": 1291,
+                "wait_ns": 1687397,
+                "irq_ns": 792,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 12374,
+                "cleanup_ns": 792,
+                "unaccounted_ns": 246706,
+                "blocking_ns": 1947269
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 12250,
+                "push_ns": 1875,
+                "wait_ns": 223497,
+                "irq_ns": 584,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 14125,
+                "cleanup_ns": 584,
+                "unaccounted_ns": 57082,
+                "blocking_ns": 295288
+              }
+            ],
+            "iteration": 17,
+            "position": 1
+          },
+          {
+            "run_ns": 2613386,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6916,
+                "push_ns": 874,
+                "wait_ns": 1584440,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7790,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 136624,
+                "blocking_ns": 1729313
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 1042,
+                "wait_ns": 219831,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7792,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 45124,
+                "blocking_ns": 273163
+              }
+            ],
+            "iteration": 18,
+            "position": 0
+          },
+          {
+            "run_ns": 2569137,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 1042,
+                "wait_ns": 1579023,
+                "irq_ns": 625,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 625,
+                "unaccounted_ns": 179499,
+                "blocking_ns": 1766730
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7333,
+                "push_ns": 1000,
+                "wait_ns": 218789,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8333,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 38666,
+                "blocking_ns": 266247
+              }
+            ],
+            "iteration": 19,
+            "position": 1
+          },
+          {
+            "run_ns": 2752801,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7291,
+                "push_ns": 1042,
+                "wait_ns": 1720896,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8333,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 103249,
+                "blocking_ns": 1832937
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 875,
+                "wait_ns": 220414,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 43416,
+                "blocking_ns": 271914
+              }
+            ],
+            "iteration": 20,
+            "position": 0
+          },
+          {
+            "run_ns": 2479429,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 875,
+                "wait_ns": 1579440,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7667,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 183331,
+                "blocking_ns": 1770855
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 220039,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 38625,
+                "blocking_ns": 266580
+              }
+            ],
+            "iteration": 21,
+            "position": 1
+          },
+          {
+            "run_ns": 2399097,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 1581982,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 113332,
+                "blocking_ns": 1703397
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6708,
+                "push_ns": 875,
+                "wait_ns": 215164,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 36833,
+                "blocking_ns": 259997
+              }
+            ],
+            "iteration": 22,
+            "position": 0
+          },
+          {
+            "run_ns": 2414305,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 875,
+                "wait_ns": 1579857,
+                "irq_ns": 375,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7542,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 163414,
+                "blocking_ns": 1751229
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 833,
+                "wait_ns": 217414,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 37791,
+                "blocking_ns": 262997
+              }
+            ],
+            "iteration": 23,
+            "position": 1
+          },
+          {
+            "run_ns": 2340181,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 833,
+                "wait_ns": 1576940,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 96707,
+                "blocking_ns": 1681439
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 213790,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 35583,
+                "blocking_ns": 257247
+              }
+            ],
+            "iteration": 24,
+            "position": 0
+          },
+          {
+            "run_ns": 2671469,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 1622773,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 188707,
+                "blocking_ns": 1819521
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 833,
+                "wait_ns": 213415,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7374,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 41834,
+                "blocking_ns": 263039
+              }
+            ],
+            "iteration": 25,
+            "position": 1
+          },
+          {
+            "run_ns": 2369139,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 834,
+                "wait_ns": 1580398,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7584,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 103332,
+                "blocking_ns": 1691730
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 833,
+                "wait_ns": 213164,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 35583,
+                "blocking_ns": 256497
+              }
+            ],
+            "iteration": 26,
+            "position": 0
+          },
+          {
+            "run_ns": 2569803,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6583,
+                "push_ns": 1041,
+                "wait_ns": 1579649,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7624,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 156999,
+                "blocking_ns": 1744688
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 833,
+                "wait_ns": 215956,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7333,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 36249,
+                "blocking_ns": 259955
+              }
+            ],
+            "iteration": 27,
+            "position": 1
+          },
+          {
+            "run_ns": 2505263,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6666,
+                "push_ns": 875,
+                "wait_ns": 1601565,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7541,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 98832,
+                "blocking_ns": 1708355
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 8416,
+                "push_ns": 958,
+                "wait_ns": 221497,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 9374,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 36750,
+                "blocking_ns": 268080
+              }
+            ],
+            "iteration": 28,
+            "position": 0
+          },
+          {
+            "run_ns": 2570179,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 834,
+                "wait_ns": 1579023,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7334,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 172581,
+                "blocking_ns": 1759355
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 833,
+                "wait_ns": 215164,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 38165,
+                "blocking_ns": 261121
+              }
+            ],
+            "iteration": 29,
+            "position": 1
+          },
+          {
+            "run_ns": 2538429,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7708,
+                "push_ns": 833,
+                "wait_ns": 1599940,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8541,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 100166,
+                "blocking_ns": 1709105
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 875,
+                "wait_ns": 217414,
+                "irq_ns": 750,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7416,
+                "cleanup_ns": 792,
+                "unaccounted_ns": 37750,
+                "blocking_ns": 263372
+              }
+            ],
+            "iteration": 30,
+            "position": 0
+          },
+          {
+            "run_ns": 2737426,
+            "submissions": 2,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 1125,
+                "wait_ns": 1688855,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7875,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 183247,
+                "blocking_ns": 1880394
+              },
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 216914,
+                "irq_ns": 459,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 43666,
+                "blocking_ns": 268664
+              }
+            ],
+            "iteration": 31,
+            "position": 1
+          }
+        ],
+        "uncapped": [
+          {
+            "run_ns": 4852569,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6541,
+                "push_ns": 1042,
+                "wait_ns": 4145368,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 190290,
+                "blocking_ns": 4343658
+              }
+            ],
+            "iteration": 0,
+            "position": 1
+          },
+          {
+            "run_ns": 4624988,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7041,
+                "push_ns": 1042,
+                "wait_ns": 4124827,
+                "irq_ns": 458,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8083,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 5042,
+                "blocking_ns": 4138410
+              }
+            ],
+            "iteration": 1,
+            "position": 0
+          },
+          {
+            "run_ns": 4890068,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 791,
+                "wait_ns": 4244159,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7291,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 168165,
+                "blocking_ns": 4420032
+              }
+            ],
+            "iteration": 2,
+            "position": 1
+          },
+          {
+            "run_ns": 4603154,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6709,
+                "push_ns": 1083,
+                "wait_ns": 4122327,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7792,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3833,
+                "blocking_ns": 4134369
+              }
+            ],
+            "iteration": 3,
+            "position": 0
+          },
+          {
+            "run_ns": 4889068,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7958,
+                "push_ns": 1000,
+                "wait_ns": 4141118,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8958,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 177915,
+                "blocking_ns": 4328450
+              }
+            ],
+            "iteration": 4,
+            "position": 1
+          },
+          {
+            "run_ns": 4623780,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 13666,
+                "push_ns": 1417,
+                "wait_ns": 4049078,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 15083,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 5541,
+                "blocking_ns": 4070119
+              }
+            ],
+            "iteration": 5,
+            "position": 0
+          },
+          {
+            "run_ns": 4977317,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 11583,
+                "push_ns": 875,
+                "wait_ns": 4283283,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 12458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 195414,
+                "blocking_ns": 4491572
+              }
+            ],
+            "iteration": 6,
+            "position": 1
+          },
+          {
+            "run_ns": 4596155,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 875,
+                "wait_ns": 4121369,
+                "irq_ns": 375,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7417,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 4333,
+                "blocking_ns": 4133535
+              }
+            ],
+            "iteration": 7,
+            "position": 0
+          },
+          {
+            "run_ns": 4777153,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6542,
+                "push_ns": 1041,
+                "wait_ns": 4142077,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 167665,
+                "blocking_ns": 4317783
+              }
+            ],
+            "iteration": 8,
+            "position": 1
+          },
+          {
+            "run_ns": 4657862,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 833,
+                "wait_ns": 4138286,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7583,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 4417,
+                "blocking_ns": 4150702
+              }
+            ],
+            "iteration": 9,
+            "position": 0
+          },
+          {
+            "run_ns": 4952068,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 8583,
+                "push_ns": 1042,
+                "wait_ns": 4175160,
+                "irq_ns": 416,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 9625,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 180664,
+                "blocking_ns": 4365907
+              }
+            ],
+            "iteration": 10,
+            "position": 1
+          },
+          {
+            "run_ns": 4624737,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7084,
+                "push_ns": 875,
+                "wait_ns": 4123411,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7959,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 4791,
+                "blocking_ns": 4136577
+              }
+            ],
+            "iteration": 11,
+            "position": 0
+          },
+          {
+            "run_ns": 4976401,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6709,
+                "push_ns": 834,
+                "wait_ns": 4306783,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7543,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 193872,
+                "blocking_ns": 4508656
+              }
+            ],
+            "iteration": 12,
+            "position": 1
+          },
+          {
+            "run_ns": 4601405,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 833,
+                "wait_ns": 4128244,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7500,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3749,
+                "blocking_ns": 4139910
+              }
+            ],
+            "iteration": 13,
+            "position": 0
+          },
+          {
+            "run_ns": 4929068,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 833,
+                "wait_ns": 4255950,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 172581,
+                "blocking_ns": 4436406
+              }
+            ],
+            "iteration": 14,
+            "position": 1
+          },
+          {
+            "run_ns": 5281772,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6834,
+                "push_ns": 875,
+                "wait_ns": 4152618,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7709,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 5167,
+                "blocking_ns": 4165952
+              }
+            ],
+            "iteration": 15,
+            "position": 0
+          },
+          {
+            "run_ns": 6912961,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 9291,
+                "push_ns": 959,
+                "wait_ns": 5403603,
+                "irq_ns": 500,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 10250,
+                "cleanup_ns": 542,
+                "unaccounted_ns": 225581,
+                "blocking_ns": 5639976
+              }
+            ],
+            "iteration": 16,
+            "position": 1
+          },
+          {
+            "run_ns": 4637279,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 10416,
+                "push_ns": 1500,
+                "wait_ns": 3591292,
+                "irq_ns": 500,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 11916,
+                "cleanup_ns": 542,
+                "unaccounted_ns": 10541,
+                "blocking_ns": 3614291
+              }
+            ],
+            "iteration": 17,
+            "position": 0
+          },
+          {
+            "run_ns": 5398937,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6667,
+                "push_ns": 875,
+                "wait_ns": 4334825,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7542,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 200164,
+                "blocking_ns": 4542947
+              }
+            ],
+            "iteration": 18,
+            "position": 1
+          },
+          {
+            "run_ns": 4630488,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 875,
+                "wait_ns": 4141410,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 5291,
+                "blocking_ns": 4154785
+              }
+            ],
+            "iteration": 19,
+            "position": 0
+          },
+          {
+            "run_ns": 5051816,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6750,
+                "push_ns": 958,
+                "wait_ns": 4344616,
+                "irq_ns": 417,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7708,
+                "cleanup_ns": 459,
+                "unaccounted_ns": 216789,
+                "blocking_ns": 4569572
+              }
+            ],
+            "iteration": 20,
+            "position": 1
+          },
+          {
+            "run_ns": 4612988,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6792,
+                "push_ns": 833,
+                "wait_ns": 4121910,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7625,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 4250,
+                "blocking_ns": 4134202
+              }
+            ],
+            "iteration": 21,
+            "position": 0
+          },
+          {
+            "run_ns": 4948192,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7208,
+                "push_ns": 834,
+                "wait_ns": 4318699,
+                "irq_ns": 375,
+                "release_ns": 42,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8042,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 176081,
+                "blocking_ns": 4503239
+              }
+            ],
+            "iteration": 22,
+            "position": 1
+          },
+          {
+            "run_ns": 4586321,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6624,
+                "push_ns": 875,
+                "wait_ns": 4121036,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7499,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 3126,
+                "blocking_ns": 4132077
+              }
+            ],
+            "iteration": 23,
+            "position": 0
+          },
+          {
+            "run_ns": 4868318,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 875,
+                "wait_ns": 4232867,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7500,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 159540,
+                "blocking_ns": 4400324
+              }
+            ],
+            "iteration": 24,
+            "position": 1
+          },
+          {
+            "run_ns": 4699529,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7208,
+                "push_ns": 833,
+                "wait_ns": 4160160,
+                "irq_ns": 458,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8041,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 4250,
+                "blocking_ns": 4172909
+              }
+            ],
+            "iteration": 25,
+            "position": 0
+          },
+          {
+            "run_ns": 4790569,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6458,
+                "push_ns": 1000,
+                "wait_ns": 4128244,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7458,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 179705,
+                "blocking_ns": 4315824
+              }
+            ],
+            "iteration": 26,
+            "position": 1
+          },
+          {
+            "run_ns": 4608530,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6500,
+                "push_ns": 875,
+                "wait_ns": 4107827,
+                "irq_ns": 416,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7375,
+                "cleanup_ns": 416,
+                "unaccounted_ns": 3751,
+                "blocking_ns": 4119369
+              }
+            ],
+            "iteration": 27,
+            "position": 0
+          },
+          {
+            "run_ns": 4858318,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7084,
+                "push_ns": 833,
+                "wait_ns": 4155410,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7917,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 162956,
+                "blocking_ns": 4326700
+              }
+            ],
+            "iteration": 28,
+            "position": 1
+          },
+          {
+            "run_ns": 4637071,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 6625,
+                "push_ns": 1125,
+                "wait_ns": 4118077,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7750,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 3333,
+                "blocking_ns": 4129577
+              }
+            ],
+            "iteration": 29,
+            "position": 0
+          },
+          {
+            "run_ns": 4838152,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7000,
+                "push_ns": 875,
+                "wait_ns": 4138077,
+                "irq_ns": 417,
+                "release_ns": 0,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 7875,
+                "cleanup_ns": 417,
+                "unaccounted_ns": 187789,
+                "blocking_ns": 4334158
+              }
+            ],
+            "iteration": 30,
+            "position": 1
+          },
+          {
+            "run_ns": 5110440,
+            "submissions": 1,
+            "profile": [
+              {
+                "tasks": 4,
+                "poll_sleep_us": 1,
+                "enqueue_ns": 7458,
+                "push_ns": 1000,
+                "wait_ns": 4145993,
+                "irq_ns": 417,
+                "release_ns": 41,
+                "irq0": 3,
+                "irq1": 5,
+                "result": 0,
+                "submission_ns": 8458,
+                "cleanup_ns": 458,
+                "unaccounted_ns": 4210,
+                "blocking_ns": 4159119
+              }
+            ],
+            "iteration": 31,
+            "position": 0
+          }
+        ]
+      }
+    }
+  ]
+}
