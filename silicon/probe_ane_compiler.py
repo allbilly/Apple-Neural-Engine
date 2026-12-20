@@ -1,87 +1,72 @@
-"""Dump stats-related option strings from the loaded ANECompiler image.
+"""Dump stats-related option strings from the dyld shared cache.
 
-System framework binaries live in the dyld shared cache, so there is no file
-to run strings on.  Loading the framework and scanning only its mapped
-__cstring/__const sections avoids reading unmapped parts of __TEXT.  Runs on
-macOS only.
+ANECompiler lives in the shared cache, so there is no file to run strings on
+and no need to read process memory.  Scanning the cache files is safe: it only
+reads mapped file contents and works for every framework image.
 """
-import ctypes
+import glob
 import re
-import struct
 
 
-FRAMEWORK = '/System/Library/PrivateFrameworks/ANECompiler.framework/ANECompiler'
-NEEDLES = (b'enable-summary-performance-stats', b'Summary', b'StatsMask',
-           b'PerfStats', b'PerfCtr')
-SCAN_SECTIONS = (b'__cstring', b'__const')
-MAX_SECTION = 64 * 2**20
+CACHE_GLOBS = ('/System/Library/dyld/dyld_shared_cache*',
+               '/System/Library/Caches/com.apple.dyld/dyld_shared_cache*')
+NEEDLES = (b'enable-summary-performance-stats', b'SummaryPerformance',
+           b'PerfStatsMask', b'StatsMask', b'PerfCtr')
+CHUNK = 16 * 2**20
+OVERLAP = 512
+CONTEXT = 160
+MAX_RESULTS = 200
 
 
-class DlInfo(ctypes.Structure):
-    _fields_ = [('dli_fname', ctypes.c_char_p), ('dli_fbase', ctypes.c_void_p),
-                ('dli_sname', ctypes.c_char_p), ('dli_saddr', ctypes.c_void_p)]
+def scan_stream(stream, needles=NEEDLES, chunk_size=CHUNK,
+                overlap=OVERLAP, context=CONTEXT):
+    """Return printable runs around each needle, reading the stream in chunks."""
+    found, seen = [], set()
+    tail = b''
+    while True:
+        chunk = stream.read(chunk_size)
+        if not chunk:
+            break
+        data = tail + chunk
+        for needle in needles:
+            start = 0
+            while True:
+                index = data.find(needle, start)
+                if index < 0:
+                    break
+                window = data[max(0, index - context):index + context]
+                for run in re.findall(rb'[\x20-\x7e]{4,}', window):
+                    text = run.decode('ascii')
+                    if (needle.decode('ascii', 'replace').lower() in text.lower()
+                            and text not in seen):
+                        seen.add(text)
+                        found.append(text)
+                start = index + 1
+        tail = data[-overlap:]
+    return found
 
 
-def macho_sections(base):
-    """Yield (segment, section, address, size) from the in-memory Mach-O header."""
-    magic, _, _, _, ncmds, sizeofcmds, _, _ = struct.unpack(
-        '<IiiIIIII', ctypes.string_at(base, 32))
-    if magic != 0xFEEDFACF:
-        raise SystemExit(f'unexpected Mach-O magic {magic:#x}')
-    commands = ctypes.string_at(base + 32, sizeofcmds)
-    offset = 0
-    for _ in range(ncmds):
-        cmd, cmdsize = struct.unpack_from('<II', commands, offset)
-        if cmd == 0x19:  # LC_SEGMENT_64
-            segment = commands[offset + 8:offset + 24].rstrip(b'\0')
-            nsects = struct.unpack_from('<I', commands, offset + 64)[0]
-            for index in range(nsects):
-                at = offset + 72 + 80 * index
-                section = commands[at:at + 16].rstrip(b'\0')
-                address, size = struct.unpack_from('<QQ', commands, at + 32)
-                yield segment, section, address, size
-        offset += cmdsize
-
-
-def printable_runs(chunk, minimum=4):
-    return [run.decode('ascii') for run in
-            re.findall(rb'[\x20-\x7e]{%d,}' % minimum, chunk)]
+def cache_files():
+    paths = []
+    for pattern in CACHE_GLOBS:
+        paths.extend(sorted(glob.glob(pattern)))
+    return paths
 
 
 def main():
-    print('loading ANECompiler', flush=True)
-    library = ctypes.CDLL(FRAMEWORK)
-    dladdr = ctypes.CDLL(None).dladdr
-    dladdr.argtypes = [ctypes.c_void_p, ctypes.POINTER(DlInfo)]
-    dladdr.restype = ctypes.c_int
-    info = DlInfo()
-    if not dladdr(ctypes.cast(library.ANECCompile, ctypes.c_void_p),
-                  ctypes.byref(info)):
-        raise SystemExit('dladdr failed')
-    base = info.dli_fbase
-    print(f'image {info.dli_fname.decode()}', flush=True)
-    sections = [(name, address, size) for segment, name, address, size
-                in macho_sections(base)
-                if segment == b'__TEXT' and name in SCAN_SECTIONS and size]
-    if not sections:
-        raise SystemExit('no mapped __cstring/__const sections')
-    found = set()
-    for name, address, size in sections:
-        size = min(size, MAX_SECTION)
-        print(f'scanning {name.decode()} {size:#x} bytes', flush=True)
-        blob = ctypes.string_at(base + address, size)
-        for needle in NEEDLES:
-            start = 0
-            while True:
-                index = blob.find(needle, start)
-                if index < 0:
-                    break
-                for run in printable_runs(blob[max(0, index - 256):index + 256]):
-                    if needle.decode('ascii', 'replace').lower() in run.lower():
-                        found.add(run)
-                start = index + 1
-    for run in sorted(found):
-        print(run)
+    paths = cache_files()
+    if not paths:
+        raise SystemExit('no dyld shared cache found')
+    found = []
+    for path in paths:
+        print(f'scanning {path}', flush=True)
+        try:
+            with open(path, 'rb') as stream:
+                found.extend(scan_stream(stream))
+        except PermissionError:
+            print(f'  skipped {path}: permission denied', flush=True)
+    for text in found[:MAX_RESULTS]:
+        print(text)
 
 
 if __name__ == '__main__':
