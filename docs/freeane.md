@@ -674,6 +674,13 @@ These figures describe warm-call latency, not cycle accuracy.
 
 #### Large weight buffers on base M1
 
+[FreeANE `1f6a92b`](https://github.com/allbilly/freeane/commit/1f6a92b)
+caps each padded FP16 weight tile at 64 MiB. At K=4096 this limits N
+to 8192 columns per tile. Record actual tile sizes and submission counts:
+a logical 72 MiB projection on the capped runtime no longer tests a
+single 72 MiB buffer. This mitigation is separate from splitting K to
+avoid numerical overflow.
+
 An independent check of [FreeANE's weight-buffer measurements](https://github.com/allbilly/freeane/blob/e7c442eb69bdcde29879351ac820e61cc5bbd1a9/docs/performance.md#sram-capacity-bank-conflicts-strides-and-engine-utilization)
 used runtime `2fb6952` on Linux `7.1.13+`, CPUs 4–7. Each projection has
 32 rows, dense ±1 weights and 31 active unit inputs per row. This keeps

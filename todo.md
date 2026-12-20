@@ -10,14 +10,15 @@ physical M1 submissions, **4,159,344** raw FP16 output words, dual fills
 (`~/ane_driver` `92f1005`). Hardware acquisition for Batches B–D is complete.
 **Numerical replay:** all captured Batch B–D outputs and the 1,500 Whisper
 small normalization rows match. See [replay methods and limits](docs/freeane.md#native-h13-replay-after-physical-capture).
-Next: GGML fallback and performance validation.
+Next: GGML scheduler fallback tests and offline T6 telemetry tests can proceed independently.
 
 ## Scope and rules
 
 - Keep numerical research, Verilator, and GGML work on `main`; keep physical
   FPGA implementation on `feat/fpga`.
 - Treat `~/ane`, `~/freeane`, and `~/llama.cpp` as read-only dependencies.
-- `~/ane_driver` is frozen at `92f1005` now that Batches B–D are captured.
+- `~/ane_driver` is open for [T6 telemetry research only](docs/freeane-driver-scope.md#t6-telemetry-only).
+  Preserve `92f1005` as the validated capture and rollback baseline.
   Do not modify `/lib/modules/7.1.13+/extra/ane/ane.ko` unless explicitly
   installing the validated build (`previous-7.1.13+/` holds rollback copies).
 - Separate discovery and holdout splits by input family; freeze predictions
@@ -37,7 +38,7 @@ Next: GGML fallback and performance validation.
 | T3 | Which reduction arithmetic generalizes? | ✅ Captured schedules exact | Two measured 32-lane trees, octet tails and separate patch merges. |
 | T4 | How do standalone and fused activations differ? | ✅ Bit-exact RTL | All six ops and both controls pass; fused equals `A(M(x))`. |
 | T5 | How do RMSNorm, LayerNorm, and softmax round? | ✅ Captured graphs exact | Fused gain calibration, graph-specific reciprocals and input-only Whisper small. |
-| T6 | What causes DMA overlap, SRAM conflicts, and >64 MiB slowdown? | 🔴 Telemetry blocked | Independent of T2–T5; wall-clock sweeps paused until internal ANE counters/tracepoints exist. |
+| T6 | Which internal events explain the bandwidth drop above 64 MiB? | Telemetry research open | FreeANE caps weight tiles; the hardware cause remains unknown. |
 
 ## Oracle batches
 
@@ -47,7 +48,7 @@ Next: GGML fallback and performance validation.
 | B · T2/T3 reductions | ✅ Bit-exact replay | `m1_reduce_w64.npz`, `m1_reduce_widths.npz`, `m1_reduce_batch_b.npz` (162 graphs). |
 | C · T4 activations | ✅ Bit-exact RTL | `m1_activations_batch_c.npz` (26 graphs, 1,703,936 words). |
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
-| E · T6 internal timing | 🔴 Blocked | Needs internal ANE counters/tracepoints; no hardware submissions scheduled. |
+| E · T6 internal timing | Evidence pending | Calibrate event timestamps and validate counter sources before collecting new timings. |
 
 Current archive coverage (`silicon/oracle_rtl_coverage.py`): **52 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
@@ -76,12 +77,29 @@ whole softmax uses the GPT-2 table.
 ### GGML integration
 
 - [x] Pinned RTL declines 15 SUM_ROWS, 61 NORM and 121 RMS_NORM cases.
-- [ ] Verify actual CPU fallback on unsupported shapes and layouts. Compare
-  native results and timing against CPU and the experimental projection
-  on identical inputs before enabling offload.
+- [ ] At the pinned `llama.cpp` revision, run a mixed graph with FreeANE
+  RTL first and CPU last. Include a supported matrix product as a placement
+  control. After `ggml_backend_sched_graph_compute`, assert placement with
+  `ggml_backend_sched_get_tensor_backend` and compare unsupported reduction
+  and normalization outputs against CPU-only execution. Cover strided views.
+- [ ] Benchmark native, CPU and experimental projection on identical inputs
+  before enabling offload. Report conversion and transfer costs separately.
 
 ### Independent hardware work
-- [ ] **T6 · Internal timing:** obtain internal ANE counters or tracepoints separating DMA overlap, SRAM banking, and tile stalls (explain the >64 MiB slowdown).
+- [x] **T6 · Mitigation:** [FreeANE caps padded FP16 weight tiles at 64 MiB](https://github.com/allbilly/freeane/commit/1f6a92b).
+  [Independent split tests](docs/freeane.md#large-weight-buffers-on-base-m1) confirm the benefit above the threshold.
+- [x] **T6 · Reference review:** [local telemetry sources and host tests](docs/freeane-driver-scope.md#local-telemetry-references).
+- [ ] **T6 · Offline tests:** simulate both IRQ lines, stale pre-launch events,
+  overflow, ring wrap, concurrent reads and profiling disabled. Verify identical
+  MMIO ordering and completion decisions against `92f1005`.
+- [ ] **T6 · Driver:** record every existing TM event under opt-in profiling.
+  Preserve `profile_last`; expose bounded per-device records with loss counts.
+- [ ] **T6 · Calibration:** after approved module replacement, compare profiling
+  on/off overhead and outputs. Establish tick units, wrap behavior and event
+  meaning across idle gaps. Reject incomplete traces and ambiguous wraps.
+- [ ] **T6 · Attribution:** validate independent DMA traffic, compute activity
+  and stall counters before attributing the slowdown to a hardware mechanism.
+  Compare matched runs with actual tile sizes recorded; avoid repeating wall-time-only sweeps.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
 
 ## Offline verification

@@ -105,11 +105,8 @@ loading a module. In-kernel `verify_private` intentionally returns
 `-EOPNOTSUPP`; the running kernel remains `7.1.13+` while
 `/home/asahi/linux` provides `7.3.8+`.
 
-**Driver scope freeze:** stop expanding `~/ane_driver` beyond the
-minimal T2 admission prerequisites above. Keep the ANEC allowlist empty
-and keep project priority on hardware oracle acquisition: either physical
-qualification on a matching kernel or an independently reviewed base-M1
-capture via [issue-2-base-m1.md](issue-2-base-m1.md).
+The pre-capture scope restriction limited driver work to T2 admission.
+The ANEC allowlist remains empty.
 
 ## Fairydust `7.1.13+` live backend (`~/ane_driver` `92f1005`)
 
@@ -139,7 +136,54 @@ this module passed:
   output words, zero DART faults, zero fill mismatches, zero tail
   overwrites).
 
-Driver engineering is complete for Batches B–D and remains frozen.
+Driver engineering is complete for Batches B–D.
+
+## T6 telemetry only
+
+`~/ane_driver` is open for telemetry research. Keep `92f1005` and the
+loaded build above as the comparison baseline. Preserve submission,
+completion matching, DMA confinement, fault handling and power management.
+Module replacement requires separate approval.
+
+Start with opt-in recording of the `TM_IRQ_TMST` values already read by
+`ane_tm_collect_events`, alongside IRQ line, `TM_IRQ_INFO`, submission
+identity and event order. Bound storage and report drops. Preserve the
+existing register read and acknowledgement sequence. Validate clock units,
+wraparound and event semantics before deriving durations. A queue event
+does not by itself identify a descriptor or a DMA interval.
+
+FreeANE's weight-tile cap addresses the observed performance drop. To
+explain its cause, seek independent evidence of transferred bytes, busy
+intervals and stalls. Keep the historical uncapped runtime distinct from
+the capped implementation when comparing measurements.
+
+### Local telemetry references
+
+`~/omarchy-ane` (`3da7be74`) provides the closest working example:
+
+* `ane/include/ane_stats.h` and `ane/ane_stats_show.c` implement a bounded
+  submission ring with sequence checks. `tools/ane_tl.py` reads the seven
+  fields `seq submit_ns start_ns end_ns tasks rc tmst`. Keep any compatible
+  submission summary separate from the richer event stream.
+* `ane/src/ane_tm.c` overwrites global `ane_last_tmst` on every event.
+  A single value loses line identity and can be stale. In our driver,
+  distinguish pre-launch drains from request events, retain both lines and
+  use a monotonic submission ID independent of the hardware NID. Drain order
+  across lines does not establish hardware event order.
+* Reference host checks passed locally: `tools/test_ane_stats.c` linked
+  with `ane/ane_stats_show.c`, `ane/test/tm_telemetry_test.py` and all seven
+  `tests/test_ane_tl.py` cases. Repeat equivalent tests against our own
+  implementation before loading it. Distinguish ring overwrites from a
+  hardware event-count error, which must retain its existing failure path.
+
+`~/coreglass` (`1435908`, `coreglass/sampler.py`) consumes cumulative
+`busy_ns` and `jobs` from `ane_stats`. The Omarchy producer measures the
+union of host submission windows. This can quantify dispatch gaps but
+cannot separate DMA and compute. `~/hwx_compiler/josh` uses the same
+accounting in its H14 unary receipts. The T8103 clock ladder documented in
+`~/ane-linux-experiments/receipts/2026-10-01-t8103-ane-fw-vs-t602x` does
+not establish the TM tick rate. No validated base-M1 DMA or stall counter
+mapping surfaced in the local review.
 
 ## Earlier prototype
 
