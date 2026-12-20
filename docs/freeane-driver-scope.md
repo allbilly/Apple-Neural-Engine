@@ -206,7 +206,12 @@ requirements (the H13 base is decompile-derived, not measured on T8103), or
 any way to arm the block from our stack. The compiled program needs a
 stats-descriptor section that our compiler does not emit; `aned` zeroes the
 mask for third-party clients, and forcing a non-zero mask makes the program
-load fail. The readable whole-engine channels are aggregate, not
+load fail. Apple's compiler does expose a related switch: our HWX samples
+embed `--enable-summary-performance-stats=false`, and one macOS-26 sample
+carries `__DEBUG/__debug_info`; FreeANE's compiler source emits no stats
+section. Whether that switch produces the stats descriptor is untested, and
+the macOS CI job (`h13-compiler.yml`) could compile with options but has no
+ANE to run or arm them. The readable whole-engine channels are aggregate, not
 per-descriptor; [freedomtan's
 ane_pmu_profiler](https://github.com/freedomtan/ane_pmu_profiler) reaches the
 29-register PMU on macOS through `aned` and CoreML. [m1n1's
