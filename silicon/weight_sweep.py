@@ -19,14 +19,22 @@ from silicon.weight_factorization import (
 
 
 SCHEMA = 'freeane-m1-weight-sweep-v1'
-SHAPES = ((7680, 4096), (7936, 4096), (8064, 4096), (8192, 4096),
-          (8320, 4096), (8448, 4096), (8704, 4096))
+SWEEPS = {
+    4096: ((7680, 4096), (7936, 4096), (8064, 4096), (8192, 4096),
+           (8320, 4096), (8448, 4096), (8704, 4096)),
+    # Multiples of 32 near the same byte sizes; 64 MiB is not exactly
+    # reachable because 64 MiB / (2 K) = 10922.67 columns.
+    3072: ((10240, 3072), (10592, 3072), (10752, 3072), (10912, 3072),
+           (10944, 3072), (11072, 3072), (11264, 3072), (11520, 3072),
+           (12288, 3072)),
+}
 BLOCKS = 4
 
 
-def capture():
+def capture(k=4096):
     require(b'apple,t8103\0' in Path('/proc/device-tree/compatible').read_bytes(),
             'requires base M1')
+    shapes = SWEEPS[k]
     with (Path.home()/'ane.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         driver = host_state(PARAMS)
@@ -35,13 +43,13 @@ def capture():
         try:
             cases = []
             for block in range(BLOCKS):
-                order = SHAPES[block:] + SHAPES[:block]
-                for n, k in order:
-                    case = measure(runtime, n, k)
+                order = shapes[block:] + shapes[:block]
+                for n, shape_k in order:
+                    case = measure(runtime, n, shape_k)
                     case['block'] = block
                     cases.append(case)
             report = dict(schema=SCHEMA, kernel=platform.release(),
-                          device='apple,t8103', driver=driver,
+                          device='apple,t8103', driver=driver, k=k,
                           library=dict(path=str(LIBRARY),
                                        sha256=sha256((REPO/LIBRARY).read_bytes()).hexdigest()),
                           repeats=REPEATS, warmups=WARMUPS, blocks=BLOCKS,
@@ -81,10 +89,14 @@ def validate(report):
     require(len(report['library']['sha256']) == 64 and
             report['library']['path'] == str(LIBRARY), 'unexpected library')
     require(report['repeats'] == REPEATS and report['warmups'] == WARMUPS and
-            report['blocks'] == BLOCKS and
-            sorted((c['block'], c['n'], c['k']) for c in report['cases']) ==
-            sorted((block, n, k) for block in range(BLOCKS) for n, k in SHAPES),
-            'unexpected capture parameters')
+            report['blocks'] == BLOCKS and report['cases'], 'unexpected capture parameters')
+    k = report.get('k', report['cases'][0]['k'])
+    require(k in SWEEPS and all(case['k'] == k for case in report['cases']),
+            'unexpected sweep K')
+    require(sorted((c['block'], c['n'], c['k']) for c in report['cases']) ==
+            sorted((block, n, shape_k) for block in range(BLOCKS)
+                   for n, shape_k in SWEEPS[k]),
+            'unexpected sweep shapes')
     for case in report['cases']:
         require(case['MiB'] == 2*case['n']*case['k']/2**20 and
                 case['tiles'] == 1 and len(case['samples']) == REPEATS and
@@ -98,12 +110,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('report', type=Path)
     parser.add_argument('--capture', action='store_true')
+    parser.add_argument('--k', type=int, default=4096, choices=sorted(SWEEPS))
     args = parser.parse_args()
     if args.capture:
         if args.report.exists():
             parser.error('choose a new output file')
         with args.report.open('x') as stream:
-            json.dump(capture(), stream, indent=2)
+            json.dump(capture(args.k), stream, indent=2)
             stream.write('\n')
     for row in summarize(validate(json.loads(args.report.read_text()))):
         print(json.dumps(row))

@@ -133,6 +133,9 @@ RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_weight_sweep.json': dict(
         status='timing-data',
         note='T6 host-timed fine sweep; slope knee at 64 MiB'),
+    'm1_weight_sweep_3072.json': dict(
+        status='timing-data',
+        note='T6 host-timed fine sweep at K=3072; knee stays at 64 MiB'),
     'm1_sum_comparison.json': dict(status='timing-data', note='GGML CPU, projection and native ioctl'),
 }
 

@@ -437,6 +437,14 @@ independent matched-cliff archive (2.06 ms). This is the host-timed analogue
 of E1 and supports H1 over H2, H3 and H4; the TM sweep remains the planned
 confirmation, and host timing cannot separate the mechanism.
 
+A second sweep at K = 3072
+([`silicon/m1_weight_sweep_3072.json`](../silicon/m1_weight_sweep_3072.json))
+shows the same knee: slopes are at most 41 µs/MiB up to 63.94 MiB and
+122–419 µs/MiB after it. The exact 64 MiB point is unreachable at this K
+because 64 MiB / (2 K) is not a multiple of 32, but the nearest points
+(63.94 and 64.125 MiB) bracket it at 2.11 and 2.14 ms. The threshold follows
+weight bytes, not the N/K factorization, as H1 predicts.
+
 Hypotheses:
 
 - **H1 capacity threshold:** per-engine weight storage saturates at 64 MiB,
