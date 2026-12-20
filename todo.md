@@ -55,9 +55,9 @@ FPGA work stays on `feat/fpga`.
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
 | E · T6 internal timing | Blocked on hardware counters | TM spans measured; `0f6a4a1` emits `__DEBUG,__debug_info` (2,232 bytes, +16 KiB); no validated independent DMA, compute or stall counter source on base M1. |
 
-Current archive coverage (`silicon/oracle_rtl_coverage.py`): **71 total** —
+Current archive coverage (`silicon/oracle_rtl_coverage.py`): **73 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
-**1** prefill layout diagnostic and **23** timing. Includes calibration data.
+**1** prefill layout diagnostic and **25** timing. Includes calibration data.
 Tiny and base Whisper replay starts at normalized scratch; small also
 reconstructs the normalized tensor from residual inputs.
 
@@ -114,9 +114,12 @@ grows an H13 program by one page.
   omarchy-mlx), both on other compiler versions. Defer
   `PerfTracer1Config`/`PerfTracer2Config` until a valid config string is known.
   Record per run: HWX size, section table, debug-section size and hash,
-  status-plist presence and `ModelMaxDramUsage`, decode errors.
-- [ ] Archive both HWX images (not just the section table) in the CI artifact
-  so the debug payload can be parsed offline.
+  status-plist presence and `ModelMaxDramUsage`, decode errors. Implemented in
+  `silicon/h13_stats_probe.py`, `silicon/h13_bridge.mm` and the workflow; the
+  result closes after the next pushed run.
+- [ ] Archive every compiled HWX image (not just the section table) in the CI
+  artifact so the debug payload can be parsed offline. The workflow now passes
+  `--keep-hwx`; awaiting the run.
 - [ ] Parse `__DEBUG,__debug_info`: header, record count, record types,
   strings and any counter descriptors. Compare against the 24-counter list in
   the ANE-REFERENCE gist.

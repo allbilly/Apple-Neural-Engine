@@ -225,9 +225,9 @@ arming surface is `_ANEModel.perfStatsMask` feeding `_ANEPerformanceStats`.
 Neither gives a Linux path, and neither shows how to arm the mask from Linux.
 
 We acted on the compiler half: `silicon/h13_stats_probe.py` compiles the
-width-64 sum twice through the bridge, once with
-`CompileANEProgramForDebugging=YES` and `DebugMask=0x7fffffff`, and diffs the
-HWX `LC_SEGMENT_64` section tables. The first hosted run (`67a90bd`, macOS
+width-64 sum once per compiler mode (default, debug, debug-mask, summary,
+debug+summary, dump-status, static-analytics, analytics-buffer) through the
+bridge and diffs the HWX `LC_SEGMENT_64` section tables. The first hosted run (`67a90bd`, macOS
 26.7.3, ANECompiler 9.510.0) exited 0 in both modes but emitted no
 `__DEBUG,__debug_info`. Both images were 49,152 bytes with identical sections
 (128 const, 64 data, 504 text, 16,384 const), no added or removed sections and

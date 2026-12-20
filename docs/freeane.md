@@ -987,12 +987,18 @@ The reconstruction below uses a different compiler revision.
 #### H13 stats-descriptor probe
 
 The [stats probe](../silicon/h13_stats_probe.py) compiles
-`reduce_probe_sum_ax3_1x1x1x64` twice through the
-[bridge](../silicon/h13_bridge.mm), the second time with
-`CompileANEProgramForDebugging=YES` and `DebugMask=0x7fffffff`, then walks the
-HWX `LC_SEGMENT_64` section records for `__DEBUG,__debug_info`, the section
-the runtime's stats-buffer sizing reads. It writes `stats_probe.json` and
-fails only if the debug compile itself fails. No HWX is loaded into a device.
+`reduce_probe_sum_ax3_1x1x1x64` once per compiler mode through the
+[bridge](../silicon/h13_bridge.mm) and walks the HWX `LC_SEGMENT_64` section
+records for `__DEBUG,__debug_info`, the section the runtime's stats-buffer
+sizing reads. The modes map to flags named in `h13_bridge.mm`: `debug`
+(`CompileANEProgramForDebugging`, `DebugMask=0x7fffffff`), `debug-mask`
+(`DebugMask=0xffffffff`), `summary` (`EnableSummaryPerformanceStats`),
+`dump-status` (`DumpStatusDictionaryToFile`), `static-analytics`
+(`GenerateStaticPerfAnalytics`), `analytics-buffer` (`GenerateAnalyticsBuffer`),
+plus `debug-summary` and the `default` control. It writes `stats_probe.json`
+(schema v2) and, with `--keep-hwx`, copies every compiled image into the
+reports directory. It fails only if the default control compile fails. No HWX
+is loaded into a device.
 
 The first run (`67a90bd`, macOS 26.7.3, ANECompiler 9.510.0) exited 0 in both
 modes but emitted no `__DEBUG,__debug_info`. Both images were 49,152 bytes
@@ -1414,9 +1420,12 @@ For logical `[head, channel, position] = [12,64,32]` in row-major order:
 * Bytes 49152–98303: V stored as `[11-head, channel // 8, position, channel % 8]`.
   Unpacking matched all 24,576 BAR 6 words.
 
-This accounts for the entire completed buffer on this fixture. No softmax
-probabilities, normalization stages or native reduction outputs were
-exposed. The layouts do not establish the timing of earlier writes.
+This accounts for the entire completed buffer on this fixture. The archive
+check re-hashes BAR 4-6 for both fills against the recorded hidden, K and V
+fixture digests and unpacks BAR 3 into the Q and V layouts, so every archived
+word is accounted for. No softmax probabilities, normalization stages or
+native reduction outputs were exposed. The layouts do not establish the timing
+of earlier writes.
 
 ```sh
 python3 -m silicon.prefill_scratch silicon/m1_prefill_scratch.npz

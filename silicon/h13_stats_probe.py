@@ -1,15 +1,17 @@
-"""Compile one H13 graph twice and diff the HWX section tables.
+"""Compile one H13 graph once per compiler mode and diff the HWX sections.
 
 The Apple compiler only exists on macOS, so this runs from the h13-compiler
-workflow. The first compile is unchanged; the second passes "debug" to the
-bridge, which adds CompileANEProgramForDebugging and DebugMask to the
-ANECCompile options. The comparison walks LC_SEGMENT_64 section records because
+workflow. Each mode passes extra flag names to the bridge, which maps them to
+ANECCompile flags (debug, debug-mask, summary, dump-status, static-analytics,
+analytics-buffer). The comparison walks LC_SEGMENT_64 section records because
 __DEBUG,__debug_info (the section initStatsBufferSection sizes the ANE stats
-buffer from) is only visible there. No HWX image is loaded into a device.
+buffer from) is only visible there. With --keep-hwx every compiled image is
+copied into the reports directory for offline parsing. No HWX image is loaded
+into a device.
 
-Exit status is nonzero only when the debug compile itself fails; everything
-else, including a missing __DEBUG,__debug_info section, is reported as a
-finding in stats_probe.json.
+Exit status is nonzero only when the default control compile fails; every
+other outcome, including a rejected flag or a missing __DEBUG,__debug_info
+section, is reported as a finding in stats_probe.json.
 """
 import argparse
 from hashlib import sha256
@@ -26,6 +28,16 @@ MAGIC = 0xBEEFFACE
 LC_SEGMENT_64 = 0x19
 DEBUG_SECTION = ('__DEBUG', '__debug_info')
 DEFAULT_CASE = 'reduce_probe_sum_ax3_1x1x1x64'
+MODES = {
+    'default': (),
+    'debug': ('debug',),
+    'debug-mask': ('debug-mask',),
+    'summary': ('summary',),
+    'debug-summary': ('debug', 'summary'),
+    'dump-status': ('dump-status',),
+    'static-analytics': ('static-analytics',),
+    'analytics-buffer': ('analytics-buffer',),
+}
 
 
 def cstring(raw):
@@ -69,9 +81,21 @@ def sections(data):
     return found
 
 
-def compile_once(bridge, root, out, debug, parse=None):
-    command = [str(bridge), str(root), str(out), 'h13'] + (['debug'] if debug else [])
-    result = dict(mode='debug' if debug else 'default', command=command)
+def section_image(data, segment, name, table=None):
+    """Return one section's bytes using its recorded file offset and size."""
+    for entry in (sections(data) if table is None else table):
+        if (entry['segment'], entry['name']) != (segment, name):
+            continue
+        end = entry['offset'] + entry['size']
+        if end > len(data):
+            raise ValueError('section extends past the end of the image')
+        return data[entry['offset']:end]
+    return None
+
+
+def compile_once(bridge, root, out, mode, parse=None, keep=None):
+    command = [str(bridge), str(root), str(out), 'h13', *MODES[mode]]
+    result = dict(mode=mode, command=command)
     try:
         run = subprocess.run(command, capture_output=True, text=True, timeout=120)
     except subprocess.TimeoutExpired as exc:
@@ -88,10 +112,19 @@ def compile_once(bridge, root, out, debug, parse=None):
         return result
     raw = image.read_bytes()
     result.update(hwx_bytes=len(raw), hwx_sha256=sha256(raw).hexdigest())
+    if keep is not None:
+        keep.parent.mkdir(parents=True, exist_ok=True)
+        keep.write_bytes(raw)
+        result['hwx_path'] = str(keep)
     try:
         table = sections(raw)
-        result['debug_info'] = any((s['segment'], s['name']) == DEBUG_SECTION for s in table)
+        result['debug_info'] = any((s['segment'], s['name']) == DEBUG_SECTION
+                                   for s in table)
         result['sections'] = table
+        payload = section_image(raw, *DEBUG_SECTION, table=table)
+        if payload is not None:
+            result['debug_info_bytes'] = len(payload)
+            result['debug_info_sha256'] = sha256(payload).hexdigest()
     except (ValueError, struct.error) as exc:
         result['error'] = f'section table: {exc}'
     if parse is not None:
@@ -106,41 +139,53 @@ def compile_once(bridge, root, out, debug, parse=None):
     return result
 
 
-def compare(default, debug):
-    tables = {mode: {(s['segment'], s['name']): s
-                     for s in result.get('sections', [])}
-              for mode, result in (('default', default), ('debug', debug))}
+def compare(default, other):
+    tables = {label: {(s['segment'], s['name']): s
+                      for s in result.get('sections', [])}
+              for label, result in (('default', default), ('mode', other))}
     names = list(tables['default'])
-    names.extend(name for name in tables['debug'] if name not in tables['default'])
+    names.extend(name for name in tables['mode']
+                 if name not in tables['default'])
     rows = []
     for name in names:
-        before, after = tables['default'].get(name), tables['debug'].get(name)
+        before, after = tables['default'].get(name), tables['mode'].get(name)
         rows.append(dict(segment=name[0], name=name[1],
                          default_size=before['size'] if before else None,
-                         debug_size=after['size'] if after else None,
+                         mode_size=after['size'] if after else None,
                          size_delta=(after['size'] if after else 0) -
                                     (before['size'] if before else 0)))
     finding = dict(debug_info=dict(default=default.get('debug_info'),
-                                   debug=debug.get('debug_info')),
+                                   mode=other.get('debug_info')),
                    sections=rows,
-                   added_sections=[f'{s},{n}' for s, n in tables['debug']
+                   added_sections=[f'{s},{n}' for s, n in tables['mode']
                                    if (s, n) not in tables['default']],
                    removed_sections=[f'{s},{n}' for s, n in tables['default']
-                                     if (s, n) not in tables['debug']])
-    if 'hwx_bytes' in default and 'hwx_bytes' in debug:
-        finding['hwx_size_delta'] = debug['hwx_bytes'] - default['hwx_bytes']
-    if DEBUG_SECTION in tables['debug']:
-        finding['debug_info_bytes'] = tables['debug'][DEBUG_SECTION]['size']
+                                     if (s, n) not in tables['mode']])
+    if 'hwx_bytes' in default and 'hwx_bytes' in other:
+        finding['hwx_size_delta'] = other['hwx_bytes'] - default['hwx_bytes']
+    if DEBUG_SECTION in tables['mode']:
+        finding['debug_info_bytes'] = tables['mode'][DEBUG_SECTION]['size']
     return finding
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('reference', type=Path)
     parser.add_argument('bridge', type=Path)
     parser.add_argument('reports', type=Path)
     parser.add_argument('--case', default=DEFAULT_CASE)
-    args = parser.parse_args()
+    parser.add_argument('--modes', default=','.join(MODES),
+                        help='comma-separated subset of ' + ', '.join(MODES))
+    parser.add_argument('--keep-hwx', action='store_true',
+                        help='copy every compiled HWX into the reports '
+                             'directory')
+    args = parser.parse_args(argv)
+    selected = tuple(args.modes.split(','))
+    if (len(set(selected)) != len(selected) or
+            any(mode not in MODES for mode in selected)):
+        parser.error(f'--modes must be a unique subset of {", ".join(MODES)}')
+    if 'default' not in selected:
+        parser.error('--modes must include the default control')
     source = args.reference / 'research' / 'oracles' / 'h13' / f'{args.case}.json'
     mil = json.loads(source.read_bytes())['mil']
     weights = weights_for(mil, apple=True)
@@ -151,24 +196,30 @@ def main():
         parse = parse_hwx
     except ImportError:
         pass
+    args.reports.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         (root / 'model.mil').write_text(mil)
         (root / 'weights.bin').write_bytes(weights)
         bridge = args.bridge.resolve()
-        default = compile_once(bridge, root, root / 'default', False, parse)
-        debug = compile_once(bridge, root, root / 'debug', True, parse)
-    report = dict(schema='freeane-h13-stats-probe-v1', case=args.case,
+        runs = {}
+        for mode in selected:
+            keep = args.reports / f'{mode}.hwx' if args.keep_hwx else None
+            runs[mode] = compile_once(bridge, root, root / mode, mode,
+                                      parse, keep)
+    report = dict(schema='freeane-h13-stats-probe-v2', case=args.case,
                   requested_target='h13', hardware_execution=False,
                   mil_sha256=sha256(mil.encode()).hexdigest(),
-                  weights_bytes=len(weights), default=default, debug=debug,
-                  comparison=compare(default, debug))
-    args.reports.mkdir(parents=True, exist_ok=True)
+                  weights_bytes=len(weights), modes=list(selected),
+                  runs=runs,
+                  comparisons={mode: compare(runs['default'], runs[mode])
+                               for mode in selected if mode != 'default'})
     text = json.dumps(report, indent=2)
     (args.reports / 'stats_probe.json').write_text(text + '\n')
     print(text)
-    if debug.get('exit_code') != 0 or 'hwx_bytes' not in debug:
-        print('debug compile failed', file=sys.stderr)
+    if (runs['default'].get('exit_code') != 0 or
+            'hwx_bytes' not in runs['default']):
+        print('default compile failed', file=sys.stderr)
         return 1
     return 0
 

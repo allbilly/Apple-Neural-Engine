@@ -151,6 +151,12 @@ RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_tm_sweep_interleaved.json': dict(
         status='timing-data',
         note='T6 physical TM interleaved E1 sweep; 64 MiB knee, 68 MiB outside frozen range'),
+    'm1_tm_sweep_interleaved_r2_a.json': dict(
+        status='timing-data',
+        note='T6 interleaved E1 second repeat, first module load'),
+    'm1_tm_sweep_interleaved_r2_b.json': dict(
+        status='timing-data',
+        note='T6 interleaved E1 second repeat, second module load'),
     'm1_tm_factorization.json': dict(
         status='timing-data',
         note='T6 physical TM equal-byte factorizations; split geometry is 2.2x cheaper'),
@@ -190,6 +196,10 @@ def audit():
         total_archives=len(all_files),
         rtl_bit_exact_archives=len(RTL_BIT_EXACT),
         rtl_partial_or_unresolved_archives=len(RTL_PARTIAL_OR_UNRESOLVED),
+        diagnostic_archives=sum(info['status'] == 'diagnostic'
+                                for info in RTL_PARTIAL_OR_UNRESOLVED.values()),
+        timing_archives=sum(info['status'] == 'timing-data'
+                            for info in RTL_PARTIAL_OR_UNRESOLVED.values()),
         verified_bit_exact_words=total_words,
         captured_batches=mb['captured_batches'],
         blocked_batches=mb['blocked_batches'],

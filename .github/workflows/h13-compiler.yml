@@ -78,7 +78,7 @@ jobs:
           fi
       - name: Probe whether debug compiler options emit __DEBUG,__debug_info
         if: ${{ !cancelled() && steps.bridge.outcome == 'success' }}
-        run: python -m silicon.h13_stats_probe build/reference build/ane-compile-hwx build/reports
+        run: python -m silicon.h13_stats_probe build/reference build/ane-compile-hwx build/reports --keep-hwx
       - name: Compile identical MIL and compare with decoded H13 references
         run: python -m silicon.compare_h13 build/reference build/compiler/build/mil-hwxc build/ane-compile-hwx build/reports
       - name: Probe matmul activation chains, standalone operations and reductions offline

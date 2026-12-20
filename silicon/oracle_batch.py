@@ -114,6 +114,8 @@ ARCHIVE_GROUPS = {
         'm1_tm_sweep.json',
         'm1_tm_sweep_3072.json',
         'm1_tm_sweep_interleaved.json',
+        'm1_tm_sweep_interleaved_r2_a.json',
+        'm1_tm_sweep_interleaved_r2_b.json',
         'm1_tm_factorization.json',
         'm1_tm_density.json',
         'm1_tm_reuse.json',

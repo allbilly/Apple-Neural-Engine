@@ -28,13 +28,25 @@ static void saveCallback(NSDictionary *info, NSString *out) {
         std::fprintf(stderr, "callback serialization failed: %s\n", error.description.UTF8String);
 }
 
+static NSDictionary *compilerModes() {
+    // Each mode name maps to ANECCompile flags. Modes can be combined and a
+    // later mode wins on a shared key. The probe's MODES table matches this.
+    return @{
+        @"debug": @{@"CompileANEProgramForDebugging": @YES,
+                    @"DebugMask": @0x7fffffff},
+        @"debug-mask": @{@"CompileANEProgramForDebugging": @YES,
+                         @"DebugMask": @0xffffffff},
+        @"summary": @{@"EnableSummaryPerformanceStats": @YES},
+        @"dump-status": @{@"DumpStatusDictionaryToFile": @YES},
+        @"static-analytics": @{@"GenerateStaticPerfAnalytics": @YES},
+        @"analytics-buffer": @{@"GenerateAnalyticsBuffer": @YES},
+    };
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
-        if ((argc != 4 && argc != 5) ||
+        if (argc < 4 ||
             ![[NSString stringWithUTF8String:argv[3]] isEqualToString:@"h13"])
-            return 2;
-        BOOL debug = argc == 5;
-        if (debug && ![[NSString stringWithUTF8String:argv[4]] isEqualToString:@"debug"])
             return 2;
         NSString *root = [NSString stringWithFormat:@"%s/", argv[1]];
         NSString *out = [NSString stringWithFormat:@"%s/", argv[2]];
@@ -49,13 +61,15 @@ int main(int argc, char **argv) {
                @"OutputFileName":@"model.hwx"} mutableCopy];
         NSMutableDictionary *flags =
             [@{@"TargetArchitecture":@"h13"} mutableCopy];
-        if (debug) {
-            // Ask ANECompiler for its debug payload; __DEBUG,__debug_info is what
-            // the runtime's stats-buffer sizing reads. These are compiler flags,
-            // so they belong in the second ANECCompile dictionary.
-            flags[@"CompileANEProgramForDebugging"] = @YES;
-            flags[@"DebugMask"] = @0x7fffffff;
+        NSDictionary *modes = compilerModes();
+        for (int index = 4; index < argc; ++index) {
+            NSDictionary *extra =
+                modes[[NSString stringWithUTF8String:argv[index]]];
+            if (!extra) return 2;
+            [flags addEntriesFromDictionary:extra];
         }
+        std::fprintf(stderr, "compiler flags: %s\n",
+                     flags.description.UTF8String);
         __block unsigned int status = 0;
         int rc = ANECCompile(options, flags,
             ^(unsigned int code, NSDictionary *info) {
