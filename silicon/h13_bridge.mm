@@ -47,15 +47,17 @@ int main(int argc, char **argv) {
         NSMutableDictionary *options =
             [@{@"InputNetworks":@[network], @"OutputFilePath":out,
                @"OutputFileName":@"model.hwx"} mutableCopy];
+        NSMutableDictionary *flags =
+            [@{@"TargetArchitecture":@"h13"} mutableCopy];
         if (debug) {
             // Ask ANECompiler for its debug payload; __DEBUG,__debug_info is what
-            // the runtime's stats-buffer sizing reads. TargetArchitecture stays
-            // in the second argument.
-            options[@"CompileANEProgramForDebugging"] = @YES;
-            options[@"DebugMask"] = @0x7fffffff;
+            // the runtime's stats-buffer sizing reads. These are compiler flags,
+            // so they belong in the second ANECCompile dictionary.
+            flags[@"CompileANEProgramForDebugging"] = @YES;
+            flags[@"DebugMask"] = @0x7fffffff;
         }
         __block unsigned int status = 0;
-        int rc = ANECCompile(options, @{@"TargetArchitecture":@"h13"},
+        int rc = ANECCompile(options, flags,
             ^(unsigned int code, NSDictionary *info) {
                 status = code;
                 std::fprintf(stderr, "callback_status=%u\n", code);
