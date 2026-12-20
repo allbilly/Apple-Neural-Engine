@@ -757,6 +757,33 @@ def test_interleaved_sweep_two_repeats_exceed_the_ring():
                                runtimes=tm.SWEEP_RUNTIMES, schedule=schedule)
 
 
+def test_reuse_and_composition_budgets_fit_the_ring():
+    assert 2 * tm.REUSE_REPEATS <= tm.MAX_RECORDED_JOBS
+    assert (tm.COMPOSITION_REPEATS *
+            sum(len(widths) for _, widths in tm.COMPOSITION_CONFIGS)
+            <= tm.MAX_RECORDED_JOBS)
+
+
+def test_reuse_analysis_rejects_inconsistent_outputs():
+    archive = reuse_archive()
+    archive['capture']['cases'][0]['output_sha256'] = 'f' * 64
+    capture, before, events = tm.verify_archive(
+        archive, tm.REUSE_ARCHIVE_SCHEMA, tm.REUSE_SCHEMA)
+    with pytest.raises(ValueError, match='inconsistent reuse outputs'):
+        tm.analyze_reuse(capture, before, events)
+
+
+def test_composition_analysis_rejects_a_tampered_part_plan():
+    archive = composition_archive()
+    archive['capture']['cases'][0]['plan'] = plan_for(
+        'matched-uncapped', tm.COMPOSITION_CONFIGS[0][1][0] + 32,
+        tm.COMPOSITION_SHAPE[1])
+    capture, before, events = tm.verify_archive(
+        archive, tm.COMPOSITION_ARCHIVE_SCHEMA, tm.COMPOSITION_SCHEMA)
+    with pytest.raises(ValueError, match='unexpected plan'):
+        tm.analyze_composition(capture, before, events)
+
+
 def test_parse_records_accepts_pre_push_stale_event():
     ring = Ring()
     ring.ns = BASE_NS

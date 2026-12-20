@@ -869,7 +869,8 @@ def analyze_reuse(capture, before_text, events_text):
         require(call['host_start_ns'] <= job['b_ns'] <= job['f_ns'] <=
                 call['host_end_ns'], 'ring job outside host call')
         require(call['submissions'] == 1 == len(call['profile']) and
-                case['warmup_submissions'] == 1 and len(case['output_sha256']) == 64,
+                case['warmup_submissions'] == REUSE_WARMUPS and
+                len(case['output_sha256']) == 64,
                 'reuse call plan mismatch')
         check_profile(call['profile'][0])
         rows.append(dict(mode=case['mode'], iteration=case['iteration'],
@@ -877,7 +878,11 @@ def analyze_reuse(capture, before_text, events_text):
                          wait_ns=call['profile'][0]['wait_ns'],
                          blocking_ns=call['profile'][0]['blocking_ns']))
     stats_delta(capture)
-    clock = clock_interval(jobs, list(range(len(jobs))))
+    seed = clock_interval(jobs, list(range(min(len(jobs), 6))))
+    clock = clock_interval(jobs, list(range(len(jobs))), math.ceil(seed['max_hz']))
+    clock['initial_interval'] = seed
+    require(len({case['output_sha256'] for case in cases}) == 1,
+            'inconsistent reuse outputs')
     by_mode = {mode: [row['final_tick_span'] for row in rows if row['mode'] == mode]
                for mode in ('single', 'alternating')}
     paired = []
@@ -924,11 +929,14 @@ def analyze_composition(capture, before_text, events_text):
         widths = widths_by_config[case['config']]
         require(0 <= case['part'] < len(widths) and
                 case['width'] == widths[case['part']], 'composition part identity')
+        plan = validate_plan('matched-uncapped', case['plan'],
+                             case['width'], COMPOSITION_SHAPE[1])
         call = case['call']
         require(call['host_start_ns'] <= job['b_ns'] <= job['f_ns'] <=
                 call['host_end_ns'], 'ring job outside host call')
-        require(call['submissions'] == 1 == len(call['profile']) and
-                case['warmup_submissions'] == 1 and len(case['output_sha256']) == 64,
+        require(call['submissions'] == plan['tile_count'] == len(call['profile']) and
+                case['warmup_submissions'] == COMPOSITION_WARMUPS * plan['tile_count'] and
+                len(case['output_sha256']) == 64,
                 'composition call plan mismatch')
         check_profile(call['profile'][0])
         rows.append(dict(config=case['config'], iteration=case['iteration'],
@@ -937,7 +945,15 @@ def analyze_composition(capture, before_text, events_text):
                          wait_ns=call['profile'][0]['wait_ns'],
                          blocking_ns=call['profile'][0]['blocking_ns']))
     stats_delta(capture)
-    clock = clock_interval(jobs, list(range(len(jobs))))
+    seed = clock_interval(jobs, list(range(min(len(jobs), 6))))
+    clock = clock_interval(jobs, list(range(len(jobs))), math.ceil(seed['max_hz']))
+    clock['initial_interval'] = seed
+    hashes = {}
+    for case in cases:
+        hashes.setdefault((case['config'], case['part']), set()).add(
+            case['output_sha256'])
+    require(all(len(values) == 1 for values in hashes.values()),
+            'inconsistent composition outputs')
     summary = []
     for name, widths in configs:
         totals = [sum(row['final_tick_span'] for row in rows
@@ -963,6 +979,8 @@ def analyze_composition(capture, before_text, events_text):
 
 
 def capture_reuse():
+    require(REUSE_REPEATS * 2 * planned_submissions(
+        'matched-uncapped', *REUSE_SHAPE) <= MAX_RECORDED_JOBS, 'ring capacity')
     state = host_state(PARAMS)
     require(state['module_build_id'] == T6_BUILD_ID and
             state['profile_events_parameter'] and state['ane_stats_attribute'],
@@ -1002,12 +1020,15 @@ def capture_reuse():
                 'alternating', 'single')
             for mode in order:
                 plan = plans[0] if mode == 'single' else plans[iteration % 2]
+                warmup_submissions = 0
                 set_profile_events(0)
-                warm = call_runtime(runtime, plan, x, y, expected)
-                require(warm['submissions'] == infos[0]['tile_count'],
-                        'reuse warmup count')
-                for profile in warm['profile']:
-                    check_profile(profile)
+                for _ in range(REUSE_WARMUPS):
+                    warm = call_runtime(runtime, plan, x, y, expected)
+                    require(warm['submissions'] == infos[0]['tile_count'],
+                            'reuse warmup count')
+                    for profile in warm['profile']:
+                        check_profile(profile)
+                    warmup_submissions += warm['submissions']
                 set_profile_events(1)
                 call = call_runtime(runtime, plan, x, y, expected)
                 require(call['submissions'] == infos[0]['tile_count'],
@@ -1016,7 +1037,7 @@ def capture_reuse():
                     check_profile(profile)
                 report['cases'].append(dict(
                     mode=mode, iteration=iteration, call=call,
-                    warmup_submissions=warm['submissions'],
+                    warmup_submissions=warmup_submissions,
                     output_sha256=sha256(expected.tobytes()).hexdigest()))
         set_profile_events(0)
         report['stats_after'] = STATS.read_text()
@@ -1027,15 +1048,21 @@ def capture_reuse():
                 'unexpected reuse job count')
         require(host_state(PARAMS) == state, 'driver state changed during capture')
     finally:
-        for plan in plans:
-            runtime.free_plan(plan)
-        runtime.close()
-        set_profile_events(original_events)
+        try:
+            for plan in plans:
+                runtime.free_plan(plan)
+        finally:
+            runtime.close()
+            set_profile_events(original_events)
     return make_archive(REUSE_ARCHIVE_SCHEMA, report,
                         {'before': before_text, 'events': events_text})
 
 
 def capture_composition():
+    require(COMPOSITION_REPEATS * sum(
+        planned_submissions('matched-uncapped', width, COMPOSITION_SHAPE[1])
+        for _, widths in COMPOSITION_CONFIGS for width in widths)
+        <= MAX_RECORDED_JOBS, 'ring capacity')
     state = host_state(PARAMS)
     require(state['module_build_id'] == T6_BUILD_ID and
             state['profile_events_parameter'] and state['ane_stats_attribute'],
@@ -1078,13 +1105,16 @@ def capture_composition():
                         col += width
                     require(col == n, 'composition tile coverage')
                     set_profile_events(0)
-                    warmups = []
-                    for plan, y, part in zip(plans, outputs, parts):
-                        warm = call_runtime(runtime, plan, x, y, part)
-                        require(warm['submissions'] == 1, 'composition warmup count')
-                        for profile in warm['profile']:
-                            check_profile(profile)
-                        warmups.append(warm['submissions'])
+                    warmups = [0] * len(plans)
+                    for _ in range(COMPOSITION_WARMUPS):
+                        for part_index, (plan, y, part, info) in enumerate(
+                                zip(plans, outputs, parts, infos)):
+                            warm = call_runtime(runtime, plan, x, y, part)
+                            require(warm['submissions'] == info['tile_count'],
+                                    'composition warmup count')
+                            for profile in warm['profile']:
+                                check_profile(profile)
+                            warmups[part_index] += warm['submissions']
                     set_profile_events(1)
                     for part_index, (plan, y, part, info) in enumerate(
                             zip(plans, outputs, parts, infos)):
