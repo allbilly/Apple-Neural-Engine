@@ -1,0 +1,254 @@
+{
+  "schema": "freeane-m1-cap-geometry-v1",
+  "kernel": "7.1.13+",
+  "device": "apple,t8103",
+  "driver": {
+    "module_build_id": "46e9cc2b70e1c4949554e69d556865e735bd5482",
+    "profile_submit": "enabled",
+    "poll_sleep_us": 1,
+    "profile_events_parameter": false,
+    "ane_stats_attribute": false
+  },
+  "library": {
+    "path": "build/cliff-capped.so",
+    "sha256": "183bb2b01c599014b535e3e12625ebc28ebe8374695065ce3c1179f3adcb2ef9"
+  },
+  "repeats": 8,
+  "warmups": 2,
+  "cases": [
+    {
+      "n": 8704,
+      "k": 4096,
+      "MiB": 68.0,
+      "plan": {
+        "n": 8704,
+        "k": 4096,
+        "tile_count": 2,
+        "chunks": 1,
+        "tiles": [
+          {
+            "col": 0,
+            "inner": 0,
+            "n": 8192,
+            "k": 4096,
+            "pitch_n": 8192,
+            "pitch_k": 4096,
+            "split": 0,
+            "padded_weight_bytes": 67108864,
+            "weight_buffer_bytes": 67108864
+          },
+          {
+            "col": 8192,
+            "inner": 0,
+            "n": 512,
+            "k": 4096,
+            "pitch_n": 512,
+            "pitch_k": 4096,
+            "split": 0,
+            "padded_weight_bytes": 4194304,
+            "weight_buffer_bytes": 4194304
+          }
+        ]
+      },
+      "output_sha256": "bb5f6a8b6289cc1ec45bdec97c76f656e7f7e46fbaa016da1bce0e7bd3b39620",
+      "samples": [
+        {
+          "run_ns": 2431237,
+          "blocking_ns": 1983330,
+          "wait_ns": 1788376
+        },
+        {
+          "run_ns": 2419862,
+          "blocking_ns": 1934664,
+          "wait_ns": 1733252
+        },
+        {
+          "run_ns": 2358571,
+          "blocking_ns": 1920706,
+          "wait_ns": 1718794
+        },
+        {
+          "run_ns": 2958766,
+          "blocking_ns": 2329530,
+          "wait_ns": 2126867
+        },
+        {
+          "run_ns": 2305906,
+          "blocking_ns": 1900749,
+          "wait_ns": 1713128
+        },
+        {
+          "run_ns": 2373238,
+          "blocking_ns": 1917414,
+          "wait_ns": 1718211
+        },
+        {
+          "run_ns": 2505526,
+          "blocking_ns": 1933456,
+          "wait_ns": 1728836
+        },
+        {
+          "run_ns": 2366321,
+          "blocking_ns": 1926289,
+          "wait_ns": 1735253
+        }
+      ]
+    },
+    {
+      "n": 11264,
+      "k": 3072,
+      "MiB": 66.0,
+      "plan": {
+        "n": 11264,
+        "k": 3072,
+        "tile_count": 2,
+        "chunks": 1,
+        "tiles": [
+          {
+            "col": 0,
+            "inner": 0,
+            "n": 10912,
+            "k": 3072,
+            "pitch_n": 10912,
+            "pitch_k": 3072,
+            "split": 0,
+            "padded_weight_bytes": 67043328,
+            "weight_buffer_bytes": 67043328
+          },
+          {
+            "col": 10912,
+            "inner": 0,
+            "n": 352,
+            "k": 3072,
+            "pitch_n": 352,
+            "pitch_k": 3072,
+            "split": 0,
+            "padded_weight_bytes": 2162688,
+            "weight_buffer_bytes": 2162688
+          }
+        ]
+      },
+      "output_sha256": "b75558daa44ac112dd22c84b52f44bb241eac7d138f07e48080401bd2225cd18",
+      "samples": [
+        {
+          "run_ns": 2352196,
+          "blocking_ns": 1889582,
+          "wait_ns": 1692087
+        },
+        {
+          "run_ns": 2360279,
+          "blocking_ns": 1889333,
+          "wait_ns": 1694296
+        },
+        {
+          "run_ns": 3188303,
+          "blocking_ns": 2316239,
+          "wait_ns": 2127827
+        },
+        {
+          "run_ns": 2581941,
+          "blocking_ns": 1877290,
+          "wait_ns": 1682086
+        },
+        {
+          "run_ns": 2635606,
+          "blocking_ns": 1946705,
+          "wait_ns": 1766335
+        },
+        {
+          "run_ns": 2504902,
+          "blocking_ns": 1869249,
+          "wait_ns": 1692337
+        },
+        {
+          "run_ns": 3286051,
+          "blocking_ns": 1993579,
+          "wait_ns": 1786084
+        },
+        {
+          "run_ns": 3055264,
+          "blocking_ns": 1930331,
+          "wait_ns": 1740211
+        }
+      ]
+    },
+    {
+      "n": 12288,
+      "k": 3072,
+      "MiB": 72.0,
+      "plan": {
+        "n": 12288,
+        "k": 3072,
+        "tile_count": 2,
+        "chunks": 1,
+        "tiles": [
+          {
+            "col": 0,
+            "inner": 0,
+            "n": 10912,
+            "k": 3072,
+            "pitch_n": 10912,
+            "pitch_k": 3072,
+            "split": 0,
+            "padded_weight_bytes": 67043328,
+            "weight_buffer_bytes": 67043328
+          },
+          {
+            "col": 10912,
+            "inner": 0,
+            "n": 1376,
+            "k": 3072,
+            "pitch_n": 1376,
+            "pitch_k": 3072,
+            "split": 0,
+            "padded_weight_bytes": 8454144,
+            "weight_buffer_bytes": 8454144
+          }
+        ]
+      },
+      "output_sha256": "9bae1f17d16495095d605e1ba39e2876e5811e2c15e2e4704d93ff3716c90be2",
+      "samples": [
+        {
+          "run_ns": 2897642,
+          "blocking_ns": 2113285,
+          "wait_ns": 1908165
+        },
+        {
+          "run_ns": 2757229,
+          "blocking_ns": 2030329,
+          "wait_ns": 1824333
+        },
+        {
+          "run_ns": 2877351,
+          "blocking_ns": 2086161,
+          "wait_ns": 1878624
+        },
+        {
+          "run_ns": 2761520,
+          "blocking_ns": 2026578,
+          "wait_ns": 1822042
+        },
+        {
+          "run_ns": 3208594,
+          "blocking_ns": 2432361,
+          "wait_ns": 2223533
+        },
+        {
+          "run_ns": 2762188,
+          "blocking_ns": 2098744,
+          "wait_ns": 1904332
+        },
+        {
+          "run_ns": 3383131,
+          "blocking_ns": 2164992,
+          "wait_ns": 1969414
+        },
+        {
+          "run_ns": 2541693,
+          "blocking_ns": 2041286,
+          "wait_ns": 1835417
+        }
+      ]
+    }
+  ]
+}

@@ -51,9 +51,9 @@ base-M1 counter source; keep GGML reductions on CPU.
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
 | E · T6 internal timing | Blocked on hardware counters | TM spans measured; no validated independent DMA, compute or stall counter source on base M1. |
 
-Current archive coverage (`silicon/oracle_rtl_coverage.py`): **63 total** —
+Current archive coverage (`silicon/oracle_rtl_coverage.py`): **64 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
-**1** prefill layout diagnostic and **15** timing. Includes calibration data.
+**1** prefill layout diagnostic and **16** timing. Includes calibration data.
 Tiny and base Whisper replay starts at normalized scratch; small also
 reconstructs the normalized tensor from residual inputs.
 

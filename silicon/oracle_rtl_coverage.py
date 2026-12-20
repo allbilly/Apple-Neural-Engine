@@ -139,6 +139,9 @@ RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_input_density.json': dict(
         status='timing-data',
         note='T6 host-timed dense vs single-row input; no zero-row skipping'),
+    'm1_cap_geometry.json': dict(
+        status='timing-data',
+        note='T6 capped-runtime plans at K=4096 and K=3072; cap is 64 MiB of bytes'),
     'm1_sum_comparison.json': dict(status='timing-data', note='GGML CPU, projection and native ioctl'),
 }
 

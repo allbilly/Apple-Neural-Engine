@@ -551,7 +551,11 @@ ticks and ticks per MiB, and checks the frozen 64-72 MiB ranges only on the
 exact shapes they were recorded on. E2 uses the same capture path with
 `SWEEP_SHAPES` edited to the listed shapes. `validate_plan` derives the capped
 tile width from `64 MiB / (2 K)`, so K = 3072 and K = 2048 plans are checked
-against the cap they actually use. E3 is wired to `capture-density` and
+against the cap they actually use. The real capped runtime confirms this
+([`silicon/m1_cap_geometry.json`](../silicon/m1_cap_geometry.json)): at
+K = 3072 it plans 10912+352 and 10912+1376 columns (63.94 MiB tiles) instead
+of 8192+columns, while K = 4096 plans 8192+512. E3 is wired to
+`capture-density` and
 `analyze-density`, which report the dense/single-row median ratio and whether
 it stays in the ±3% bandwidth band. E4/E5 need their own call schedules and
 are not implemented. E5 can avoid a new FreeANE build by running separate
