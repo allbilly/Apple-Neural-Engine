@@ -116,6 +116,9 @@ make -C fpga ypcb-m1-read
 
 ## ANE Research References
 
+* [eiln/ane](https://github.com/eiln/ane) — the original reverse-engineered Linux driver for the Apple Neural Engine, including the register-block and task-queue layout our driver work descends from.
+* [maderix/ANE](https://github.com/maderix/ANE) — direct ANE compute and training through private APIs, with the *Inside the M4 Apple Neural Engine* article series on the compiler, HWX container and task descriptors.
+* [hollance/neural-engine](https://github.com/hollance/neural-engine) — community documentation of what is actually known about ANE behavior, supported operations and performance characteristics.
 * [MidasMulli/beefface](https://github.com/MidasMulli/beefface) — HWX/Zin binary layout, compiler opcodes, and [M5 Pro reduction precision probes](https://github.com/MidasMulli/beefface/blob/main/docs/ACCUMULATOR_PRECISION.md). The probes test range and significand precision separately; their results are specific to the H17 reduction path.
 * [MidasMulli/ane-perf](https://github.com/MidasMulli/ane-perf) — IOReport bandwidth histograms, SRAM and dispatch characterization, and a kernelcache analysis of the ANE performance-counter access architecture. Counter values are armed by `perfStatsMask` on the inference path and read by the kernel into an IOSurface, which only the entitled `aned` path can do; aggregate IOReport bandwidth and energy need no root.
 * [freedomtan/measure_ane_capacity](https://github.com/freedomtan/measure_ane_capacity) — the concrete macOS PMU recipe: set `kANEFPerformanceStatsMask` in the evaluation options with a stats IOSurface, then read `_ANEPerformanceStats.perfCounterData`; also documents the 29-register counter interpretation on H16g. Requires macOS and the `aned` proxy.
