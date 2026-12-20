@@ -211,11 +211,15 @@ as constant `0x3`. Apple's [US11663107B2](https://patents.google.com/patent/US11
 [US20240095541A1](https://patents.google.com/patent/US20240095541A1/en)
 (comparing task schedules by a hardware performance metric) describe the
 concept but expose no T8103 register interface. The gated block must not be
-probed from Linux without an offline-validated prediction. The one accessible
-counter path is a macOS boot on the same M1: IOReport whole-engine DRAM byte
-counters around a CoreML workload could test whether above-cap work re-reads
-weights, but they cannot bracket our Linux submissions and need a separate
-measurement session.
+probed from Linux without an offline-validated prediction. m1n1 has full
+register access and could physically read the block, but that does not make it
+a validated source: the register mapping is decompile-derived, the per-TD
+counters still need the stats-descriptor section to be armed, and an
+unverified access while a power domain is off can hang the SoC. The one
+accessible counter path with documented semantics is a macOS boot on the same
+M1: IOReport whole-engine DRAM byte counters around a CoreML workload could
+test whether above-cap work re-reads weights, but they cannot bracket our
+Linux submissions and need a separate measurement session.
 
 Additional candidates reviewed and rejected as validated sources: the TM
 block exposes `TM_COMMITTED` (TM+0x44), read by an existing local fullchain
