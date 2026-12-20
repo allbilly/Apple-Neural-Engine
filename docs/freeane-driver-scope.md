@@ -182,8 +182,13 @@ union of host submission windows. This can quantify dispatch gaps but
 cannot separate DMA and compute. `~/hwx_compiler/josh` uses the same
 accounting in its H14 unary receipts. The T8103 clock ladder documented in
 `~/ane-linux-experiments/receipts/2026-10-01-t8103-ane-fw-vs-t602x` does
-not establish the TM tick rate. No validated base-M1 DMA or stall counter
-mapping surfaced in the local review.
+not establish the TM tick rate. No validated base-M1 DMA, compute or stall
+counter mapping surfaced in the local review. Later-generation H16–H18 and
+M4 telemetry/trace register descriptions are not established T8103 mappings;
+the H13 firmware PMU references found locally are power-control commands,
+not readable performance counters. `powermetrics -s ane_power` produced no
+ANE power or frequency rows and `ioreg` exposed no live ANE performance
+counters. No unverified M1 register probe was installed.
 
 ### Telemetry implementation and calibration
 
@@ -323,8 +328,20 @@ the calibration interval but slightly above nominal 24 MHz.
 
 Each entry sums first-to-terminal TM spans across the call's tiles,
 excluding time between submissions. The slowdown above 64 MiB appears
-inside these spans. Independent DMA, compute and stall counters would be
-needed to identify its cause.
+inside these spans. No validated independent DMA, compute or stall counter
+source is available on base M1, so the cause is not attributed.
+
+Across all 50 archived physical jobs (15 trial, 19 calibration and 16 matched
+attribution), every job produced the same literal per-line event sequence.
+Line 0 recorded `0x03400000`, `0x01400003`, `0x05400003`; line 1 recorded
+`0x03400000`, `0x01400003`, `0x03400003`, `0x05400000`, `0x05400003`.
+Global drain order interleaved differently between lines, while per-line
+order and multiplicity were unchanged across recording phases, idle gaps,
+shape setup, matched runtime rewrites and cliff sizes. The first and terminal
+codes are the ones used for span bounds. The intermediate codes remain
+undecoded: this observes drained records, not hardware issue order, event
+semantics or a DMA, compute or stall counter measurement. The analysis reports
+this literal distribution as `event_lines`; the physical archive test pins it.
 
 ```sh
 .venv/bin/python -m silicon.tm_calibrate analyze-calibration silicon/m1_tm_calibration.json

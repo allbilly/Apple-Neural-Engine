@@ -7,6 +7,10 @@ brackets long idle gaps against the short-job clock interval.  A transition is
 called continuous only when the observed 32-bit tick delta admits one wrap
 count whose rate interval overlaps the clock interval estimated from short
 jobs.  A stop, reset or jump is reported as such, never repaired.
+
+Recorded per-line TM info codes are reported as a literal distribution.
+They are observations of drained records, not semantic labels for DMA,
+compute or stall activity.
 """
 import argparse
 import json
@@ -55,6 +59,13 @@ HEADER = '# seq id ns nid tasks kind line info tick rc'
 REPO = Path(__file__).resolve().parent.parent
 STAGE_KEYS = ('blocking_ns', 'enqueue_ns', 'push_ns', 'wait_ns', 'irq_ns',
               'release_ns', 'submission_ns', 'cleanup_ns', 'unaccounted_ns', 'run_ns')
+# Literal per-line info-code order observed across all archived physical T8103
+# jobs (NID 0x40, four tasks). These are recorded bytes and drain order only;
+# no code is assigned DMA, compute, stall or other hardware semantics.
+OBSERVED_EVENT_LINE_SHAPE = {
+    0: (0x03400000, 0x01400003, 0x05400003),
+    1: (0x03400000, 0x01400003, 0x03400003, 0x05400000, 0x05400003),
+}
 
 
 def require(ok, message):
@@ -141,6 +152,25 @@ def finish_job(job):
         require(len(first) == 1 and len(terminal) == 1, 'missing first or terminal event')
         job['first'][line] = (job['p_ns'], first[0]['ns'], first[0]['tick'])
         job['terminal'][line] = (job['p_ns'], terminal[0]['ns'], terminal[0]['tick'])
+
+
+def event_line_shape(job):
+    """Return the literal per-line info-code order; do not infer semantics."""
+    return {line: tuple(event['info'] for event in job['events']
+                        if event['line'] == line)
+            for line in (0, 1)}
+
+
+def event_line_distribution(jobs):
+    """Count literal per-line info sequences for evidence, not attribution."""
+    distribution = {str(line): {} for line in (0, 1)}
+    for job in jobs:
+        shape = event_line_shape(job)
+        for line in (0, 1):
+            key = ' '.join(f'0x{code:08x}' for code in shape[line])
+            counts = distribution[str(line)]
+            counts[key] = counts.get(key, 0) + 1
+    return distribution
 
 
 def parse_stats(text):
@@ -413,6 +443,7 @@ def analyze_calibration(capture, before_text, events_text):
                            phase_busy_ns=busy),
                 overhead=dict(off=off, on=on, paired=paired),
                 clock=clock, job_spans=span_rows,
+                event_lines=event_line_distribution(jobs),
                 span_tick_median=median(spans), span_tick_max=max(spans),
                 lines_agree=dict(first=sum(r['lines_agree_first'] for r in span_rows),
                                  terminal=sum(r['lines_agree_terminal'] for r in span_rows)),
@@ -523,6 +554,7 @@ def analyze_attribution(capture, before_text, events_text):
                 kernel=capture['kernel'], clock=clock,
                 stats=dict(jobs=stats_after['jobs'] - stats_before['jobs'],
                            busy_ns=stats_after['busy_ns'] - stats_before['busy_ns']),
+                event_lines=event_line_distribution(jobs),
                 cases=summaries, tiles=rows,
                 lines_agree=dict(
                     first=sum(row['ring']['lines_agree_first'] for row in rows),

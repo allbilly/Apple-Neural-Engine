@@ -10,7 +10,8 @@ physical M1 submissions, **4,159,344** raw FP16 output words, dual fills
 (`~/ane_driver` `92f1005`). Hardware acquisition for Batches B–D is complete.
 **Numerical replay:** all captured Batch B–D outputs and the 1,500 Whisper
 small normalization rows match. See [replay methods and limits](docs/freeane.md#native-h13-replay-after-physical-capture).
-Next: identify independent hardware counters for T6; keep GGML reductions on CPU.
+Next: T6 hardware attribution is blocked pending a validated independent
+base-M1 counter source; keep GGML reductions on CPU.
 
 ## Scope and rules
 
@@ -38,7 +39,7 @@ Next: identify independent hardware counters for T6; keep GGML reductions on CPU
 | T3 | Which reduction arithmetic generalizes? | ✅ Captured schedules exact | Two measured 32-lane trees, octet tails and separate patch merges. |
 | T4 | How do standalone and fused activations differ? | ✅ Bit-exact RTL | All six ops and both controls pass; fused equals `A(M(x))`. |
 | T5 | How do RMSNorm, LayerNorm, and softmax round? | ✅ Captured graphs exact | Fused gain calibration, graph-specific reciprocals and input-only Whisper small. |
-| T6 | Which internal events explain the bandwidth drop above 64 MiB? | Physical TM trial passed | 24 MHz fits both lines; DMA and stall attribution remains open. |
+| T6 | Which internal events explain the bandwidth drop above 64 MiB? | TM spans measured; attribution blocked | 24 MHz fits both lines; the slowdown lies inside first-to-terminal spans above 64 MiB. No validated DMA, compute or stall counter source; intermediate codes unresolved. |
 
 ## Oracle batches
 
@@ -48,7 +49,7 @@ Next: identify independent hardware counters for T6; keep GGML reductions on CPU
 | B · T2/T3 reductions | ✅ Bit-exact replay | `m1_reduce_w64.npz`, `m1_reduce_widths.npz`, `m1_reduce_batch_b.npz` (162 graphs). |
 | C · T4 activations | ✅ Bit-exact RTL | `m1_activations_batch_c.npz` (26 graphs, 1,703,936 words). |
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
-| E · T6 internal timing | Counter sources pending | TM spans measured; independent DMA, compute and stall counters still needed. |
+| E · T6 internal timing | Blocked on hardware counters | TM spans measured; no validated independent DMA, compute or stall counter source on base M1. |
 
 Current archive coverage (`silicon/oracle_rtl_coverage.py`): **58 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
@@ -101,9 +102,14 @@ whole softmax uses the GPT-2 table.
   passed with 19 recorded jobs and no lost records.
 - [x] **T6 · Matched event spans:** both IRQ lines agreed on 16 jobs.
   The slowdown appears inside first-to-terminal TM spans above 64 MiB.
-- [ ] **T6 · Attribution:** validate independent DMA traffic, compute activity
-  and stall counters before attributing the slowdown to a hardware mechanism.
-  The precise internal meaning of intermediate TM events remains unresolved.
+- [ ] **T6 · Attribution (blocked on hardware counters):** local driver,
+  firmware, register and macOS interface review found no validated independent
+  base-M1 DMA, compute or stall counter source. Later-generation telemetry maps
+  and H13 power-control PMU commands do not establish T8103 counters. Across
+  all 50 archived physical jobs, the literal per-line TM event sequence was
+  invariant but remains undecoded. The matched slowdown lies inside
+  first-to-terminal spans above 64 MiB; no hardware mechanism is attributed.
+  Resume only with a safe, validated independent counter source.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
 
 ## Offline verification

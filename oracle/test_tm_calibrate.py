@@ -30,9 +30,13 @@ class Ring:
             ('B', -1, 0, 0, base + 1_000),
             ('P', -1, 0, 0, base + 5_000),
             ('E', 0, 0x03400000, first, base + 10_000),
-            ('E', 1, 0x03400000, first, base + 10_000),
+            ('E', 1, 0x03400000, first, base + 11_000),
+            ('E', 1, 0x01400003, tick_at(base + 20_000), base + 20_000),
+            ('E', 0, 0x01400003, tick_at(base + 20_000), base + 21_000),
+            ('E', 1, 0x03400003, tick_at(base + 30_000), base + 30_000),
+            ('E', 1, 0x05400000, tick_at(base + 40_000), base + 40_000),
             ('E', 0, 0x05400003, terminal, base + 50_000),
-            ('E', 1, 0x05400003, terminal, base + 50_000),
+            ('E', 1, 0x05400003, terminal, base + 51_000),
             ('F', -1, 0, 0, base + 90_000),
         ]
         for kind, line, info, tick, ns in rows:
@@ -188,6 +192,13 @@ def attribution_archive():
                            {'before': empty_ring(), 'events': ring_text(ring.records)})
 
 
+def observed_event_lines(count):
+    return {
+        '0': {'0x03400000 0x01400003 0x05400003': count},
+        '1': {'0x03400000 0x01400003 0x03400003 0x05400000 0x05400003': count},
+    }
+
+
 def test_calibration_archive_round_trip():
     archive = calibration_archive()
     loaded = json.loads(json.dumps(archive))
@@ -195,6 +206,7 @@ def test_calibration_archive_round_trip():
         loaded, tm.CALIBRATION_ARCHIVE_SCHEMA, tm.CALIBRATION_SCHEMA)
     result = tm.analyze_calibration(capture, before, events)
     assert result['jobs'] == 19
+    assert result['event_lines'] == observed_event_lines(19)
     assert result['stats']['jobs'] == 36
     assert result['stats']['phase_busy_ns'] == {'off': 185175, 'on': 185175}
     assert result['clock']['min_hz'] < TICK_HZ < result['clock']['max_hz']
@@ -210,14 +222,19 @@ def test_calibration_archive_round_trip():
 
 def test_physical_capture_across_long_shape_setup():
     root = Path(tm.__file__).parent
+    trial = tm.parse_records(json.loads(
+        (root / 'm1_tm_trial.json').read_text())['files']['events'])
+    assert tm.event_line_distribution(trial) == observed_event_lines(15)
     cal = tm.analyze_calibration(*tm.verify_archive(
         json.loads((root / 'm1_tm_calibration.json').read_text()),
         tm.CALIBRATION_ARCHIVE_SCHEMA, tm.CALIBRATION_SCHEMA))
+    assert cal['event_lines'] == observed_event_lines(19)
     assert cal['gaps']['suspend']['wraps'] == [0]
     assert cal['gaps']['wrap']['wraps'] == [1]
     result = tm.analyze_attribution(*tm.verify_archive(
         json.loads((root / 'm1_tm_attribution.json').read_text()),
         tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    assert result['event_lines'] == observed_event_lines(16)
     assert result['lines_agree'] == {'first': 16, 'terminal': 16}
     clock = result['clock']
     assert clock['initial_interval']['ranges'][0]['samples'] == 4
@@ -232,6 +249,7 @@ def test_attribution_archive_round_trip():
         loaded, tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
     result = tm.analyze_attribution(capture, before, events)
     assert result['jobs'] == 16
+    assert result['event_lines'] == observed_event_lines(16)
     assert len(result['cases']) == 12
     assert len(result['tiles']) == 16
     assert result['stats']['jobs'] == 32
