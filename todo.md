@@ -102,11 +102,19 @@ The first run at `67a90bd` emitted nothing because the keys were in the I/O
 dictionary. The 16 KiB growth matches the public report that the debug flag
 grows an H13 program by one page.
 
-- [ ] Summary-stats matrix: the option probe recovered
+- [ ] Compiler option matrix: the option probe recovered
   `enable-summary-performance-stats`/`EnableSummaryPerformanceStats` from
-  ANECompiler on macOS 15 and 26. Add `EnableSummaryPerformanceStats` to the
-  flags dictionary and run default / debug / summary / debug+summary. Record
-  for each: HWX size, section table, debug-section size and hash, decode errors.
+  ANECompiler on macOS 15 and 26. Test one flag set per compile against a
+  debug baseline: default; debug (`CompileANEProgramForDebugging=YES`,
+  `DebugMask=0x7fffffff`); debug with `DebugMask=0xffffffff`;
+  `EnableSummaryPerformanceStats`; debug + `EnableSummaryPerformanceStats`;
+  `DumpStatusDictionaryToFile`; `GenerateStaticPerfAnalytics`;
+  `GenerateAnalyticsBuffer`. The extra keys come from freedomtan's
+  `mil_to_hwx.cc` flags dictionary and the maderix option mapping (via
+  omarchy-mlx), both on other compiler versions. Defer
+  `PerfTracer1Config`/`PerfTracer2Config` until a valid config string is known.
+  Record per run: HWX size, section table, debug-section size and hash,
+  status-plist presence and `ModelMaxDramUsage`, decode errors.
 - [ ] Archive both HWX images (not just the section table) in the CI artifact
   so the debug payload can be parsed offline.
 - [ ] Parse `__DEBUG,__debug_info`: header, record count, record types,
