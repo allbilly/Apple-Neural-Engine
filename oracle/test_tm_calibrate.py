@@ -242,6 +242,33 @@ def test_physical_capture_across_long_shape_setup():
     assert cal['clock']['min_hz'] <= clock['min_hz'] <= clock['max_hz'] <= cal['clock']['max_hz']
 
 
+def test_phase_intervals_follow_drain_order():
+    ring = Ring()
+    ring.add_job(BASE_NS)
+    jobs = tm.parse_records(ring_text(ring.records))
+    phases = tm.phase_spans(jobs[0])
+    assert [(row['from_info'], row['to_info'], row['tick_span'])
+            for row in phases[0]] == [
+        (0x03400000, 0x01400003, 240), (0x01400003, 0x05400003, 720)]
+    assert [(row['from_info'], row['to_info'], row['tick_span'])
+            for row in phases[1]] == [
+        (0x03400000, 0x01400003, 240), (0x01400003, 0x03400003, 240),
+        (0x03400003, 0x05400000, 240), (0x05400000, 0x05400003, 240)]
+    assert tm.phase_distribution(jobs) == [
+        dict(line=0, from_info='0x01400003', to_info='0x05400003', count=1,
+             tick_min=720, tick_median=720, tick_max=720),
+        dict(line=0, from_info='0x03400000', to_info='0x01400003', count=1,
+             tick_min=240, tick_median=240, tick_max=240),
+        dict(line=1, from_info='0x01400003', to_info='0x03400003', count=1,
+             tick_min=240, tick_median=240, tick_max=240),
+        dict(line=1, from_info='0x03400000', to_info='0x01400003', count=1,
+             tick_min=240, tick_median=240, tick_max=240),
+        dict(line=1, from_info='0x03400003', to_info='0x05400000', count=1,
+             tick_min=240, tick_median=240, tick_max=240),
+        dict(line=1, from_info='0x05400000', to_info='0x05400003', count=1,
+             tick_min=240, tick_median=240, tick_max=240)]
+
+
 def test_attribution_archive_round_trip():
     archive = attribution_archive()
     loaded = json.loads(json.dumps(archive))
@@ -256,6 +283,26 @@ def test_attribution_archive_round_trip():
     assert result['clock']['min_hz'] < TICK_HZ < result['clock']['max_hz']
     assert result['lines_agree'] == {'first': 16, 'terminal': 16}
     assert all(row['ring']['spans'][0]['tick_span'] > 0 for row in result['tiles'])
+    assert all(phase['count'] == 16 for phase in result['phases'])
+    assert all(row['final_tick_span'] > 0 for row in result['tiles'])
+
+
+def test_physical_final_phase_cost_per_mib_cliffs_at_64():
+    root = Path(tm.__file__).parent
+    result = tm.analyze_attribution(*tm.verify_archive(
+        json.loads((root / 'm1_tm_attribution.json').read_text()),
+        tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    # The final drained interval carries the whole cost, and its cost per
+    # MiB stays flat to 64 MiB then rises above it.
+    for row in result['tiles']:
+        mib = row['padded_weight_bytes'] / 2**20
+        per_mib = row['final_tick_span'] / mib
+        if mib <= 8:
+            assert per_mib < 650
+        elif mib == 64:
+            assert 560 < per_mib < 600
+        else:
+            assert per_mib > 900
 
 
 def test_parse_records_accepts_pre_push_stale_event():

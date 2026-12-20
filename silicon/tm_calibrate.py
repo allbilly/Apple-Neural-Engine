@@ -66,6 +66,9 @@ OBSERVED_EVENT_LINE_SHAPE = {
     0: (0x03400000, 0x01400003, 0x05400003),
     1: (0x03400000, 0x01400003, 0x03400003, 0x05400000, 0x05400003),
 }
+FIRST_INFO = OBSERVED_EVENT_LINE_SHAPE[0][0]
+TERMINAL_INFO = OBSERVED_EVENT_LINE_SHAPE[0][-1]
+FINAL_PHASE_INFO = OBSERVED_EVENT_LINE_SHAPE[1][-2]
 
 
 def require(ok, message):
@@ -171,6 +174,42 @@ def event_line_distribution(jobs):
             counts = distribution[str(line)]
             counts[key] = counts.get(key, 0) + 1
     return distribution
+
+
+def phase_spans(job):
+    """Consecutive drained event intervals per line, in drain order.
+
+    These are recorded tick and host-time deltas only. No interval is
+    assigned DMA, compute, stall or other hardware semantics.
+    """
+    rows = {}
+    for line in (0, 1):
+        events = [event for event in job['events'] if event['line'] == line]
+        require(events and events[0]['info'] == FIRST_INFO and
+                events[-1]['info'] == TERMINAL_INFO, 'phase endpoint')
+        spans = []
+        for before, after in zip(events, events[1:]):
+            host_ns = after['ns'] - before['ns']
+            require(host_ns >= 0, 'negative phase span')
+            spans.append(dict(from_info=before['info'], to_info=after['info'],
+                              tick_span=(after['tick'] - before['tick']) & 0xffffffff,
+                              host_ns=host_ns))
+        rows[line] = spans
+    return rows
+
+
+def phase_distribution(jobs):
+    grouped = {}
+    for job in jobs:
+        for line, spans in phase_spans(job).items():
+            for span in spans:
+                key = (line, span['from_info'], span['to_info'])
+                grouped.setdefault(key, []).append(span['tick_span'])
+    return [
+        dict(line=line, from_info=f'{before:#010x}', to_info=f'{after:#010x}',
+             count=len(values), tick_min=min(values),
+             tick_median=median(values), tick_max=max(values))
+        for (line, before, after), values in sorted(grouped.items())]
 
 
 def parse_stats(text):
@@ -515,6 +554,11 @@ def analyze_attribution(capture, before_text, events_text):
         require(call['host_start_ns'] <= job['b_ns'] <= job['f_ns'] <= call['host_end_ns'],
                 'ring job outside host call')
         span = job_spans(f"job{job['id']}", job)
+        phases = phase_spans(job)
+        final = [phase for phase in phases[1]
+                 if phase['from_info'] == FINAL_PHASE_INFO and
+                 phase['to_info'] == TERMINAL_INFO]
+        require(len(final) == 1, 'final phase')
         profile = call['profile'][tile]
         plan_tile = case['plan']['tiles'][tile]
         rows.append(dict(runtime=case['runtime'], n=case['n'], k=case['k'],
@@ -523,6 +567,8 @@ def analyze_attribution(capture, before_text, events_text):
                          padded_weight_bytes=plan_tile['padded_weight_bytes'],
                          wait_ns=profile['wait_ns'],
                          blocking_ns=profile['blocking_ns'],
+                         final_tick_span=final[0]['tick_span'],
+                         final_host_ns=final[0]['host_ns'],
                          ring=span))
     stats_before, stats_after = (parse_stats(capture['stats_before']),
                                  parse_stats(capture['stats_after']))
@@ -555,6 +601,7 @@ def analyze_attribution(capture, before_text, events_text):
                 stats=dict(jobs=stats_after['jobs'] - stats_before['jobs'],
                            busy_ns=stats_after['busy_ns'] - stats_before['busy_ns']),
                 event_lines=event_line_distribution(jobs),
+                phases=phase_distribution(jobs),
                 cases=summaries, tiles=rows,
                 lines_agree=dict(
                     first=sum(row['ring']['lines_agree_first'] for row in rows),

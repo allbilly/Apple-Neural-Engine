@@ -343,6 +343,28 @@ undecoded: this observes drained records, not hardware issue order, event
 semantics or a DMA, compute or stall counter measurement. The analysis reports
 this literal distribution as `event_lines`; the physical archive test pins it.
 
+The analysis now also reports each consecutive drained interval
+(`phases`) and each tile's last line-1 interval as `final_tick_span`. In all
+three archives the interval from `0x05400000` to the terminal code carries
+over 99% of the first-to-terminal span. The earlier intervals stay in the
+tens of ticks: across the 16 attributed jobs, first-to-`0x01400003` had a
+median of 28 ticks, `0x01400003`-to-`0x03400003` 208 and
+`0x03400003`-to-`0x05400000` 0 (maximum 4). Cost per MiB of the final
+interval is flat below the cap and rises above it:
+
+| Tile MiB | Final interval, ticks per MiB |
+| ---: | ---: |
+| 4, 8 | 604–623 |
+| 64 | 573–590 |
+| 68 | 951–956 |
+| 72 | 1359–1369 |
+
+At 64 MiB the final interval is about 1.5 ms; a single 68 MiB tile takes
+about 2.7 ms and a single 72 MiB tile about 4.1 ms. This localizes the
+slowdown to the interval after `0x05400000` and shows it is strongly
+nonlinear in weight bytes above 64 MiB, consistent with the split
+measurements. It does not identify the hardware mechanism.
+
 ```sh
 .venv/bin/python -m silicon.tm_calibrate analyze-calibration silicon/m1_tm_calibration.json
 .venv/bin/python -m silicon.tm_calibrate analyze-attribution silicon/m1_tm_attribution.json
