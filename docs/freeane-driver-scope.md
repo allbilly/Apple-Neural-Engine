@@ -417,6 +417,17 @@ than capacity alone. These are host timings, not TM final-interval ticks, and
 the split configurations are separate prepared calls rather than a capped
 build.
 
+The equal-byte factorization capture
+([`silicon/m1_weight_factorization.json`](../silicon/m1_weight_factorization.json))
+adds two executed-geometry limits: K above 4096 is split into 4096-wide
+chunks (4096×8192 ran as two 32 MiB tiles), and N above 16384 is split into
+16384-column tiles (18432×2048 ran as 64+8 MiB). At 64 MiB the three
+factorizations took 2.36, 2.56 and 2.59 ms, a spread smaller than the
+within-shape min/max band, so geometry is not resolved there. At 72 MiB the
+single 72 MiB tile took 5.41 ms while the automatically split 64+8 MiB form
+took 3.62 ms, consistent with per-tile capacity but confounded by the runtime's
+own split. Equal logical bytes do not imply equal executed geometry.
+
 Hypotheses:
 
 - **H1 capacity threshold:** per-engine weight storage saturates at 64 MiB,

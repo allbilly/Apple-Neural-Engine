@@ -127,6 +127,9 @@ RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_weight_composition.json': dict(
         status='timing-data',
         note='T6 host-timed split composition and buffer reuse; no TM telemetry'),
+    'm1_weight_factorization.json': dict(
+        status='timing-data',
+        note='T6 host-timed equal-byte factorizations; runtime K/N tile limits'),
     'm1_sum_comparison.json': dict(status='timing-data', note='GGML CPU, projection and native ioctl'),
 }
 

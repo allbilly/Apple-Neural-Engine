@@ -1,0 +1,502 @@
+{
+  "schema": "freeane-m1-weight-factorization-v1",
+  "kernel": "7.1.13+",
+  "device": "apple,t8103",
+  "driver": {
+    "module_build_id": "46e9cc2b70e1c4949554e69d556865e735bd5482",
+    "profile_submit": "enabled",
+    "poll_sleep_us": 1,
+    "profile_events_parameter": false,
+    "ane_stats_attribute": false
+  },
+  "library": {
+    "path": "build/cliff-matched-uncapped.so",
+    "sha256": "8dd6ffa2666070217093626a9135b8e4e4342d12334879880f101d9dab54321e"
+  },
+  "repeats": 16,
+  "warmups": 2,
+  "groups": [
+    {
+      "MiB": 64,
+      "cases": [
+        {
+          "n": 8192,
+          "k": 4096,
+          "MiB": 64.0,
+          "tiles": 1,
+          "chunks": 1,
+          "tile_widths": [
+            8192
+          ],
+          "max_tile_MiB": 64.0,
+          "output_sha256": "35d4c16d73854b7feae27f9d9611e73730e67bbbe27259d42edceb46ba33217f",
+          "samples": [
+            {
+              "run_ns": 2340247,
+              "blocking_ns": 1568804,
+              "wait_ns": 1556511
+            },
+            {
+              "run_ns": 2379665,
+              "blocking_ns": 1572096,
+              "wait_ns": 1559178
+            },
+            {
+              "run_ns": 2628549,
+              "blocking_ns": 1731602,
+              "wait_ns": 1704059
+            },
+            {
+              "run_ns": 2794262,
+              "blocking_ns": 1963525,
+              "wait_ns": 1943066
+            },
+            {
+              "run_ns": 2155699,
+              "blocking_ns": 1636223,
+              "wait_ns": 1622431
+            },
+            {
+              "run_ns": 2396749,
+              "blocking_ns": 1598471,
+              "wait_ns": 1583971
+            },
+            {
+              "run_ns": 2378082,
+              "blocking_ns": 1590680,
+              "wait_ns": 1578388
+            },
+            {
+              "run_ns": 3206777,
+              "blocking_ns": 1847855,
+              "wait_ns": 1820187
+            },
+            {
+              "run_ns": 2079822,
+              "blocking_ns": 1573471,
+              "wait_ns": 1555678
+            },
+            {
+              "run_ns": 2100197,
+              "blocking_ns": 1628514,
+              "wait_ns": 1614639
+            },
+            {
+              "run_ns": 2052071,
+              "blocking_ns": 1603222,
+              "wait_ns": 1589388
+            },
+            {
+              "run_ns": 1988610,
+              "blocking_ns": 1562512,
+              "wait_ns": 1550804
+            },
+            {
+              "run_ns": 2013361,
+              "blocking_ns": 1612806,
+              "wait_ns": 1600347
+            },
+            {
+              "run_ns": 2451835,
+              "blocking_ns": 1863398,
+              "wait_ns": 1837272
+            },
+            {
+              "run_ns": 2450293,
+              "blocking_ns": 1955442,
+              "wait_ns": 1927692
+            },
+            {
+              "run_ns": 2022320,
+              "blocking_ns": 1578096,
+              "wait_ns": 1565596
+            }
+          ]
+        },
+        {
+          "n": 16384,
+          "k": 2048,
+          "MiB": 64.0,
+          "tiles": 1,
+          "chunks": 1,
+          "tile_widths": [
+            16384
+          ],
+          "max_tile_MiB": 64.0,
+          "output_sha256": "4acbe93e2e511f42ac848f5cf6809f45c1dbd66f7dbf5db0ee6125705e510f4f",
+          "samples": [
+            {
+              "run_ns": 2850681,
+              "blocking_ns": 1978859,
+              "wait_ns": 1960609
+            },
+            {
+              "run_ns": 2408666,
+              "blocking_ns": 1585513,
+              "wait_ns": 1570304
+            },
+            {
+              "run_ns": 2359998,
+              "blocking_ns": 1576346,
+              "wait_ns": 1562846
+            },
+            {
+              "run_ns": 3183943,
+              "blocking_ns": 1659974,
+              "wait_ns": 1641682
+            },
+            {
+              "run_ns": 3827549,
+              "blocking_ns": 1806937,
+              "wait_ns": 1781478
+            },
+            {
+              "run_ns": 2712969,
+              "blocking_ns": 1729642,
+              "wait_ns": 1699308
+            },
+            {
+              "run_ns": 2436542,
+              "blocking_ns": 1600639,
+              "wait_ns": 1582055
+            },
+            {
+              "run_ns": 2590923,
+              "blocking_ns": 1670932,
+              "wait_ns": 1655432
+            },
+            {
+              "run_ns": 2683134,
+              "blocking_ns": 1790978,
+              "wait_ns": 1769061
+            },
+            {
+              "run_ns": 2515795,
+              "blocking_ns": 1612639,
+              "wait_ns": 1587346
+            },
+            {
+              "run_ns": 2856890,
+              "blocking_ns": 2001860,
+              "wait_ns": 1982610
+            },
+            {
+              "run_ns": 2363498,
+              "blocking_ns": 1577846,
+              "wait_ns": 1564720
+            },
+            {
+              "run_ns": 2465918,
+              "blocking_ns": 1645890,
+              "wait_ns": 1633390
+            },
+            {
+              "run_ns": 2528129,
+              "blocking_ns": 1682016,
+              "wait_ns": 1667808
+            },
+            {
+              "run_ns": 2813555,
+              "blocking_ns": 1995444,
+              "wait_ns": 1981485
+            },
+            {
+              "run_ns": 2337914,
+              "blocking_ns": 1582263,
+              "wait_ns": 1567888
+            }
+          ]
+        },
+        {
+          "n": 4096,
+          "k": 8192,
+          "MiB": 64.0,
+          "tiles": 2,
+          "chunks": 2,
+          "tile_widths": [
+            4096,
+            4096
+          ],
+          "max_tile_MiB": 32.0,
+          "output_sha256": "f828632c85f4ee639cf53e20cb9d8aeb468c74e38cb01ba7247ca3848bda65eb",
+          "samples": [
+            {
+              "run_ns": 2680258,
+              "blocking_ns": 910615,
+              "wait_ns": 831446
+            },
+            {
+              "run_ns": 2579339,
+              "blocking_ns": 915114,
+              "wait_ns": 840029
+            },
+            {
+              "run_ns": 2606214,
+              "blocking_ns": 901573,
+              "wait_ns": 833987
+            },
+            {
+              "run_ns": 2598506,
+              "blocking_ns": 891197,
+              "wait_ns": 816445
+            },
+            {
+              "run_ns": 2572464,
+              "blocking_ns": 900781,
+              "wait_ns": 831696
+            },
+            {
+              "run_ns": 2508878,
+              "blocking_ns": 894948,
+              "wait_ns": 823445
+            },
+            {
+              "run_ns": 2860182,
+              "blocking_ns": 889114,
+              "wait_ns": 818487
+            },
+            {
+              "run_ns": 2542921,
+              "blocking_ns": 905322,
+              "wait_ns": 826195
+            },
+            {
+              "run_ns": 2464751,
+              "blocking_ns": 889573,
+              "wait_ns": 820195
+            },
+            {
+              "run_ns": 2670216,
+              "blocking_ns": 996159,
+              "wait_ns": 887114
+            },
+            {
+              "run_ns": 2874933,
+              "blocking_ns": 906489,
+              "wait_ns": 833987
+            },
+            {
+              "run_ns": 2397083,
+              "blocking_ns": 892364,
+              "wait_ns": 821445
+            },
+            {
+              "run_ns": 2306162,
+              "blocking_ns": 878614,
+              "wait_ns": 817695
+            },
+            {
+              "run_ns": 2302370,
+              "blocking_ns": 876905,
+              "wait_ns": 815778
+            },
+            {
+              "run_ns": 3161817,
+              "blocking_ns": 934323,
+              "wait_ns": 872238
+            },
+            {
+              "run_ns": 3696543,
+              "blocking_ns": 966450,
+              "wait_ns": 861404
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "MiB": 72,
+      "cases": [
+        {
+          "n": 9216,
+          "k": 4096,
+          "MiB": 72.0,
+          "tiles": 1,
+          "chunks": 1,
+          "tile_widths": [
+            9216
+          ],
+          "max_tile_MiB": 72.0,
+          "output_sha256": "014ee629ae1a20a9553a682ae1bd6ede2a22f65a2772c07d9d247526c9ba887e",
+          "samples": [
+            {
+              "run_ns": 5422645,
+              "blocking_ns": 4159185,
+              "wait_ns": 4144809
+            },
+            {
+              "run_ns": 5298557,
+              "blocking_ns": 3986804,
+              "wait_ns": 3966178
+            },
+            {
+              "run_ns": 5136468,
+              "blocking_ns": 4210645,
+              "wait_ns": 4192686
+            },
+            {
+              "run_ns": 5346809,
+              "blocking_ns": 4375150,
+              "wait_ns": 4358733
+            },
+            {
+              "run_ns": 5999915,
+              "blocking_ns": 4784957,
+              "wait_ns": 4768705
+            },
+            {
+              "run_ns": 5778907,
+              "blocking_ns": 4859875,
+              "wait_ns": 4841708
+            },
+            {
+              "run_ns": 5406520,
+              "blocking_ns": 4839917,
+              "wait_ns": 4823624
+            },
+            {
+              "run_ns": 5391644,
+              "blocking_ns": 4776415,
+              "wait_ns": 4751913
+            },
+            {
+              "run_ns": 5421312,
+              "blocking_ns": 4840292,
+              "wait_ns": 4813582
+            },
+            {
+              "run_ns": 5039007,
+              "blocking_ns": 4727746,
+              "wait_ns": 4713662
+            },
+            {
+              "run_ns": 5070507,
+              "blocking_ns": 4738038,
+              "wait_ns": 4725996
+            },
+            {
+              "run_ns": 5374560,
+              "blocking_ns": 4866750,
+              "wait_ns": 4847834
+            },
+            {
+              "run_ns": 6201963,
+              "blocking_ns": 4895252,
+              "wait_ns": 4880209
+            },
+            {
+              "run_ns": 5851576,
+              "blocking_ns": 4932086,
+              "wait_ns": 4909252
+            },
+            {
+              "run_ns": 5762323,
+              "blocking_ns": 4819958,
+              "wait_ns": 4803207
+            },
+            {
+              "run_ns": 5789700,
+              "blocking_ns": 4850792,
+              "wait_ns": 4833625
+            }
+          ]
+        },
+        {
+          "n": 18432,
+          "k": 2048,
+          "MiB": 72.0,
+          "tiles": 2,
+          "chunks": 1,
+          "tile_widths": [
+            16384,
+            2048
+          ],
+          "max_tile_MiB": 64.0,
+          "output_sha256": "55a2673ef62a3bfa545e35426efc3f01c7fae9910ed507650c98e67ee2938958",
+          "samples": [
+            {
+              "run_ns": 2843848,
+              "blocking_ns": 1711017,
+              "wait_ns": 1578388
+            },
+            {
+              "run_ns": 2786096,
+              "blocking_ns": 1680600,
+              "wait_ns": 1575470
+            },
+            {
+              "run_ns": 3587082,
+              "blocking_ns": 2115532,
+              "wait_ns": 2002611
+            },
+            {
+              "run_ns": 4956338,
+              "blocking_ns": 1838438,
+              "wait_ns": 1687767
+            },
+            {
+              "run_ns": 4694953,
+              "blocking_ns": 1853314,
+              "wait_ns": 1682058
+            },
+            {
+              "run_ns": 5753740,
+              "blocking_ns": 2679050,
+              "wait_ns": 2478252
+            },
+            {
+              "run_ns": 3721628,
+              "blocking_ns": 1785603,
+              "wait_ns": 1625765
+            },
+            {
+              "run_ns": 3684960,
+              "blocking_ns": 1707725,
+              "wait_ns": 1579888
+            },
+            {
+              "run_ns": 3675210,
+              "blocking_ns": 1779853,
+              "wait_ns": 1658015
+            },
+            {
+              "run_ns": 4721996,
+              "blocking_ns": 2429333,
+              "wait_ns": 2212076
+            },
+            {
+              "run_ns": 3610458,
+              "blocking_ns": 1739560,
+              "wait_ns": 1586555
+            },
+            {
+              "run_ns": 3109691,
+              "blocking_ns": 1799020,
+              "wait_ns": 1679392
+            },
+            {
+              "run_ns": 3102731,
+              "blocking_ns": 1854647,
+              "wait_ns": 1695808
+            },
+            {
+              "run_ns": 2901017,
+              "blocking_ns": 1702351,
+              "wait_ns": 1576221
+            },
+            {
+              "run_ns": 2859515,
+              "blocking_ns": 1694725,
+              "wait_ns": 1575555
+            },
+            {
+              "run_ns": 3619957,
+              "blocking_ns": 2148866,
+              "wait_ns": 2031237
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

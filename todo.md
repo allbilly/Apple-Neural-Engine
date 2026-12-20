@@ -112,7 +112,10 @@ whole softmax uses the GPT-2 table.
   E2 runs by editing `SWEEP_SHAPES`. Host-timed E4/E5 evidence is archived in
   `silicon/m1_weight_composition.json`: 64+8, 36+36 and 4×18 MiB splits took
   2.63–2.83 ms versus 4.50 ms for one 72 MiB call, and alternating two
-  identical buffers was 1.10× slower in all eight paired rounds. TM-based
+  identical buffers was 1.10× slower in all eight paired rounds.
+  `silicon/m1_weight_factorization.json` shows the runtime splits K > 4096 and
+  N > 16384, and that a 72 MiB single tile (5.41 ms) is slower than the
+  automatically split 64+8 MiB form (3.62 ms). TM-based
   holdouts and the remaining capture schedules still need the M1 runtime with
   root. Hardware-counter attribution stays blocked: no validated independent
   base-M1 DMA, compute or stall counter source exists. Resume it only with one.
