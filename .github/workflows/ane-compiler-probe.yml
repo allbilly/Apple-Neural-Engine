@@ -1,0 +1,34 @@
+name: ANE compiler option probe
+# Dispatch-only: dumps the stats-related option names ANECompiler carries so
+# the stats-descriptor key can be identified before any compile experiment.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - name: Dump stats-related ANECompiler strings
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          fw=/System/Library/PrivateFrameworks/ANECompiler.framework
+          defaults read "$fw/Resources/Info" CFBundleVersion 2>/dev/null || true
+          binary=$(ls "$fw/Versions/A/ANECompiler" "$fw/ANECompiler" 2>/dev/null | head -1 || true)
+          if [[ -z $binary ]]; then
+            binary=$(find "$fw" -type f -name 'ANECompiler*' | head -1)
+          fi
+          test -n "$binary" && test -f "$binary"
+          echo "binary: $binary"
+          shasum -a 256 "$binary"
+          strings -a "$binary" |
+            grep -iE 'summary|perfstats|statsmask|performance.?stat|stats.?buffer|statistics' |
+            sort -u | tee build/probe.txt
+          test -s build/probe.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ane-compiler-probe
+          path: build/probe.txt
