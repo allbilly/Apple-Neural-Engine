@@ -546,6 +546,16 @@ and analyzed as:
 .venv/bin/python -m silicon.tm_calibrate analyze-sweep sweep.json
 ```
 
+The privileged wrapper `silicon/t6_sweep.sh` loads the reviewed telemetry
+module, runs the capture and restores the baseline on exit. It also accepts
+shape overrides and the E3 density mode:
+
+```sh
+bash silicon/t6_sweep.sh
+bash silicon/t6_sweep.sh --shapes 10240x3072,10592x3072,10912x3072,11264x3072,12288x3072 --repeats 2
+bash silicon/t6_sweep.sh --density
+```
+
 The telemetry ring holds 256 records and is not cleared by reading it. One
 measured submission records 11 records (three markers and the literal event
 lines), so one module load holds at most 23 measured submissions. Warmups are

@@ -1089,12 +1089,28 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
                         {'before': before_text, 'events': events_text})
 
 
+def shape_argument(text):
+    """Parse a comma-separated list of NxK shapes for the sweep CLI."""
+    try:
+        shapes = tuple(tuple(int(field) for field in item.lower().split('x'))
+                       for item in text.split(','))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'invalid shape list {text!r}') from None
+    if not shapes or any(len(shape) != 2 or shape[0] <= 0 or shape[1] <= 0
+                         for shape in shapes):
+        raise argparse.ArgumentTypeError(f'invalid shape list {text!r}')
+    return shapes
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ('capture-calibration', 'capture-attribution', 'capture-sweep',
-                 'capture-density'):
+    for name in ('capture-calibration', 'capture-attribution', 'capture-density'):
         commands.add_parser(name)
+    sweep = commands.add_parser('capture-sweep')
+    sweep.add_argument('--shapes', type=shape_argument, default=SWEEP_SHAPES,
+                       help='comma-separated NxK list')
+    sweep.add_argument('--repeats', type=int, default=ATTRIBUTION_REPEATS)
     for name in ('analyze-calibration', 'analyze-attribution', 'analyze-sweep',
                  'analyze-density'):
         sub = commands.add_parser(name)
@@ -1105,7 +1121,8 @@ def main():
     elif args.command == 'capture-attribution':
         result = capture_attribution()
     elif args.command == 'capture-sweep':
-        result = capture_attribution(shapes=SWEEP_SHAPES, runtimes=SWEEP_RUNTIMES)
+        result = capture_attribution(shapes=args.shapes, repeats=args.repeats,
+                                     runtimes=SWEEP_RUNTIMES)
     elif args.command == 'capture-density':
         result = capture_attribution(shapes=E3_SHAPES, repeats=E3_REPEATS,
                                      runtimes=E3_RUNTIMES,

@@ -337,6 +337,14 @@ def test_sweep_analysis_uses_recorded_shapes():
         tm.analyze_attribution(capture, before, events)
 
 
+def test_shape_argument_parses_sweep_lists():
+    assert tm.shape_argument('10240x3072, 12288x3072') == (
+        (10240, 3072), (12288, 3072))
+    for bad in ('', '8192', '8192x0', 'x4096', '8192x4096,'):
+        with pytest.raises(tm.argparse.ArgumentTypeError):
+            tm.shape_argument(bad)
+
+
 def test_sweep_budget_fits_the_ring():
     submissions = tm.ATTRIBUTION_REPEATS * sum(
         tm.planned_submissions(label, n, k)

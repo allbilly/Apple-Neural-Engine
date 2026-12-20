@@ -1,12 +1,32 @@
 #!/usr/bin/env bash
-# Local Fairydust 7.1.13+ T6 fine-sweep capture (E1).
+# Local Fairydust 7.1.13+ T6 TM capture: fine sweep (E1) or input density (E3).
 # Run as the unprivileged device owner in an interactive terminal, on an idle host.
-# Loads the reviewed telemetry module, records the sweep, and restores the
+# Loads the reviewed telemetry module, records the experiment, and restores the
 # baseline module on exit. Nothing here reads TM while the power domain is off.
+#
+#   bash silicon/t6_sweep.sh
+#   bash silicon/t6_sweep.sh --shapes 10240x3072,10592x3072,... --repeats 2
+#   bash silicon/t6_sweep.sh --density
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 [[ $EUID != 0 && $(uname -r) == 7.1.13+ ]]
+density=0
+if [[ ${1:-} == --density ]]; then
+    density=1
+    shift
+fi
+if (( density )); then
+    cmd=capture-density
+    analyze=analyze-density
+    name=density
+    extra=()
+else
+    cmd=capture-sweep
+    analyze=analyze-sweep
+    name=sweep
+    extra=("$@")
+fi
 base="$HOME/ane_driver/ane.ko"
 trial="$PWD/build/t6-8626092/ane.ko"
 params=/sys/module/ane/parameters
@@ -80,10 +100,10 @@ load_trial() {
 
 load_trial
 sudo -n env PYTHONPATH="$PWD" "$py" -B -m silicon.tm_calibrate \
-    capture-sweep > "$out/sweep.json"
-[[ -s $out/sweep.json ]]
+    "$cmd" "${extra[@]}" > "$out/$name.json"
+[[ -s $out/$name.json ]]
 restore
 flock -u 9
-"$py" -B -m silicon.tm_calibrate analyze-sweep "$out/sweep.json" \
-    > "$out/sweep.analysis.json"
-echo "Fine sweep captured and validated in $out"
+"$py" -B -m silicon.tm_calibrate "$analyze" "$out/$name.json" \
+    > "$out/$name.analysis.json"
+echo "T6 $name captured and validated in $out"
