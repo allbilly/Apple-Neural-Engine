@@ -67,8 +67,8 @@ def ring_text(records):
     return '\n'.join(lines) + '\n'
 
 
-def tile(col, n, k):
-    return dict(col=col, inner=0, n=n, k=k, pitch_n=n, pitch_k=k, split=0,
+def tile(col, n, k, inner=0):
+    return dict(col=col, inner=inner, n=n, k=k, pitch_n=n, pitch_k=k, split=0,
                 padded_weight_bytes=n * k * 2, weight_buffer_bytes=n * k * 2)
 
 
@@ -335,6 +335,36 @@ def test_sweep_analysis_uses_recorded_shapes():
     # The strict attribution entry point still pins the original matrix.
     with pytest.raises(ValueError, match='capture identity'):
         tm.analyze_attribution(capture, before, events)
+
+
+@pytest.mark.parametrize('n, k, tiles', [
+    (4096, 8192, [(0, 0, 4096, 4096), (0, 4096, 4096, 4096)]),
+    (18432, 2048, [(0, 0, 16384, 2048), (16384, 0, 2048, 2048)]),
+])
+def test_validate_plan_accepts_runtime_splits(n, k, tiles):
+    plan = dict(n=n, k=k, tile_count=len(tiles),
+                chunks=len({inner for _, inner, _, _ in tiles}),
+                tiles=[tile(col, width, depth, inner)
+                       for col, inner, width, depth in tiles])
+    assert tm.validate_plan('matched-uncapped', plan, n, k) is plan
+
+
+def test_validate_plan_rejects_a_tile_gap():
+    plan = dict(n=4096, k=8192, tile_count=2, chunks=2,
+                tiles=[tile(0, 4096, 4096, 0), tile(0, 4096, 4096, 2048)])
+    with pytest.raises(ValueError, match='inner coverage'):
+        tm.validate_plan('matched-uncapped', plan, 4096, 8192)
+    overlap = dict(n=4096, k=4096, tile_count=2, chunks=1,
+                   tiles=[tile(0, 2048, 4096), tile(1024, 2048, 4096)])
+    with pytest.raises(ValueError, match='column coverage'):
+        tm.validate_plan('matched-uncapped', overlap, 4096, 4096)
+
+
+def test_planned_submissions_follow_runtime_limits():
+    assert tm.planned_submissions('matched-uncapped', 4096, 8192) == 2
+    assert tm.planned_submissions('matched-uncapped', 18432, 2048) == 2
+    assert tm.planned_submissions('capped', 11264, 3072) == 2
+    assert tm.planned_submissions('capped', 8704, 4096) == 2
 
 
 def test_shape_argument_parses_sweep_lists():

@@ -481,7 +481,8 @@ the knee in weight bytes is K-independent; a shifted knee points to geometry
 
 Ring budget: one module load records at most 23 measured submissions. On the
 uncapped runtime the K = 4096 list above at two repeats is 14 and fits, the
-K = 3072 list is 10, E2 is 10, E3 is 16 and E5 is 16. A fully interleaved
+K = 3072 list is 10, E2 is 14 (two of its shapes are split by the runtime),
+E3 is 16 and E5 is 16. A fully interleaved
 E1 schedule (64 MiB alternating with every other shape, two repeats) is 24
 and must be split across two module loads; E4 at 16 repeats per mode is 32
 and needs the same treatment. The current capture runs shapes sequentially,

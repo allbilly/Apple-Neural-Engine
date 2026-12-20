@@ -382,27 +382,40 @@ def cap_width(k):
 def validate_plan(label, plan, n, k):
     tiles = plan['tiles']
     require((plan['n'], plan['k']) == (n, k) and
-            plan['tile_count'] == len(tiles) and plan['chunks'] == 1 and
-            0 < len(tiles) <= 2, f'{label}: unexpected plan')
-    require(all(t['split'] == 0 and 0 <= t['col'] < n and t['inner'] == 0 and
-                t['n'] > 0 and t['k'] == k and t['pitch_n'] >= t['n'] and
-                t['pitch_k'] >= k and t['pitch_n'] % 32 == t['pitch_k'] % 32 == 0 and
+            plan['tile_count'] == len(tiles) and plan['chunks'] >= 1 and
+            0 < len(tiles), f'{label}: unexpected plan')
+    require(all(t['split'] == 0 and 0 <= t['col'] <= n - t['n'] and
+                0 <= t['inner'] <= k - t['k'] and
+                t['n'] > 0 and t['k'] > 0 and t['pitch_n'] >= t['n'] and
+                t['pitch_k'] >= t['k'] and
+                t['pitch_n'] % 32 == t['pitch_k'] % 32 == 0 and
                 t['padded_weight_bytes'] == t['pitch_n'] * t['pitch_k'] * 2 and
                 t['weight_buffer_bytes'] == t['padded_weight_bytes']
                 for t in tiles), f'{label}: invalid tile metadata')
-    require(sum(t['n'] for t in tiles) == n and
-            [t['col'] for t in tiles] == [0, tiles[0]['n']][:len(tiles)],
+    # Tiles partition the N x K rectangle whether the runtime split on N or K:
+    # each inner chunk's columns tile [0, N), and the chunks tile [0, K).
+    require(sum(t['n'] * t['k'] for t in tiles) == n * k,
             f'{label}: tile coverage')
+    covered = 0
+    for inner in sorted({t['inner'] for t in tiles}):
+        require(inner == covered, f'{label}: inner coverage')
+        group = sorted((t for t in tiles if t['inner'] == inner),
+                       key=lambda t: t['col'])
+        widths = {t['k'] for t in group}
+        require(len(widths) == 1 and group[0]['col'] == 0 and
+                all(b['col'] == a['col'] + a['n'] for a, b in zip(group, group[1:])) and
+                group[-1]['col'] + group[-1]['n'] == n,
+                f'{label}: column coverage')
+        covered += widths.pop()
+    require(covered == k, f'{label}: inner coverage')
     if label == 'capped':
-        width = min(n, cap_width(k))
-        expected = [(n, k)] if n <= width else [(width, k), (n - width, k)]
-        require([(t['n'], t['k']) for t in tiles] == expected and
-                max(t['padded_weight_bytes'] for t in tiles) <= 64 * 2**20,
-                'capped tile plan')
-    else:
-        require(plan['tile_count'] == 1 and
-                tiles[0]['padded_weight_bytes'] == 2 * n * k,
-                'uncapped tile plan')
+        require(max(t['padded_weight_bytes'] for t in tiles) <= 64 * 2**20,
+                'capped tile exceeds limit')
+        if k <= 4096:
+            width = min(n, cap_width(k))
+            expected = [(n, k)] if n <= width else [(width, k), (n - width, k)]
+            require([(t['n'], t['k']) for t in tiles] == expected,
+                    'capped tile plan')
     return plan
 
 
@@ -976,11 +989,18 @@ def input_vectors(weights, x, expected, mode):
 
 
 def planned_submissions(label, n, k):
-    """Upper bound on submissions for one prepared call of this runtime."""
-    if label != 'capped':
-        return 1
-    width = cap_width(k)
-    return (n + width - 1) // width
+    """Upper bound on submissions for one prepared call of this runtime.
+
+    The runtime splits K into 4096-wide chunks and N into tiles of at most
+    16384 columns (uncapped) or the 64 MiB byte cap (capped).
+    """
+    total, inner = 0, 0
+    while inner < k:
+        width = min(4096, k - inner)
+        step = cap_width(width) if label == 'capped' else 16384
+        total += (n + step - 1) // step
+        inner += width
+    return total
 
 
 def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
