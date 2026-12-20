@@ -10,7 +10,7 @@ physical M1 submissions, **4,159,344** raw FP16 output words, dual fills
 (`~/ane_driver` `92f1005`). Hardware acquisition for Batches B–D is complete.
 **Numerical replay:** all captured Batch B–D outputs and the 1,500 Whisper
 small normalization rows match. See [replay methods and limits](docs/freeane.md#native-h13-replay-after-physical-capture).
-Next: approved T6 module deployment and calibration. Keep GGML reductions on CPU.
+Next: validate T6 clock continuity and event meaning. Keep GGML reductions on CPU.
 
 ## Scope and rules
 
@@ -38,7 +38,7 @@ Next: approved T6 module deployment and calibration. Keep GGML reductions on CPU
 | T3 | Which reduction arithmetic generalizes? | ✅ Captured schedules exact | Two measured 32-lane trees, octet tails and separate patch merges. |
 | T4 | How do standalone and fused activations differ? | ✅ Bit-exact RTL | All six ops and both controls pass; fused equals `A(M(x))`. |
 | T5 | How do RMSNorm, LayerNorm, and softmax round? | ✅ Captured graphs exact | Fused gain calibration, graph-specific reciprocals and input-only Whisper small. |
-| T6 | Which internal events explain the bandwidth drop above 64 MiB? | Driver built, deployment pending | FreeANE caps weight tiles; the hardware cause remains unknown. |
+| T6 | Which internal events explain the bandwidth drop above 64 MiB? | Physical TM trial passed | 24 MHz fits both lines; DMA and stall attribution remains open. |
 
 ## Oracle batches
 
@@ -50,9 +50,9 @@ Next: approved T6 module deployment and calibration. Keep GGML reductions on CPU
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
 | E · T6 internal timing | Evidence pending | Calibrate event timestamps and validate counter sources before collecting new timings. |
 
-Current archive coverage (`silicon/oracle_rtl_coverage.py`): **53 total** —
+Current archive coverage (`silicon/oracle_rtl_coverage.py`): **54 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
-**1** prefill layout diagnostic and **5** timing. Includes calibration data.
+**1** prefill layout diagnostic and **6** timing. Includes calibration data.
 Tiny and base Whisper replay starts at normalized scratch; small also
 reconstructs the normalized tensor from residual inputs.
 
@@ -95,9 +95,10 @@ whole softmax uses the GPT-2 table.
   MMIO ordering and completion decisions against `92f1005`.
 - [x] **T6 · Driver:** `~/ane_driver` `8626092` adds opt-in per-device records
   with loss counts and Coreglass statistics. [Trial procedure](docs/freeane-driver-scope.md#coreglass-integration-and-bounded-trial).
-- [ ] **T6 · Calibration:** after approved module replacement, compare profiling
-  on/off overhead and outputs. Establish tick units, wrap behavior and event
-  meaning across idle gaps. Reject incomplete traces and ambiguous wraps.
+- [x] **T6 · First physical trial:** [30 submissions, 165 records, no overwrites](docs/freeane-driver-scope.md#first-physical-tm-trial).
+  Both lines support 24 MHz. Baseline restored.
+- [ ] **T6 · Calibration:** validate wrap and suspend behavior, event meaning
+  and recording overhead with repeated interleaved trials.
 - [ ] **T6 · Attribution:** validate independent DMA traffic, compute activity
   and stall counters before attributing the slowdown to a hardware mechanism.
   Compare matched runs with actual tile sizes recorded; avoid repeating wall-time-only sweeps.

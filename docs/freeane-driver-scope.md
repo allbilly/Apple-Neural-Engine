@@ -234,9 +234,34 @@ attempts to restore `92f1005` on exit, without forced unload. An active
 client, wedged device or expired authorization may prevent rollback;
 verify the reported build ID before further hardware work. The module
 swap requires an idle device and can interrupt other clients. The script
-leaves raw files under `build/t6-trial.*`. Only the baseline workload,
-preflight and offline importer have run here; the privileged path awaits
-interactive authentication.
+leaves raw files under `build/t6-trial.*`.
+
+### First physical TM trial
+
+The operator ran the trial successfully and restored `92f1005` (verified
+via the loaded build ID). [Archived files](../silicon/m1_tm_trial.json)
+from `t6-trial.57RCUbVb` replay with `python3 -m silicon.tm_trial`.
+Both phases ran 15 checked submissions with host statistics enabled.
+The ten non-warmup blocking samples per phase had pooled medians of
+53.62 µs with raw events disabled and 52.46 µs enabled. Two short,
+sequential runs cannot resolve recording overhead. The 11.017 ms counter
+is cumulative across both phases; the enabled phase added 7.883 ms.
+
+All 165 records survived (45 host markers and 120 events). Both lines
+agree on the ticks of `0x03400000` and `0x05400003` on all 15 jobs.
+Bracket each event between host push and drain, then intersect pairwise
+rate bounds for both event types on both lines. Assuming a continuous
+clock and no hidden wraps (the replay uses a conservative 10 GHz
+hypothesis ceiling, with intervals below 17 ms), the range is
+23.998642–24.001761 MHz. A 24 MHz clock implies 41.67 ns/tick and a
+178.96 s 32-bit wrap period. No wrap or suspend transition was observed.
+
+At 24 MHz, jobs 2 and 4 span 32.21 and 32.88 µs between these two events
+while their host push-to-finish windows span 4,122.82 and 3,097.54 µs.
+The discrepancy is outside the measured event interval. Its cause is
+unresolved. Coreglass's 20.6% describes host windows in this short run.
+Neither the event codes nor this fraction identify DMA utilization,
+bank conflicts or the cause of the large-weight slowdown.
 
 ## Earlier prototype
 

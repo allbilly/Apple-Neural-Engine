@@ -10,7 +10,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def parse(text, since=0, *, summary=None):
+def parse(text, since=0, *, summary=None, first_events=None):
     lines = text.splitlines()
     header = re.fullmatch(r'# overwritten=(\d+) head=(\d+)', lines[0] if lines else '')
     require(header and len(lines) >= 3 and
@@ -36,7 +36,7 @@ def parse(text, since=0, *, summary=None):
             require(active is None and job == len(jobs)+first_id and job > 0, 'submission order')
             active = (job, nid, tasks)
             begin = ns
-            push, ends = None, {}
+            push, ends, first = None, {}, {}
         require(active == (job, nid, tasks), 'identity')
         if kind in ('B', 'P', 'F'):
             require(line == -1 and not info and not tick, 'marker')
@@ -45,11 +45,17 @@ def parse(text, since=0, *, summary=None):
             push = ns
         elif kind == 'E':
             require(push is not None and line in (0, 1), 'event order')
+            if first_events is not None and info == (0x03000000 | nid << 16):
+                require(line not in first and line not in ends, 'unexpected first event')
+                first[line] = (push, ns, tick)
             if info == (0x05000000 | nid << 16 | (tasks-1)):
                 require(line not in ends, 'duplicate terminal')
                 ends[line] = (push, ns, tick)
         elif kind == 'F':
             require(len(ends) == 2, 'missing terminal')
+            if first_events is not None:
+                require(len(first) == 2, 'missing first event')
+                first_events.append(first)
             if summary is not None:
                 summary.append((job, begin, push, ns, tasks, rc))
             jobs.append(ends)
@@ -71,7 +77,7 @@ def coreglass(text, since=0):
 
 
 def bounds(jobs, line, max_hz):
-    """Assume terminal happened between push and drain. Reject ambiguous wraps."""
+    """Assume the event happened between push and drain. Reject ambiguous wraps."""
     require(len(jobs) >= 3 and line in (0, 1) and max_hz > 0, 'calibration inputs')
     low, high, wraps = 0., float(max_hz), 0
     elapsed = [0]

@@ -112,7 +112,8 @@ for name in ('nonzero', 'swaps', 'distinct', 'precision', 'multiple', 'multiple_
 RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_prefill_scratch.npz': dict(status='diagnostic', note='prefill scratch visibility only (Q/V exposed)'),
     'm1_latency.csv': dict(status='timing-data', note='T6 wall-clock sweep; internal telemetry blocked'),
-    'm1_driver_timing.csv': dict(status='timing-data', note='T6 driver drain signatures; internal telemetry blocked'),
+    'm1_driver_timing.csv': dict(status='timing-data', note='T6 driver drain signatures'),
+    'm1_tm_trial.json': dict(status='timing-data', note='T6 physical TM timestamps and Coreglass counters'),
     'm1_weight_split_1.json': dict(status='timing-data', note='T6 weight split measurements'),
     'm1_weight_split_2.json': dict(status='timing-data', note='T6 weight split measurements'),
     'm1_sum_comparison.json': dict(status='timing-data', note='GGML CPU, projection and native ioctl'),

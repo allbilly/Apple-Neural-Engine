@@ -3411,9 +3411,9 @@ Runs all nine bit-exact base-M1 Verilator targets (`test-pe-square`,
   reset recovery, and `4,096/4,096` oracle words across `1,417` seeded
   input bubbles with garbage payloads.
 - [`silicon/oracle_rtl_coverage.py`](../silicon/oracle_rtl_coverage.py) —
-  audits all `53` local M1 archives: `47` archives
+  audits all `54` local M1 archives: `47` archives
   (`8,867,690` counted hardware words) verified bit-exact in their RTL
-  scopes, one prefill scratch diagnostic and five timing files.
+  scopes, one prefill scratch diagnostic and six timing files.
 
 #### Native H13 replay after physical capture
 

@@ -1,5 +1,16 @@
 import pytest
 from silicon.tm_timeline import bounds, coreglass, parse
+from silicon.tm_trial import audit
+
+
+def test_physical_tm_trial():
+    result = audit()
+    lo, hi = result['clock_hz']
+    assert 23_998_000 < lo < 24_000_000 < hi < 24_002_000
+    assert result['on']['busy_ns'] == 7882861
+    assert result['off']['busy_ns'] == 3134084
+    assert [i for i, ns in enumerate(result['host_ns']) if ns > 1_000_000] == [1, 3]
+    assert max(result['event_ticks'][:12]) < 800 < min(result['event_ticks'][12:])
 
 
 def snapshot():
