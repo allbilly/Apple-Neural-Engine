@@ -13,7 +13,7 @@ From the repository root on the running Asahi host:
 ```sh
 uname -r
 tr '\0' '\n' </proc/device-tree/compatible
-python3 -m silicon.timing_audit
+.venv/bin/python -m silicon.timing_audit
 ```
 
 Confirm `apple,t8103`. Save the kernel release and JSON. `host` describes
@@ -21,9 +21,7 @@ this machine; `archived` and `proposed` are historical data and experiment
 design. The command submits no jobs.
 
 - Inspect `host.perf_sources`, `host.driver_profile` and `host.tracefs`.
-  The [previous audit](docs/freeane.md#internal-timing-evidence-and-experiment-design)
-  could not read tracefs. `PermissionError` leaves event availability unknown.
-  Ask an authorized operator to inspect `/sys/kernel/tracing/available_events`.
+  On `PermissionError`, use the operator export below.
   If missing, have them verify the tracefs mount and kernel tracing support.
 - For each candidate, inspect `events/<system>/<event>/format` under tracefs
   or the PMU's `events/` and `format/` in `/sys/bus/event_source/devices/`.
@@ -61,7 +59,7 @@ No ANE counter event was present. DMA allocation, mapping and synchronization,
 DRM scheduling and devfreq events cannot attribute ANE bytes or stall cycles
 to a submission. Direct counter collection requires driver instrumentation.
 
-The 7.1.13+ rollback module below is incompatible with 7.3.9.
+The historical 7.1.13+ rollback module (`92f1005`) is incompatible with 7.3.9.
 Preserve the current build and settings on this host; never load the old
 module here or assume the historical profiling settings apply.
 
@@ -71,10 +69,11 @@ module here or assume the historical profiling settings apply.
 establishes safe register access and predicts the readings.** Do not probe
 unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
 
-1. Preserve the Fairydust `7.1.13+` rollback module at `92f1005`, build ID
-   `46e9cc2b70e1c4949554e69d556865e735bd5482`. Keep a separate trial build.
-   Leave `/lib/modules/7.1.13+/extra/ane/ane.ko` untouched. Obtain explicit
-   approval before replacing the running module or installing a validated build.
+1. Record `uname -r`, the loaded module build ID, installed module path
+   (`modinfo -n ane`), hash and parameters, including privileged settings.
+   Verify the rollback image matches the running build. Stop on mismatch.
+   Keep the installed image untouched and build the trial separately for
+   that kernel. Obtain explicit approval before loading or installing it.
 2. Extend the [TM recorder](https://github.com/allbilly/ane_driver/blob/8626092926cd4cb27fffcf9e8641b730006d4b13/README.md#raw-task-manager-events)
    with opt-in snapshots keyed by submission ID inside the verified powered
    window. Mock registers first. Require unchanged MMIO order when disabled,
@@ -82,7 +81,8 @@ unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
 3. Review trial hashes, kernel compatibility and rollback before loading.
    On an idle device, preserve power settings, use the exclusive `~/ane.lock`
    and restore settings and the baseline on exit, including failures. Verify
-   the loaded build ID, `profile_submit=Y` and `poll_sleep_us=1` afterward.
+   the restored build ID and every recorded parameter against the preflight
+   snapshot. On the audited 7.3.9 host `profile_submit` started disabled.
 
 **Do not use [t6_sweep.sh](silicon/t6_sweep.sh) as a counter collector.**
 It swaps in the pinned TM-only `8626092` trial. A new collector needs its
@@ -110,6 +110,11 @@ is a comparison point. Reject any compute proxy that fails scaling controls.
 | DMA overlap | Transfer bytes and synchronized DMA and compute busy intervals |
 | Banking | Verified pitch and bank mapping plus conflict cycles |
 | Tile stalls | Verified tile boundaries, ready/start/end times and a stall reason or dependency trace |
+
+Before extending the driver, specify which row the proposed data can test.
+The ten H13 descriptors alone give no synchronized busy intervals, verified
+bank-conflict event or tile dependency trace. Without that evidence, report
+only the measured quantities and keep the mechanism open.
 
 ## 4. Run Batch E
 
