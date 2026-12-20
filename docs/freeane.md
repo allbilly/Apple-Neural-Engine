@@ -1091,6 +1091,17 @@ Both `ipsw`-extracted compiler images show `DumpStatusDictionaryToFile`,
 The sampled context contains `h13g` as a target, with no options-plist
 schema, valid tracer configuration or stats-mask key identified.
 
+The [follow-up run at `e526102`](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50631917033)
+passed on both runners. All three ZIPs matched GitHub's SHA-256 digests;
+offline recomputation reproduced `drift.json` and `drift-wide.json` exactly.
+The axis-2 sum on `[1,128,16,16]` decoded to three tasks on both versions.
+Compared with the one-task sum, debug mode grew from 15 to 19 records
+(1,712 → 1,760 bytes) on macOS 15 and from 16 to 22 (2,096 → 2,176 bytes)
+on macOS 26. Each task adds `5, 802(index)` and, on macOS 26, `814(0)`.
+The observed indices are 0, 1, 2. This supports a task-index interpretation
+of `802`; the meaning of `814` remains unknown. Both runners also built the
+IOReport sampler and exported the 72 MiB Core ML model without loading it.
+
 #### H13 compiler probe audit
 
 ```sh

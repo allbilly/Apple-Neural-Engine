@@ -119,9 +119,10 @@ grows an H13 program by one page.
   No `h13g` options plist or stats-mask key appeared in the sampled context.
 - [x] [Compare macOS 15 and 26](docs/freeane.md#h13-debug-records):
   15 → 16 records, 41 → 50 flags, additional `0x814` value zero.
-- [ ] Next push: verify the additional axis-2 reduction in `drift-wide.json`
-  (three reference tasks; check actual counts) and the IOReport build and
-  Core ML export smoke test. These do not execute an ANE workload.
+- [x] At `e526102` both runners decoded three tasks for the axis-2 reduction
+  and passed the IOReport build and Core ML export checks. The debug records
+  include `0x802` values 0, 1, 2. Physical execution remains in
+  [macos-run.md](macos-run.md).
 
 Public workflow artifacts can be fetched without a token through
 `https://nightly.link/allbilly/Apple-Neural-Engine/actions/artifacts/<id>.zip`;
