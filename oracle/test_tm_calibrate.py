@@ -411,14 +411,13 @@ def perf_dump(samples, capacity, head, lost):
                      f"mask {chex(sample['mask'])} status {chex(sample['status'])}")
         for index, name in enumerate(PERF_NAMES):
             if sample['mask'] >> index & 1:
-                lines.append(f"d{index} {name} " +
-                             ' '.join(f'{v:x}' for v in sample['values'][name]))
+                lines.append(f"d{index} {name} {sample['values'][name]:x}")
     return '\n'.join(lines) + '\n'
 
 
 def tile_dump(result):
     samples = [dict(seq=i, id=tile['ring']['id'], ns=tile['finish_ns'], mask=0x3ff,
-                    status=0, values={name: (d + 1,) * 16
+                    status=0, values={name: d + 1
                                       for d, name in enumerate(PERF_NAMES)})
                for i, tile in enumerate(result['tiles'])]
     return perf_dump(samples, len(samples), len(samples), 0)
@@ -430,24 +429,15 @@ def test_perf_dump_round_trip():
     parsed = tm.parse_perf_dump(tile_dump(result))
     assert parsed['head'] == parsed['captured'] == len(result['tiles'])
     assert parsed['lost'] == 0 and len(parsed['samples']) == len(result['tiles'])
-    assert parsed['samples'][3]['raw'] == {name: 16 * (d + 1)
+    assert parsed['samples'][3]['raw'] == {name: d + 1
                                           for d, name in enumerate(PERF_NAMES)}
-    assert parsed['samples'][3]['instances'][PERF_NAMES[0]] == (1,) * 16
     joined = tm.join_telemetry(result, parsed | {'events_sha256': result['events_sha256']})
     assert [row['telemetry']['raw'] for row in joined] == \
         [sample['raw'] for sample in parsed['samples']]
-    # A read-to-clear pattern survives parsing as one value plus zeros.
-    dump = tile_dump(result).replace(
-        'd0 ANE_NE_NOMINAL_CYCLES ' + ' '.join(['1'] * 16),
-        'd0 ANE_NE_NOMINAL_CYCLES 1 ' + ' '.join(['0'] * 15))
-    sample = tm.parse_perf_dump(dump)['samples'][0]
-    assert sample['instances'][PERF_NAMES[0]][0] == 1
-    assert sample['instances'][PERF_NAMES[0]][1:] == (0,) * 15
-    assert sample['raw'][PERF_NAMES[0]] == 1
 
 
 def test_perf_dump_later_ring_window():
-    values = {name: (7,) * 16 for name in PERF_NAMES[:2]}
+    values = {name: 7 for name in PERF_NAMES[:2]}
     samples = [dict(seq=1, id=5, ns=10, mask=0x3, status=3, values=values),
                dict(seq=2, id=6, ns=20, mask=0x3, status=0, values=values)]
     parsed = tm.parse_perf_dump(perf_dump(samples, 2, 3, 1))
@@ -466,7 +456,7 @@ def test_perf_dump_rejects():
            good.replace('status 0\n', 'status 0x4\n', 1),
            good.replace('d0 ANE_NE_NOMINAL_CYCLES', 'd10 ANE_NE_NOMINAL_CYCLES', 1),
            good.replace('d0 ANE_NE_NOMINAL_CYCLES', 'd0 ANE_DMA_READ_BYTES', 1),
-           good.replace(' 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1', ' 1 1 1', 1),
+           good.replace('d0 ANE_NE_NOMINAL_CYCLES 1', 'd0 ANE_NE_NOMINAL_CYCLES 1 2', 1),
            good.replace('sample 1 id', 'sample 0 id', 1),
            good.replace('id 2 ns', 'id 1 ns', 1)]
     for dump in bad:

@@ -352,13 +352,14 @@ the sole `ANEH13_PerfCtrConfig` entry: `0x190c000 ← 0x00000fff00000fff`
 which the M1 branch does not select: `[+0x372c]` is 2 there. The 8-byte
 constant at `+0x3718` packs the config-entry count (low word, 1) and the
 descriptor count (high word, 10); the high word is also the Read loop bound
-at `+0x371c`. The instance count `[+0x3720]` is 16, and the descriptor read adds
-`descriptor.stride × instance`; all M1 strides are zero, so the same register
-is read 16 times and summed. With no intervening work, a stable persistent
-value `v` would sum to `16v`; a read-to-clear value would sum to `v`.
-The macOS calibration measures the client-visible unit. Without an independent
-raw unit and a verified path from that sum to the client, it cannot distinguish
-these behaviors. The control-field meanings remain undecoded.
+at `+0x371c`. The conditional instance-sum path uses the instance count
+`[+0x3720]` (16) and each entry's stride at `+0x34`; it is selected only when
+bit 0 of entry bytes `+0x31` and `+0x32` is set. All three bytes are zero in
+every M1 table entry, so the M1 branch reads each descriptor once through the
+plain 64-bit read at `0x92bbd8c`, not the high-word-agreement helper at
+`0x92bbd9c`. The macOS calibration measures the client-visible unit. Without an
+independent raw unit and a verified path from that read to the client, it
+cannot establish reset behavior. The control-field meanings remain undecoded.
 
 No power, clock or firmware-handshake call occurs in Start, Stop or Read:
 every gate is a cached software byte. Besides `0x372d` these include
@@ -446,19 +447,21 @@ would need an offline-validated prediction before a powered TM read.
 
 Static facts from the 25G83 segments (no device access): Apple's `Start`
 writes the sole config entry `0x190c000 ← 0x00000fff00000fff`, `Stop` writes
-`0x0000000000000fff`, and `Read` sums each descriptor over sixteen
-zero-stride instances using the high-word-agreement helper. All counter I/O
-goes through `[[device + 0xe0e0] + 8]` plus a table offset. The descriptor
-registers are `0x190c000`–`0x190c048` in table order (nominal, throttle,
-compute, input stall, output stall, kernel stall, L2 throttle, DMA read/write,
-DMA read, DPE energy).
+`0x0000000000000fff`, and `Read` performs one plain 64-bit read per descriptor
+on the static M1 path (entry flags `+0x31`/`+0x32` are zero; the
+sixteen-instance sum needs them set). All counter I/O goes through
+`[[device + 0xe0e0] + 8]` plus a table offset. The descriptor registers are
+`0x190c080`–`0x190c0c8` in table order (nominal, throttle, compute, input
+stall, output stall, kernel stall, L2 throttle, DMA read/write, DMA read, DPE
+energy); `0x190c000` is the config register.
 
 The Linux comparison is decisive for now:
 
 - **Not mapped.** The Asahi driver's `engine` mapping is `0x24000` bytes
-  (`0x26bc04000`–`0x26bc28000`). `0x190c000` lies outside it and outside every
-  other mapped ANE resource. Accessing it through `ane->engine` would be
-  out-of-bounds MMIO.
+  (`0x26bc04000`–`0x26bc28000`). The config register `0x190c000` and the
+  descriptor registers `0x190c080`–`0x190c0c8` lie outside it and outside
+  every other mapped ANE resource. Accessing them through `ane->engine`
+  would be out-of-bounds MMIO.
 - **No verified power equivalent.** Apple calls `Start` from
   `EnableANEClocksAndPower` after `EnableSubblocksClocksAndPower`. Linux
   resume only remaps TTBR, clears DART faults and enables TM; genpd handles
@@ -467,11 +470,10 @@ The Linux comparison is decisive for now:
   no ready protocol, so Apple's cached firmware-readiness guards have no
   verified Linux equivalent.
 
-Predictions for a future approved capture: for a persistent counter, sixteen
-instance reads return equal values and a second read returns the same sum;
-for a read-to-clear counter, one read returns `v` followed by fifteen zeros
-and a second read returns zero. A known 64 MiB FP16 projection should move
-DMA read bytes by at least the weight bytes if weights stream per submission,
+Predictions for a future approved capture: with no intervening work, two
+snapshots return equal values for a persistent counter and zero for the
+second if it clears on read. A known 64 MiB FP16 projection should move DMA
+read bytes by at least the weight bytes if weights stream per submission,
 and an idle control should not. These predictions are recorded, not tested.
 
 Access remains forbidden while the counter block is unmapped or any power,
@@ -963,8 +965,8 @@ busy intervals or dependency traces for those claims.
 Minimal closing experiment if the counters behave ideally: one module load,
 per-tile bracketed reads joined to TM events, alternating B, W, S, C and F
 with bit-exact outputs, both IRQ lines and zero loss. First establish
-semantics with two reads and no intervening work (16v persistent versus 0
-after clearing; two zeros are inconclusive) and two known byte sizes for the
+semantics with two reads and no intervening work (equal values if persistent,
+zero on the second if clearing; two zeros are inconclusive) and two known byte sizes for the
 DMA unit. Then: if the DMA excess appears at W and vanishes on S, T6 closes as
 per-tile above-64-MiB weight re-fetch in the memory path. H1 versus H4 (both
 can re-fetch), DRAM versus L2, the exact stall reason and generality beyond

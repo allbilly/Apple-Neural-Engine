@@ -21,9 +21,9 @@ callers. Work offline; no register probes.
    A runtime-PM reference alone does not prove the counter block is live.
 3. Document each proposed register's purpose, width, side effects and reset
    behavior. Predict raw deltas for a known workload and an idle control.
-   Resolve how the 16 zero-stride reads reach the client. A stable raw value
-   `v` would sum to `16v`; clearing on the first read would yield `v`.
-   The macOS 64-byte client unit alone cannot distinguish those cases.
+   Resolve reset semantics with two snapshots and no intervening work: equal
+   values indicate a persistent counter, a zero second value clearing. The
+   macOS 64-byte client unit alone cannot establish either.
 4. Give the [driver reviewer](asahi-run.md#2-if-the-driver-needs-instrumentation)
    the evidence, proposed sequence, predictions and conditions that forbid
    access. If a prerequisite has no verified Linux equivalent, leave MMIO

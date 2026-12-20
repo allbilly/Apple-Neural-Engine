@@ -762,15 +762,15 @@ def join_telemetry(analysis, stream):
 
 PERF_HEADER = re.compile(r'# captured=(\d+) lost=(\d+) capacity=(\d+) head=(\d+)')
 PERF_SAMPLE = re.compile(r'sample (\d+) id (\d+) ns (\d+) mask (0x[0-9a-f]+|0) status (0x[0-9a-f]+|0)')
-PERF_DESCRIPTOR = re.compile(r'd(\d+) ([A-Z][A-Z0-9_]+)((?: [0-9a-f]+){16})')
+PERF_DESCRIPTOR = re.compile(r'd(\d+) ([A-Z][A-Z0-9_]+) ([0-9a-f]+)')
 
 
 def parse_perf_dump(text):
     """Parse the driver's ane_perf debugfs dump into the join stream.
 
-    Raw values only: each descriptor keeps its sixteen instance reads and
-    their sum (the quantity Apple's reader returns). Status bits are split
-    into reset and overflow; no scale, wrap or delta inference.
+    Raw values only: one 64-bit read per descriptor, matching Apple's static
+    M1 path. Status bits are split into reset and overflow; no scale, wrap or
+    delta inference.
     """
     lines = text.splitlines()
     require(lines, 'empty perf dump')
@@ -791,25 +791,21 @@ def parse_perf_dump(text):
             require(not samples or key > samples[-1]['id'], 'sample identity')
             samples.append(dict(seq=int(seq), id=key, ns=ns, mask=mask,
                                 status=status, reset=bool(status & 1),
-                                overflow=bool(status & 2), instances={}))
+                                overflow=bool(status & 2), raw={}))
             continue
         match = PERF_DESCRIPTOR.fullmatch(line)
         require(match and samples, 'perf descriptor')
         index, name = int(match.group(1)), match.group(2)
         current = samples[-1]
         require(index < 10 and current['mask'] >> index & 1 and
-                name not in current['instances'], 'descriptor identity')
-        values = tuple(int(value, 16) for value in match.group(3).split())
-        require(len(values) == 16, 'instance count')
-        current['instances'][name] = values
+                name not in current['raw'], 'descriptor identity')
+        current['raw'][name] = int(match.group(3), 16)
     require(len(samples) == min(head, capacity), 'sample count')
-    require(all(len(sample['instances']) == sample['mask'].bit_count()
+    require(all(len(sample['raw']) == sample['mask'].bit_count()
                 for sample in samples), 'descriptor count')
     return dict(captured=captured, lost=lost, capacity=capacity, head=head,
                 samples=[dict(id=s['id'], ns=s['ns'], reset=s['reset'],
-                              overflow=s['overflow'],
-                              raw={name: sum(values) for name, values in s['instances'].items()},
-                              instances=s['instances'])
+                              overflow=s['overflow'], raw=s['raw'])
                          for s in samples])
 
 
