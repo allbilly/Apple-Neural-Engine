@@ -209,9 +209,14 @@ mask for third-party clients, and forcing a non-zero mask makes the program
 load fail. Apple's compiler does expose a related switch: our HWX samples
 embed `--enable-summary-performance-stats=false`, and one macOS-26 sample
 carries `__DEBUG/__debug_info`; FreeANE's compiler source emits no stats
-section. Whether that switch produces the stats descriptor is untested, and
-the macOS CI job (`h13-compiler.yml`) could compile with options but has no
-ANE to run or arm them. The readable whole-engine channels are aggregate, not
+section. The option key that flips that flag is not public. What public
+sources do give is the runtime mask key `kANEFPerformanceStatsMask` (with
+`_ANEPerformanceStats driverMaskForANEFMask:` mapping 0→0, 1→1, 2→4, 4→8,
+8→2 and anything above 0xF→0) and the compiler options channel
+(`optionsPlist:`, a two-level plist keyed by `h13g`, or
+`ANECCreateCompilerOptionsCFString`). The macOS CI job (`h13-compiler.yml`)
+could dump ANECompiler's strings for a stats/summary key and test candidates,
+but has no ANE to run or arm them. The readable whole-engine channels are aggregate, not
 per-descriptor; [freedomtan's
 ane_pmu_profiler](https://github.com/freedomtan/ane_pmu_profiler) reaches the
 29-register PMU on macOS through `aned` and CoreML. [m1n1's
