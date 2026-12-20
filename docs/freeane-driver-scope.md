@@ -487,7 +487,15 @@ Driver `1db687e` builds against Fairydust `7.1.13+`. `make test` in
 `~/ane_driver` runs the actual drain against mocked registers, checks
 the baseline MMIO order and exercises concurrent ring snapshots. The
 optional T2 fixture passed with `ANE_T2_HWX` set to the width-64 sum HWX.
-The running module remains `92f1005`. No clock result is claimed.
+The running module was `92f1005` at the time of that record; on this 7.3.9
+host the installed `cd7c35c…` build is loaded and `92f1005` is preserved but
+incompatible. No clock result is claimed.
+
+The current collector records a start and an end read per TM submission,
+an idle read pair through `ane_perf_pair_<platform-device-name>`, and an
+unverified status bit until counter width and reset behavior are calibrated.
+The dump parser enforces the descriptor table, 64-bit range and paired/error
+rules. MMIO stays gated at compile time and host tests use mock registers.
 
 After approved deployment, use a fresh binding and exclusive access.
 The root-only debugfs file `ane_tm_<platform-device-name>` contains

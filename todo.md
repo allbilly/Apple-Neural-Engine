@@ -19,13 +19,14 @@ cannot establish Linux overlap or stall timing.
   found the H13 offsets outside the 144 KiB engine mapping. Prove the register
   base and resource bounds from platform evidence. Document Linux equivalents
   for subblock clocks, power and firmware readiness through suspend and failure.
-  Keep MMIO disabled if any prerequisite is unknown. A supported per-job
-  event on a future kernel could bypass the driver work.
-- [ ] **Complete the [collector](asahi-run.md#2-if-the-driver-needs-instrumentation).**
-  The mock-tested ring takes one completion snapshot. Add a way to measure
-  idle read pairs and per-tile deltas, reject unknown reset/overflow state
-  and validate descriptor names against their mask bits. Review the mapping,
-  access sequence and frozen predictions before any register access.
+  Keep MMIO disabled if any prerequisite is unknown, and review the mapping,
+  access sequence and frozen predictions before any register access. A
+  supported per-job event on a future kernel could bypass the driver work.
+- [x] **Collector:** the [driver](asahi-run.md#2-if-the-driver-needs-instrumentation)
+  records start and end reads per TM submission, an idle read pair for reset
+  semantics and an unverified status bit. The dump parser enforces the
+  descriptor table, 64-bit range and paired/error rules. Host mock tests pass
+  and it builds cleanly for 7.3.9. MMIO stays gated at compile time.
 - [ ] **Approve a specific trial.** Verify the matching kernel, module hashes,
   settings and rollback procedure. Obtain explicit approval before loading.
   Loading the current gated build would yield no counter samples.
@@ -43,7 +44,8 @@ cannot establish Linux overlap or stall timing.
   [workflow](.github/workflows/freeane.yml) on `main` with `fpga=true` and
   `hardware` environment approval. Archive timing, utilization, bitstream
   identity and the [VIO result](fpga/ypcb_m1/program_read.tcl):
-  `pass=1`, `done=1`, `test_idx=9`.
+  `pass=1`, `done=1`, `test_idx=9`. The Verilator board simulation already
+  passes 9/9 locally (`make test-board`); only the physical run remains.
 - [ ] Follow the [`feat/fpga` board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification)
   for `freeane-bulk` timing closure, bit-exact JTAG replay, paired Verilator
   benchmarks and the private layer replay. The smoke test covers nine vectors.

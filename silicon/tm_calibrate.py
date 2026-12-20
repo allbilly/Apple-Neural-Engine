@@ -737,10 +737,12 @@ def join_telemetry(analysis, stream):
                 'ambiguous submission')
         require(sample['overflow'] is False and sample['reset'] is False,
                 'invalid counter state')
+        require(not sample.get('read_error'), 'counter read error')
         raw = sample['raw']
         require(isinstance(raw, dict) and raw and
-                all(isinstance(k, str) and k and type(v) is int and v >= 0
-                    for k, v in raw.items()), 'invalid raw sample')
+                all(isinstance(k, str) and k and type(v) is int and
+                    0 <= v < 1 << 64 for k, v in raw.items()),
+                'invalid raw sample')
         samples[key] = sample
     tiles = analysis['tiles']
     require(len(samples) == len(tiles) == analysis['jobs'] > 0, 'sample count')
@@ -760,17 +762,27 @@ def join_telemetry(analysis, stream):
     return joined
 
 
+PERF_NAMES = ('ANE_NE_NOMINAL_CYCLES', 'ANE_NE_THROTTLE_CYCLES',
+              'ANE_NE_COMPUTE_CYCLES', 'ANE_NE_INPUT_STALL_CYCLE',
+              'ANE_NE_OUTPUT_STALL_CYCLES', 'ANE_NE_KERNEL_STALL_CYCLES',
+              'ANE_L2_THROTTLE_CYCLES', 'ANE_DMA_READWRITE_BYTES',
+              'ANE_DMA_READ_BYTES', 'ANE_DPE_ENERGY')
 PERF_HEADER = re.compile(r'# captured=(\d+) lost=(\d+) capacity=(\d+) head=(\d+)')
-PERF_SAMPLE = re.compile(r'sample (\d+) id (\d+) ns (\d+) mask (0x[0-9a-f]+|0) status (0x[0-9a-f]+|0)')
-PERF_DESCRIPTOR = re.compile(r'd(\d+) ([A-Z][A-Z0-9_]+) ([0-9a-f]+)')
+PERF_SAMPLE = re.compile(r'sample (\d+) id (\d+) ns (\d+) mask (0x[0-9a-f]+|0) status (0x[0-9a-f]+|0) paired ([01])')
+PERF_DESCRIPTOR = re.compile(r'([sd])(\d+) ([A-Z][A-Z0-9_]+) ([0-9a-f]+)')
+U64_LIMIT = 1 << 64
 
 
-def parse_perf_dump(text):
+def parse_perf_dump(text, events_sha256=None):
     """Parse the driver's ane_perf debugfs dump into the join stream.
 
-    Raw values only: one 64-bit read per descriptor, matching Apple's static
-    M1 path. Status bits are split into reset and overflow; no scale, wrap or
-    delta inference.
+    Raw values only: each descriptor keeps its pre- and post-submission
+    64-bit read (Apple's static M1 path). `delta` is set only for paired
+    samples whose values did not decrease; an unverified status bit means
+    width and reset semantics are not established. Status bits are split
+    into reset, overflow, read error and unverified. Pass the exact TM text
+    hash to bind the dump to a trace; no scale, wrap or delta inference
+    happens here.
     """
     lines = text.splitlines()
     require(lines, 'empty perf dump')
@@ -783,30 +795,59 @@ def parse_perf_dump(text):
     for line in lines[1:]:
         match = PERF_SAMPLE.fullmatch(line)
         if match:
-            seq, key, ns, mask, status = match.groups()
+            seq, key, ns, mask, status, paired = match.groups()
             require(seq == str(len(samples) + max(0, head - capacity)), 'sample order')
             key, ns, mask, status = int(key), int(ns), int(mask, 16), int(status, 16)
-            require(mask < 1 << 10, 'sample mask')
-            require(status & ~3 == 0, 'status bits')
+            require(mask < 1 << len(PERF_NAMES), 'sample mask')
+            require(status & ~0xf == 0, 'status bits')
             require(not samples or key > samples[-1]['id'], 'sample identity')
             samples.append(dict(seq=int(seq), id=key, ns=ns, mask=mask,
                                 status=status, reset=bool(status & 1),
-                                overflow=bool(status & 2), raw={}))
+                                overflow=bool(status & 2),
+                                read_error=bool(status & 4),
+                                unverified=bool(status & 8),
+                                paired=paired == '1', start={}, raw={}))
             continue
         match = PERF_DESCRIPTOR.fullmatch(line)
         require(match and samples, 'perf descriptor')
-        index, name = int(match.group(1)), match.group(2)
+        direction, index, name, value = match.groups()
+        index, value = int(index), int(value, 16)
         current = samples[-1]
-        require(index < 10 and current['mask'] >> index & 1 and
-                name not in current['raw'], 'descriptor identity')
-        current['raw'][name] = int(match.group(3), 16)
+        require(index < len(PERF_NAMES) and current['mask'] >> index & 1 and
+                name == PERF_NAMES[index] and value < U64_LIMIT,
+                'descriptor identity')
+        values = current['start'] if direction == 's' else current['raw']
+        require(name not in values, 'duplicate descriptor')
+        if direction == 'd':
+            require(current['paired'] and name in current['start'],
+                    'unpaired end read')
+        values[name] = value
     require(len(samples) == min(head, capacity), 'sample count')
-    require(all(len(sample['raw']) == sample['mask'].bit_count()
-                for sample in samples), 'descriptor count')
-    return dict(captured=captured, lost=lost, capacity=capacity, head=head,
-                samples=[dict(id=s['id'], ns=s['ns'], reset=s['reset'],
-                              overflow=s['overflow'], raw=s['raw'])
-                         for s in samples])
+    for sample in samples:
+        require(len(sample['start']) <= sample['mask'].bit_count(), 'start count')
+        if sample['paired']:
+            require(sample['raw'].keys() == sample['start'].keys() and
+                    len(sample['raw']) == sample['mask'].bit_count(),
+                    'descriptor count')
+        else:
+            require(not sample['raw'], 'unpaired sample')
+    parsed = dict(captured=captured, lost=lost, capacity=capacity, head=head,
+                  samples=[dict(id=s['id'], ns=s['ns'], reset=s['reset'],
+                                overflow=s['overflow'],
+                                read_error=s['read_error'],
+                                unverified=s['unverified'], paired=s['paired'],
+                                start=s['start'], raw=s['raw'],
+                                delta=None if not s['paired'] or
+                                any(s['raw'][n] < s['start'][n]
+                                    for n in s['raw']) else
+                                {n: s['raw'][n] - s['start'][n]
+                                 for n in s['raw']})
+                           for s in samples])
+    if events_sha256 is not None:
+        require(isinstance(events_sha256, str) and len(events_sha256) == 64,
+                'events hash')
+        parsed['events_sha256'] = events_sha256
+    return parsed
 
 
 def analyze_sweep(capture, before_text, events_text):

@@ -86,16 +86,16 @@ Do not probe unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
    access within it. Never enable the existing `ane->engine + offset` read:
    the offsets exceed that mapping. Document startup, teardown and the
    conditions that prevent access after a failed resume or timeout.
-2. Finish the collector offline. At `~/ane_driver` revision `cc04893`,
-   `ANE_PERF_MMIO_VERIFIED` is zero. The only capture point is after TM
-   completion, before queue release. With tracing enabled, the intended
-   `ane_perf_<device>` dump holds one raw 64-bit value per selected descriptor
-   per submission. The ring counts overwrites. Reset, overflow and read
-   failures are mock-tested only: `ane_perf_status()` returns zero and the
-   read callback always reports success. Establish how to detect invalid
-   samples or exclude ambiguous windows before trusting deltas.
-   Design a separate calibration record for idle pairs and before/after
-   samples; the join below accepts one record per TM ID.
+2. The collector is complete offline in `~/ane_driver`; MMIO remains gated
+   (`ANE_PERF_MMIO_VERIFIED` is zero). With tracing and `perf_snapshot`
+   enabled, `ane_perf_<device>` holds one start (`s`) and one end (`d`) raw
+   64-bit value per selected descriptor for each TM submission, keyed by TM
+   id, and counts overwritten samples. `ane_perf_pair_<device>` performs two
+   reads with no intervening work for reset-semantics calibration. Samples
+   carry an unverified bit until counter width and reset behavior are
+   established, and read failures are explicit. Host mock tests cover masks,
+   wrap, failures, unpaired samples and clear-on-read pairs. Enabling MMIO is
+   a reviewed code change, not a parameter.
 3. Record `uname -r`, the loaded module build ID, installed module path
    (`modinfo -n ane`), hash and parameters, including privileged settings.
    Verify the rollback image matches the running build. Stop on mismatch.
@@ -116,11 +116,10 @@ own reviewed identity checks and rollback path. Never bypass the hash checks.
 In [tm_calibrate.py](silicon/tm_calibrate.py), `join_telemetry` takes the
 validated `analyze_attribution` result and a stream with `events_sha256`
 (exact TM text), `lost` and `samples`. `parse_perf_dump` parses the driver's
-`ane_perf` debugfs text and rejects read errors. The capture process must
-bind the dump to the exact TM text and supply `events_sha256` separately.
-Before physical use, enforce the descriptor index/name mapping and unsigned
-64-bit range; the parser currently accepts arbitrary names and larger values.
-Each sample needs the ring job `id`,
+`ane_perf` debugfs text, enforces the descriptor order and name table and
+unsigned 64-bit values, rejects unpaired or failed reads, and computes a delta
+only for non-decreasing paired samples. Pass `events_sha256` to bind the dump
+to the exact TM text. Each sample needs the ring job `id`,
 host `ns` between B and F, `reset` and `overflow` flags and a `raw` counter
 dictionary. The synthetic tests cover split tiles and invalid joins. This
 checks sample identity only. A physical collector must establish counter

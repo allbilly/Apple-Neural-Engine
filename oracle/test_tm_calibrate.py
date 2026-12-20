@@ -385,7 +385,9 @@ def test_telemetry_join():
         with pytest.raises(ValueError):
             tm.join_telemetry(result, stream | change)
     for change in [dict(id=2), dict(id=100), dict(ns=0), dict(reset=True),
-                   dict(overflow=True), dict(raw={'other': 1}), dict(raw={'test': -1})]:
+                   dict(overflow=True), dict(read_error=True),
+                   dict(raw={'other': 1}), dict(raw={'test': -1}),
+                   dict(raw={'test': 1 << 64})]:
         with pytest.raises(ValueError):
             tm.join_telemetry(result, stream | dict(samples=[samples[0] | change, *samples[1:]]))
     result['tiles'][0]['ring']['lines_agree_terminal'] = False
@@ -393,11 +395,7 @@ def test_telemetry_join():
         tm.join_telemetry(result, stream)
 
 
-PERF_NAMES = ['ANE_NE_NOMINAL_CYCLES', 'ANE_NE_THROTTLE_CYCLES',
-              'ANE_NE_COMPUTE_CYCLES', 'ANE_NE_INPUT_STALL_CYCLE',
-              'ANE_NE_OUTPUT_STALL_CYCLES', 'ANE_NE_KERNEL_STALL_CYCLES',
-              'ANE_L2_THROTTLE_CYCLES', 'ANE_DMA_READWRITE_BYTES',
-              'ANE_DMA_READ_BYTES', 'ANE_DPE_ENERGY']
+PERF_NAMES = tm.PERF_NAMES
 
 
 def chex(value):
@@ -407,11 +405,16 @@ def chex(value):
 def perf_dump(samples, capacity, head, lost):
     lines = [f'# captured={head} lost={lost} capacity={capacity} head={head}']
     for sample in samples:
+        paired = sample.get('paired', True)
         lines.append(f"sample {sample['seq']} id {sample['id']} ns {sample['ns']} "
-                     f"mask {chex(sample['mask'])} status {chex(sample['status'])}")
+                     f"mask {chex(sample['mask'])} status {chex(sample['status'])} "
+                     f"paired {int(paired)}")
         for index, name in enumerate(PERF_NAMES):
             if sample['mask'] >> index & 1:
-                lines.append(f"d{index} {name} {sample['values'][name]:x}")
+                lines.append(f"s{index} {name} "
+                             f"{sample.get('start', {}).get(name, 0):x}")
+                if paired:
+                    lines.append(f"d{index} {name} {sample['values'][name]:x}")
     return '\n'.join(lines) + '\n'
 
 
@@ -426,14 +429,38 @@ def tile_dump(result):
 def test_perf_dump_round_trip():
     result = tm.analyze_attribution(*tm.verify_archive(
         attribution_archive(), tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
-    parsed = tm.parse_perf_dump(tile_dump(result))
+    parsed = tm.parse_perf_dump(tile_dump(result), events_sha256=result['events_sha256'])
     assert parsed['head'] == parsed['captured'] == len(result['tiles'])
     assert parsed['lost'] == 0 and len(parsed['samples']) == len(result['tiles'])
-    assert parsed['samples'][3]['raw'] == {name: d + 1
-                                          for d, name in enumerate(PERF_NAMES)}
-    joined = tm.join_telemetry(result, parsed | {'events_sha256': result['events_sha256']})
+    assert parsed['events_sha256'] == result['events_sha256']
+    sample = parsed['samples'][3]
+    assert sample['raw'] == {name: d + 1 for d, name in enumerate(PERF_NAMES)}
+    assert sample['start'] == {name: 0 for name in PERF_NAMES}
+    assert sample['delta'] == sample['raw']
+    assert sample['paired'] and not sample['unverified'] and not sample['read_error']
+    joined = tm.join_telemetry(result, parsed)
     assert [row['telemetry']['raw'] for row in joined] == \
         [sample['raw'] for sample in parsed['samples']]
+
+
+def test_perf_dump_delta_and_unverified():
+    result = tm.analyze_attribution(*tm.verify_archive(
+        attribution_archive(), tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    dump = tile_dump(result).replace('status 0 paired', 'status 0x8 paired', 1)
+    sample = tm.parse_perf_dump(dump)['samples'][0]
+    assert sample['unverified'] and sample['delta'] == sample['raw']
+    # A decreasing value is an ambiguous wrap, not a negative delta.
+    dump = tile_dump(result).replace('s0 ANE_NE_NOMINAL_CYCLES 0',
+                                     's0 ANE_NE_NOMINAL_CYCLES 2', 1)
+    assert tm.parse_perf_dump(dump)['samples'][0]['delta'] is None
+    # An unpaired sample has no end values and cannot be joined.
+    unpaired = [dict(seq=i, id=tile['ring']['id'], ns=tile['finish_ns'],
+                     mask=0x3ff, status=0, paired=False, values={})
+                for i, tile in enumerate(result['tiles'])]
+    parsed = tm.parse_perf_dump(perf_dump(unpaired, len(unpaired), len(unpaired), 0))
+    assert all(sample['paired'] is False for sample in parsed['samples'])
+    with pytest.raises(ValueError):
+        tm.join_telemetry(result, parsed | {'events_sha256': result['events_sha256']})
 
 
 def test_perf_dump_later_ring_window():
@@ -453,10 +480,14 @@ def test_perf_dump_rejects():
            good.replace('capacity=16 head=16', 'capacity=16 head=17'),
            good.replace('lost=0', 'lost=1'),
            good.replace('mask 0x3ff', 'mask 0x400', 1),
-           good.replace('status 0\n', 'status 0x4\n', 1),
+           good.replace('status 0 paired', 'status 0x10 paired', 1),
            good.replace('d0 ANE_NE_NOMINAL_CYCLES', 'd10 ANE_NE_NOMINAL_CYCLES', 1),
            good.replace('d0 ANE_NE_NOMINAL_CYCLES', 'd0 ANE_DMA_READ_BYTES', 1),
            good.replace('d0 ANE_NE_NOMINAL_CYCLES 1', 'd0 ANE_NE_NOMINAL_CYCLES 1 2', 1),
+           good.replace('d0 ANE_NE_NOMINAL_CYCLES 1', 'd0 ANE_NE_NOMINAL_CYCLES 10000000000000000', 1),
+           good.replace('d0 ANE_NE_NOMINAL_CYCLES 1', 'd0 ANE_NE_NOMINAL_CYCLES 1\nd0 ANE_NE_NOMINAL_CYCLES 2', 1),
+           good.replace('s0 ANE_NE_NOMINAL_CYCLES 0\n', '', 1),
+           good.replace('paired 1', 'paired 0', 1),
            good.replace('sample 1 id', 'sample 0 id', 1),
            good.replace('id 2 ns', 'id 1 ns', 1)]
     for dump in bad:
