@@ -131,8 +131,9 @@ whole softmax uses the GPT-2 table.
   64 MiB factorizations within 4%; 72 MiB split 2.2× cheaper; density ratio
   0.996). The TM reuse and composition captures agree: alternating buffers show
   no on-device penalty (ratio 0.996) and 72 MiB split three ways costs
-  0.430–0.441 of one tile, additive per part. Only the interleaved E1 schedule
-  still needs the privileged session. Hardware-counter attribution stays blocked: the ANE counter block
+  0.430–0.441 of one tile, additive per part. The interleaved E1 sweep is
+  captured at one repeat; two repeats still needs splitting across module
+  loads. Hardware-counter attribution stays blocked: the ANE counter block
   exists but is gated behind a stats-descriptor section and macOS `aned`, with
   no reachable independent source from Linux. Resume it only with one.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.

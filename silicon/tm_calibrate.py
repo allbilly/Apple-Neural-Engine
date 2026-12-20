@@ -550,11 +550,17 @@ def capture_slots(shapes, repeats, schedule=None):
     ``repeats`` times and each shape's iteration counts its occurrences.
     """
     shapes = tuple(shapes)
+    require(shapes and len(set(shapes)) == len(shapes), 'capture shapes')
+    require(isinstance(repeats, int) and repeats >= 1, 'capture repeats')
     if schedule is None:
         return [(n, k, iteration) for n, k in shapes
                 for iteration in range(repeats)]
-    schedule = tuple(tuple(shape) for shape in schedule)
-    require(len(schedule) >= len(shapes) and set(schedule) == set(shapes),
+    try:
+        schedule = tuple(tuple(shape) for shape in schedule)
+    except TypeError:
+        raise ValueError('capture schedule') from None
+    require(schedule and all(len(shape) == 2 for shape in schedule) and
+            len(schedule) >= len(shapes) and set(schedule) == set(shapes),
             'capture schedule')
     occurrences = {shape: 0 for shape in shapes}
     slots = []
@@ -602,9 +608,10 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
     require(parse_records(before_text) == [], 'ring not empty at start')
     jobs = parse_records(events_text)
     cases = sorted(capture['cases'], key=lambda case: case['call']['host_start_ns'])
+    slots = capture_slots(shapes, repeats, capture.get('schedule'))
     expected_order = [
         (n, k, label, iteration, mode)
-        for n, k, iteration in capture_slots(shapes, repeats, capture.get('schedule'))
+        for n, k, iteration in slots
         for label in (runtimes if iteration % 2 == 0
                       else tuple(reversed(runtimes)))
         for mode in input_modes
@@ -613,7 +620,7 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
              case.get('input', 'default'))
             for case in cases}
     expected_cases = {(n, k, label, iteration, mode)
-                      for n, k, iteration in capture_slots(shapes, repeats, capture.get('schedule'))
+                      for n, k, iteration in slots
                       for label in runtimes for mode in input_modes}
     require(seen == expected_cases and len(cases) == len(expected_cases),
             'incomplete attribution matrix')
@@ -1476,7 +1483,8 @@ def main():
     sweep = commands.add_parser('capture-sweep')
     sweep.add_argument('--shapes', type=shape_argument, default=SWEEP_SHAPES,
                        help='comma-separated NxK list')
-    sweep.add_argument('--repeats', type=int, default=ATTRIBUTION_REPEATS)
+    sweep.add_argument('--repeats', type=int, default=None,
+                       help='captures per shape (default 2, or 1 when interleaved)')
     sweep.add_argument('--interleaved', action='store_true',
                        help='alternate the 64 MiB reference with every other shape')
     for name in ('analyze-calibration', 'analyze-attribution', 'analyze-sweep',
@@ -1489,9 +1497,18 @@ def main():
     elif args.command == 'capture-attribution':
         result = capture_attribution()
     elif args.command == 'capture-sweep':
-        schedule = (interleaved_schedule(args.shapes, SWEEP_REFERENCE)
-                    if args.interleaved else None)
-        result = capture_attribution(shapes=args.shapes, repeats=args.repeats,
+        repeats = args.repeats
+        if repeats is None:
+            repeats = 1 if args.interleaved else ATTRIBUTION_REPEATS
+        if not 1 <= repeats <= 4:
+            sweep.error('--repeats must be between 1 and 4')
+        if args.interleaved:
+            if len(args.shapes) < 2 or SWEEP_REFERENCE not in args.shapes:
+                sweep.error('--interleaved needs 8192x4096 in --shapes and at least two shapes')
+            schedule = interleaved_schedule(args.shapes, SWEEP_REFERENCE)
+        else:
+            schedule = None
+        result = capture_attribution(shapes=args.shapes, repeats=repeats,
                                      runtimes=SWEEP_RUNTIMES, schedule=schedule)
     elif args.command == 'capture-density':
         result = capture_attribution(shapes=E3_SHAPES, repeats=E3_REPEATS,

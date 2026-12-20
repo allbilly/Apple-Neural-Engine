@@ -248,8 +248,11 @@ The ANE-REFERENCE gist adds the only public identification of the stats
 section: `initStatsBufferSection` sizes the buffer from
 `__DEBUG,__debug_info`, ANECompiler is said to emit it for `h13g`, and
 `CompileANEProgramForDebugging=YES` grows the compiled program by one 16 KiB
-page. This is disassembly-derived, and loading a debug-compiled program with a
-non-zero mask is the untried cell. It also means a runner should obtain
+page (81,920 to 98,304 bytes through the E5RT options channel). It also records
+that `StartPerformanceCounters` needs `ANEHWDevice+0x372d == 1`, a byte read at
+two sites and written nowhere in the kext text. This is disassembly-derived,
+and loading a debug-compiled program with a non-zero mask is the untried
+cell. It also means a runner should obtain
 ANECompiler by dyld-cache extraction (for example `ipsw dyld extract`) rather
 than assuming a flat address-to-file-offset mapping.
 
@@ -548,8 +551,9 @@ K = 3072 list is 10, E2 is 14 (two of its shapes are split by the runtime),
 E3 is 16 and E5 is 16. A fully interleaved
 E1 schedule (64 MiB alternating with every other shape, two repeats) is 24
 and must be split across two module loads; E4 at 16 repeats per mode is 32
-and needs the same treatment. The current capture runs shapes sequentially,
-not interleaved, so a session that needs interleaving is an open item.
+and needs the same treatment. Interleaving is implemented (`--interleaved`),
+and one repeat is archived; a two-repeat interleaved session still needs
+splitting across module loads.
 
 First physical E1 result
 ([`silicon/m1_tm_sweep.json`](../silicon/m1_tm_sweep.json)): 14 jobs, no

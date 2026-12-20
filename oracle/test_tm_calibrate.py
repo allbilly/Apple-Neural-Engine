@@ -532,10 +532,19 @@ def test_density_analysis_requires_both_modes():
         tm.analyze_density(capture, before, events)
 
 
+def test_sweep_analysis_rejects_duplicate_shapes():
+    # Capture now rejects duplicates, so this is the analyzer's defense in depth
+    # against a hand-made or older archive.
+    archive = attribution_archive(shapes=((8192, 4096), (8704, 4096)), repeats=1)
+    archive['capture']['shapes'] = [[8192, 4096], [8192, 4096], [8704, 4096]]
+    capture, before, events = tm.verify_archive(
+        archive, tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
+    with pytest.raises(ValueError, match='sweep shapes'):
+        tm.analyze_sweep(capture, before, events)
+
+
 @pytest.mark.parametrize('shapes, repeats, runtimes, match', [
     (((8192, 4096), (8704, 4096)), 2, tm.ATTRIBUTION_RUNTIMES, 'sweep shapes'),
-    (((8192, 4096), (8192, 4096), (8704, 4096)), 2, tm.ATTRIBUTION_RUNTIMES,
-     'sweep shapes'),
     (((8192, 4096), (8704, 4096), (8191, 4096)), 2, tm.ATTRIBUTION_RUNTIMES,
      'sweep shapes'),
     (((8192, 4096), (8704, 4096), (32768, 4096)), 2, tm.ATTRIBUTION_RUNTIMES,
@@ -713,6 +722,18 @@ def test_capture_slots_interleave_the_reference():
         (8192, 4096, 0), (8192, 4096, 1)]
     with pytest.raises(ValueError, match='capture schedule'):
         tm.capture_slots(tm.SWEEP_SHAPES, 1, schedule[:-1])
+
+
+def test_capture_slots_rejects_bad_input():
+    for shapes, repeats, schedule, match in (
+        ((), 1, None, 'capture shapes'),
+        (((8192, 4096), (8192, 4096)), 1, None, 'capture shapes'),
+        (tm.SWEEP_SHAPES, 0, None, 'capture repeats'),
+        (tm.SWEEP_SHAPES, 1, (), 'capture schedule'),
+        (tm.SWEEP_SHAPES, 1, ((8192,),), 'capture schedule'),
+    ):
+        with pytest.raises(ValueError, match=match):
+            tm.capture_slots(shapes, repeats, schedule)
 
 
 def test_interleaved_sweep_archive_round_trip():
