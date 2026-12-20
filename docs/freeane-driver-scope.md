@@ -216,7 +216,14 @@ sources do give is the runtime mask key `kANEFPerformanceStatsMask` (with
 (`optionsPlist:`, a two-level plist keyed by `h13g`, or
 `ANECCreateCompilerOptionsCFString`). The macOS CI job (`h13-compiler.yml`)
 could dump ANECompiler's strings for a stats/summary key and test candidates,
-but has no ANE to run or arm them. The readable whole-engine channels are aggregate, not
+but has no ANE to run or arm them. Community reports in `maderix/ANE`
+[issue #57](https://github.com/maderix/ANE/issues/57) confirm that the
+`ANECCompile` flags dictionary is the channel that works (`optionsPlist` has
+no effect) and that ~220 option names can be recovered from the framework's
+strings; [PR #2](https://github.com/maderix/ANE/pull/2) confirms the macOS
+arming surface is `_ANEModel.perfStatsMask` feeding `_ANEPerformanceStats`.
+Neither gives a Linux path or the stats-descriptor option key. The readable
+whole-engine channels are aggregate, not
 per-descriptor; [freedomtan's
 ane_pmu_profiler](https://github.com/freedomtan/ane_pmu_profiler) reaches the
 29-register PMU on macOS through `aned` and CoreML. [m1n1's
