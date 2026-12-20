@@ -195,7 +195,6 @@ def audit():
     return dict(
         total_archives=len(all_files),
         rtl_bit_exact_archives=len(RTL_BIT_EXACT),
-        rtl_partial_or_unresolved_archives=len(RTL_PARTIAL_OR_UNRESOLVED),
         diagnostic_archives=sum(info['status'] == 'diagnostic'
                                 for info in RTL_PARTIAL_OR_UNRESOLVED.values()),
         timing_archives=sum(info['status'] == 'timing-data'
