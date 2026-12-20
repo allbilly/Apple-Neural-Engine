@@ -1,0 +1,819 @@
+{
+  "schema": "freeane-m1-tm-attribution-archive-v1",
+  "capture": {
+    "schema": "freeane-m1-tm-attribution-capture-v1",
+    "kernel": "7.1.13+",
+    "device": "apple,t8103",
+    "driver_build_id": "c1af35e14698d7f79bef892b0c431e7f93b038d1",
+    "profile_submit": "enabled",
+    "poll_sleep_us": 1,
+    "shapes": [
+      [
+        8192,
+        4096
+      ],
+      [
+        7680,
+        4096
+      ],
+      [
+        7936,
+        4096
+      ],
+      [
+        8064,
+        4096
+      ],
+      [
+        8320,
+        4096
+      ],
+      [
+        8448,
+        4096
+      ],
+      [
+        8704,
+        4096
+      ]
+    ],
+    "repeats": 2,
+    "warmups": 1,
+    "input_modes": [
+      "default"
+    ],
+    "libraries": {
+      "matched-uncapped": {
+        "library_sha256": "8dd6ffa2666070217093626a9135b8e4e4342d12334879880f101d9dab54321e"
+      }
+    },
+    "cases": [
+      {
+        "runtime": "matched-uncapped",
+        "n": 8192,
+        "k": 4096,
+        "iteration": 0,
+        "input": "default",
+        "storage_MiB": 64.0,
+        "plan": {
+          "n": 8192,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8192,
+              "k": 4096,
+              "pitch_n": 8192,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 67108864,
+              "weight_buffer_bytes": 67108864
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 2003154,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 6917,
+              "push_ns": 666,
+              "wait_ns": 1546366,
+              "irq_ns": 417,
+              "release_ns": 0,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7583,
+              "cleanup_ns": 417,
+              "unaccounted_ns": 5416,
+              "blocking_ns": 1559782
+            }
+          ],
+          "host_start_ns": 130890708082212,
+          "host_end_ns": 130890710091574
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "35d4c16d73854b7feae27f9d9611e73730e67bbbe27259d42edceb46ba33217f"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 8192,
+        "k": 4096,
+        "iteration": 1,
+        "input": "default",
+        "storage_MiB": 64.0,
+        "plan": {
+          "n": 8192,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8192,
+              "k": 4096,
+              "pitch_n": 8192,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 67108864,
+              "weight_buffer_bytes": 67108864
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 1999071,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 6750,
+              "push_ns": 833,
+              "wait_ns": 1557199,
+              "irq_ns": 375,
+              "release_ns": 42,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7583,
+              "cleanup_ns": 417,
+              "unaccounted_ns": 4333,
+              "blocking_ns": 1569532
+            }
+          ],
+          "host_start_ns": 130890712941807,
+          "host_end_ns": 130890714945670
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "35d4c16d73854b7feae27f9d9611e73730e67bbbe27259d42edceb46ba33217f"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 7680,
+        "k": 4096,
+        "iteration": 0,
+        "input": "default",
+        "storage_MiB": 60.0,
+        "plan": {
+          "n": 7680,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 7680,
+              "k": 4096,
+              "pitch_n": 7680,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 62914560,
+              "weight_buffer_bytes": 62914560
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 1920280,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 6624,
+              "push_ns": 708,
+              "wait_ns": 1498116,
+              "irq_ns": 417,
+              "release_ns": 42,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7332,
+              "cleanup_ns": 459,
+              "unaccounted_ns": 5375,
+              "blocking_ns": 1511282
+            }
+          ],
+          "host_start_ns": 130890983292172,
+          "host_end_ns": 130890985218035
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "afcf9bb200633ba9ce6068c1a1d90cdde0bdd5938e3beab65b01f894270b1c21"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 7680,
+        "k": 4096,
+        "iteration": 1,
+        "input": "default",
+        "storage_MiB": 60.0,
+        "plan": {
+          "n": 7680,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 7680,
+              "k": 4096,
+              "pitch_n": 7680,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 62914560,
+              "weight_buffer_bytes": 62914560
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 1855072,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 6792,
+              "push_ns": 708,
+              "wait_ns": 1450574,
+              "irq_ns": 375,
+              "release_ns": 42,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7500,
+              "cleanup_ns": 417,
+              "unaccounted_ns": 3833,
+              "blocking_ns": 1462324
+            }
+          ],
+          "host_start_ns": 130890987793395,
+          "host_end_ns": 130890989656008
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "afcf9bb200633ba9ce6068c1a1d90cdde0bdd5938e3beab65b01f894270b1c21"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 7936,
+        "k": 4096,
+        "iteration": 0,
+        "input": "default",
+        "storage_MiB": 62.0,
+        "plan": {
+          "n": 7936,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 7936,
+              "k": 4096,
+              "pitch_n": 7936,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 65011712,
+              "weight_buffer_bytes": 65011712
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 1986238,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 6791,
+              "push_ns": 708,
+              "wait_ns": 1503699,
+              "irq_ns": 375,
+              "release_ns": 42,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7499,
+              "cleanup_ns": 417,
+              "unaccounted_ns": 6168,
+              "blocking_ns": 1517783
+            }
+          ],
+          "host_start_ns": 130891255558858,
+          "host_end_ns": 130891257550388
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "cbd37b0a1a80e8b50f5af0dc3ff3e8ff8289f3dd3799135b9424c2185a0592c2"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 7936,
+        "k": 4096,
+        "iteration": 1,
+        "input": "default",
+        "storage_MiB": 62.0,
+        "plan": {
+          "n": 7936,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 7936,
+              "k": 4096,
+              "pitch_n": 7936,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 65011712,
+              "weight_buffer_bytes": 65011712
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 1978279,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 6625,
+              "push_ns": 667,
+              "wait_ns": 1521699,
+              "irq_ns": 417,
+              "release_ns": 41,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7292,
+              "cleanup_ns": 458,
+              "unaccounted_ns": 4000,
+              "blocking_ns": 1533449
+            }
+          ],
+          "host_start_ns": 130891260269163,
+          "host_end_ns": 130891262251985
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "cbd37b0a1a80e8b50f5af0dc3ff3e8ff8289f3dd3799135b9424c2185a0592c2"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 8064,
+        "k": 4096,
+        "iteration": 0,
+        "input": "default",
+        "storage_MiB": 63.0,
+        "plan": {
+          "n": 8064,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8064,
+              "k": 4096,
+              "pitch_n": 8064,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 66060288,
+              "weight_buffer_bytes": 66060288
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 1997655,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 7209,
+              "push_ns": 708,
+              "wait_ns": 1536908,
+              "irq_ns": 416,
+              "release_ns": 42,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7917,
+              "cleanup_ns": 458,
+              "unaccounted_ns": 5666,
+              "blocking_ns": 1550949
+            }
+          ],
+          "host_start_ns": 130891541528004,
+          "host_end_ns": 130891543530575
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "4048de273460128ad210b1ffd6ab0240b5bd1433ac583bf3a0e191c1dcd9b328"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 8064,
+        "k": 4096,
+        "iteration": 1,
+        "input": "default",
+        "storage_MiB": 63.0,
+        "plan": {
+          "n": 8064,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8064,
+              "k": 4096,
+              "pitch_n": 8064,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 66060288,
+              "weight_buffer_bytes": 66060288
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 2016780,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 7417,
+              "push_ns": 708,
+              "wait_ns": 1564574,
+              "irq_ns": 416,
+              "release_ns": 0,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 8125,
+              "cleanup_ns": 416,
+              "unaccounted_ns": 4709,
+              "blocking_ns": 1577824
+            }
+          ],
+          "host_start_ns": 130891546423766,
+          "host_end_ns": 130891548444629
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "4048de273460128ad210b1ffd6ab0240b5bd1433ac583bf3a0e191c1dcd9b328"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 8320,
+        "k": 4096,
+        "iteration": 0,
+        "input": "default",
+        "storage_MiB": 65.0,
+        "plan": {
+          "n": 8320,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8320,
+              "k": 4096,
+              "pitch_n": 8320,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 68157440,
+              "weight_buffer_bytes": 68157440
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 2327319,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 7000,
+              "push_ns": 708,
+              "wait_ns": 1818698,
+              "irq_ns": 416,
+              "release_ns": 0,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7708,
+              "cleanup_ns": 416,
+              "unaccounted_ns": 5667,
+              "blocking_ns": 1832489
+            }
+          ],
+          "host_start_ns": 130891831150919,
+          "host_end_ns": 130891833483196
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "ff3bf517e105d838cf5f4c825638caaf5c08e84da042e03e663e799fd7a4c384"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 8320,
+        "k": 4096,
+        "iteration": 1,
+        "input": "default",
+        "storage_MiB": 65.0,
+        "plan": {
+          "n": 8320,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8320,
+              "k": 4096,
+              "pitch_n": 8320,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 68157440,
+              "weight_buffer_bytes": 68157440
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 2286111,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 6792,
+              "push_ns": 875,
+              "wait_ns": 1808239,
+              "irq_ns": 417,
+              "release_ns": 0,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7667,
+              "cleanup_ns": 417,
+              "unaccounted_ns": 5374,
+              "blocking_ns": 1821697
+            }
+          ],
+          "host_start_ns": 130891836526761,
+          "host_end_ns": 130891838818456
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "ff3bf517e105d838cf5f4c825638caaf5c08e84da042e03e663e799fd7a4c384"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 8448,
+        "k": 4096,
+        "iteration": 0,
+        "input": "default",
+        "storage_MiB": 66.0,
+        "plan": {
+          "n": 8448,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8448,
+              "k": 4096,
+              "pitch_n": 8448,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 69206016,
+              "weight_buffer_bytes": 69206016
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 2619693,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 9042,
+              "push_ns": 875,
+              "wait_ns": 2110529,
+              "irq_ns": 417,
+              "release_ns": 41,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 9917,
+              "cleanup_ns": 458,
+              "unaccounted_ns": 7791,
+              "blocking_ns": 2128695
+            }
+          ],
+          "host_start_ns": 130892122887821,
+          "host_end_ns": 130892125514721
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "668115db528dfefbd429981e0af4c6788a2db0d2807bb2eacbd3806f936a85fc"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 8448,
+        "k": 4096,
+        "iteration": 1,
+        "input": "default",
+        "storage_MiB": 66.0,
+        "plan": {
+          "n": 8448,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8448,
+              "k": 4096,
+              "pitch_n": 8448,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 69206016,
+              "weight_buffer_bytes": 69206016
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 2676276,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 10042,
+              "push_ns": 834,
+              "wait_ns": 2148695,
+              "irq_ns": 583,
+              "release_ns": 42,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 10876,
+              "cleanup_ns": 625,
+              "unaccounted_ns": 6332,
+              "blocking_ns": 2166528
+            }
+          ],
+          "host_start_ns": 130892128981867,
+          "host_end_ns": 130892131663851
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "668115db528dfefbd429981e0af4c6788a2db0d2807bb2eacbd3806f936a85fc"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 8704,
+        "k": 4096,
+        "iteration": 0,
+        "input": "default",
+        "storage_MiB": 68.0,
+        "plan": {
+          "n": 8704,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8704,
+              "k": 4096,
+              "pitch_n": 8704,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 71303168,
+              "weight_buffer_bytes": 71303168
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 3247064,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 6875,
+              "push_ns": 709,
+              "wait_ns": 2738650,
+              "irq_ns": 416,
+              "release_ns": 0,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7584,
+              "cleanup_ns": 416,
+              "unaccounted_ns": 4667,
+              "blocking_ns": 2751317
+            }
+          ],
+          "host_start_ns": 130892452260662,
+          "host_end_ns": 130892455512017
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "bb5f6a8b6289cc1ec45bdec97c76f656e7f7e46fbaa016da1bce0e7bd3b39620"
+      },
+      {
+        "runtime": "matched-uncapped",
+        "n": 8704,
+        "k": 4096,
+        "iteration": 1,
+        "input": "default",
+        "storage_MiB": 68.0,
+        "plan": {
+          "n": 8704,
+          "k": 4096,
+          "tile_count": 1,
+          "chunks": 1,
+          "tiles": [
+            {
+              "col": 0,
+              "inner": 0,
+              "n": 8704,
+              "k": 4096,
+              "pitch_n": 8704,
+              "pitch_k": 4096,
+              "split": 0,
+              "padded_weight_bytes": 71303168,
+              "weight_buffer_bytes": 71303168
+            }
+          ]
+        },
+        "call": {
+          "run_ns": 3560103,
+          "submissions": 1,
+          "profile": [
+            {
+              "tasks": 4,
+              "poll_sleep_us": 1,
+              "enqueue_ns": 6625,
+              "push_ns": 667,
+              "wait_ns": 2921857,
+              "irq_ns": 459,
+              "release_ns": 41,
+              "irq0": 3,
+              "irq1": 5,
+              "result": 0,
+              "submission_ns": 7292,
+              "cleanup_ns": 500,
+              "unaccounted_ns": 7083,
+              "blocking_ns": 2936732
+            }
+          ],
+          "host_start_ns": 130892459618367,
+          "host_end_ns": 130892463185179
+        },
+        "warmup_submissions": 1,
+        "output_verified": true,
+        "output_sha256": "bb5f6a8b6289cc1ec45bdec97c76f656e7f7e46fbaa016da1bce0e7bd3b39620"
+      }
+    ],
+    "stats_before": "busy_ns 0\njobs 0\nin_flight 0\n",
+    "stats_after": "busy_ns 51526815\njobs 28\nin_flight 0\n"
+  },
+  "files": {
+    "before": "# overwritten=0 head=0\n# seq id ns nid tasks kind line info tick rc\n",
+    "events": "# overwritten=0 head=154\n# seq id ns nid tasks kind line info tick rc\n0 1 130890708157753 64 4 B -1 0 0 0\n1 1 130890708159294 64 4 P -1 0 0 0\n2 1 130890708162211 64 4 E 0 54525952 2429119505 0\n3 1 130890708163794 64 4 E 1 54525952 2429119505 0\n4 1 130890708165003 64 4 E 1 20971523 2429119533 0\n5 1 130890708172294 64 4 E 0 20971523 2429119533 0\n6 1 130890708173794 64 4 E 1 54525955 2429119725 0\n7 1 130890708174961 64 4 E 1 88080384 2429119729 0\n8 1 130890709700535 64 4 E 1 88080387 2429156441 0\n9 1 130890709705243 64 4 E 0 88080387 2429156441 0\n10 1 130890709707660 64 4 F -1 0 0 0\n11 2 130890713020515 64 4 B -1 0 0 0\n12 2 130890713022057 64 4 P -1 0 0 0\n13 2 130890713025098 64 4 E 0 54525952 2429236217 0\n14 2 130890713026473 64 4 E 1 54525952 2429236217 0\n15 2 130890713027682 64 4 E 1 20971523 2429236233 0\n16 2 130890713033640 64 4 E 0 20971523 2429236233 0\n17 2 130890713035182 64 4 E 1 54525955 2429236429 0\n18 2 130890713036390 64 4 E 1 88080384 2429236429 0\n19 2 130890714578172 64 4 E 0 88080387 2429273490 0\n20 2 130890714579214 64 4 E 1 88080387 2429273490 0\n21 2 130890714581381 64 4 F -1 0 0 0\n22 3 130890983366046 64 4 B -1 0 0 0\n23 3 130890983367546 64 4 P -1 0 0 0\n24 3 130890983370630 64 4 E 0 54525952 2435724544 0\n25 3 130890983372130 64 4 E 1 54525952 2435724544 0\n26 3 130890983373338 64 4 E 1 20971523 2435724568 0\n27 3 130890983381171 64 4 E 0 20971523 2435724568 0\n28 3 130890983382380 64 4 E 1 54525955 2435724752 0\n29 3 130890983383338 64 4 E 1 88080384 2435724756 0\n30 3 130890984864371 64 4 E 0 88080387 2435760329 0\n31 3 130890984865454 64 4 E 1 88080387 2435760329 0\n32 3 130890984867787 64 4 F -1 0 0 0\n33 4 130890987864436 64 4 B -1 0 0 0\n34 4 130890987865686 64 4 P -1 0 0 0\n35 4 130890987868644 64 4 E 0 54525952 2435832498 0\n36 4 130890987870019 64 4 E 1 54525952 2435832498 0\n37 4 130890987871103 64 4 E 1 20971523 2435832518 0\n38 4 130890987877519 64 4 E 0 20971523 2435832518 0\n39 4 130890987878644 64 4 E 1 54525955 2435832722 0\n40 4 130890987879811 64 4 E 1 88080384 2435832722 0\n41 4 130890989315011 64 4 E 0 88080387 2435867159 0\n42 4 130890989316052 64 4 E 1 88080387 2435867159 0\n43 4 130890989318052 64 4 F -1 0 0 0\n44 5 130891255641900 64 4 B -1 0 0 0\n45 5 130891255643483 64 4 P -1 0 0 0\n46 5 130891255646566 64 4 E 0 54525952 2442259208 0\n47 5 130891255648108 64 4 E 1 54525952 2442259208 0\n48 5 130891255649400 64 4 E 1 20971523 2442259236 0\n49 5 130891255657900 64 4 E 0 20971523 2442259236 0\n50 5 130891255659358 64 4 E 1 54525955 2442259420 0\n51 5 130891255660358 64 4 E 1 88080384 2442259420 0\n52 5 130891257142224 64 4 E 1 88080387 2442295120 0\n53 5 130891257146766 64 4 E 0 88080387 2442295120 0\n54 5 130891257149515 64 4 F -1 0 0 0\n55 6 130891260338163 64 4 B -1 0 0 0\n56 6 130891260339413 64 4 P -1 0 0 0\n57 6 130891260342455 64 4 E 0 54525952 2442371909 0\n58 6 130891260343913 64 4 E 1 54525952 2442371909 0\n59 6 130891260344996 64 4 E 1 20971523 2442371929 0\n60 6 130891260352038 64 4 E 0 20971523 2442371929 0\n61 6 130891260353329 64 4 E 1 54525955 2442372121 0\n62 6 130891260354579 64 4 E 1 88080384 2442372125 0\n63 6 130891261859820 64 4 E 0 88080387 2442408301 0\n64 6 130891261860862 64 4 E 1 88080387 2442408301 0\n65 6 130891261863112 64 4 F -1 0 0 0\n66 7 130891541610462 64 4 B -1 0 0 0\n67 7 130891541612003 64 4 P -1 0 0 0\n68 7 130891541615003 64 4 E 0 54525952 2449122495 0\n69 7 130891541616628 64 4 E 1 54525952 2449122495 0\n70 7 130891541617878 64 4 E 1 20971523 2449122511 0\n71 7 130891541626711 64 4 E 0 20971523 2449122511 0\n72 7 130891541628211 64 4 E 1 54525955 2449122707 0\n73 7 130891541629336 64 4 E 1 88080384 2449122707 0\n74 7 130891543147536 64 4 E 0 88080387 2449159199 0\n75 7 130891543148661 64 4 E 1 88080387 2449159199 0\n76 7 130891543150952 64 4 F -1 0 0 0\n77 8 130891546503015 64 4 B -1 0 0 0\n78 8 130891546504432 64 4 P -1 0 0 0\n79 8 130891546507849 64 4 E 0 54525952 2449239916 0\n80 8 130891546509515 64 4 E 1 54525952 2449239916 0\n81 8 130891546510932 64 4 E 1 20971523 2449239932 0\n82 8 130891546519682 64 4 E 0 20971523 2449239932 0\n83 8 130891546521140 64 4 E 1 54525955 2449240124 0\n84 8 130891546522474 64 4 E 1 88080384 2449240124 0\n85 8 130891548067673 64 4 E 0 88080387 2449277328 0\n86 8 130891548068756 64 4 E 1 88080387 2449277328 0\n87 8 130891548071047 64 4 F -1 0 0 0\n88 9 130891831233626 64 4 B -1 0 0 0\n89 9 130891831235251 64 4 P -1 0 0 0\n90 9 130891831238210 64 4 E 0 54525952 2456073493 0\n91 9 130891831239835 64 4 E 1 54525952 2456073493 0\n92 9 130891831241001 64 4 E 1 20971523 2456073521 0\n93 9 130891831249293 64 4 E 0 20971523 2456073521 0\n94 9 130891831250543 64 4 E 1 54525955 2456073706 0\n95 9 130891831251585 64 4 E 1 88080384 2456073710 0\n96 9 130891833052699 64 4 E 0 88080387 2456116970 0\n97 9 130891833053740 64 4 E 1 88080387 2456116970 0\n98 9 130891833055949 64 4 F -1 0 0 0\n99 10 130891836604261 64 4 B -1 0 0 0\n100 10 130891836605761 64 4 P -1 0 0 0\n101 10 130891836608844 64 4 E 0 54525952 2456202387 0\n102 10 130891836610261 64 4 E 1 54525952 2456202387 0\n103 10 130891836611511 64 4 E 1 20971523 2456202415 0\n104 10 130891836619302 64 4 E 0 20971523 2456202415 0\n105 10 130891836620719 64 4 E 1 54525955 2456202603 0\n106 10 130891836621760 64 4 E 1 88080384 2456202603 0\n107 10 130891838412875 64 4 E 0 88080387 2456245651 0\n108 10 130891838413916 64 4 E 1 88080387 2456245651 0\n109 10 130891838416291 64 4 F -1 0 0 0\n110 11 130892122985153 64 4 B -1 0 0 0\n111 11 130892122986987 64 4 P -1 0 0 0\n112 11 130892122991112 64 4 E 0 54525952 2463075584 0\n113 11 130892122993695 64 4 E 1 54525952 2463075584 0\n114 11 130892122995237 64 4 E 1 20971523 2463075600 0\n115 11 130892123007070 64 4 E 0 20971523 2463075600 0\n116 11 130892123008237 64 4 E 1 54525955 2463075796 0\n117 11 130892123009112 64 4 E 1 88080384 2463075800 0\n118 11 130892125096432 64 4 E 0 88080387 2463126133 0\n119 11 130892125097516 64 4 E 1 88080387 2463126133 0\n120 11 130892125099974 64 4 F -1 0 0 0\n121 12 130892129069950 64 4 B -1 0 0 0\n122 12 130892129071950 64 4 P -1 0 0 0\n123 12 130892129075825 64 4 E 0 54525952 2463221626 0\n124 12 130892129077075 64 4 E 0 20971523 2463221642 0\n125 12 130892129079617 64 4 E 1 54525952 2463221626 0\n126 12 130892129081533 64 4 E 1 20971523 2463221642 0\n127 12 130892129091658 64 4 E 1 54525955 2463221838 0\n128 12 130892129092866 64 4 E 1 88080384 2463221838 0\n129 12 130892131218645 64 4 E 0 88080387 2463273006 0\n130 12 130892131220104 64 4 E 1 88080387 2463273006 0\n131 12 130892131223312 64 4 F -1 0 0 0\n132 13 130892452332911 64 4 B -1 0 0 0\n133 13 130892452334495 64 4 P -1 0 0 0\n134 13 130892452337245 64 4 E 0 54525952 2470979964 0\n135 13 130892452338745 64 4 E 1 54525952 2470979964 0\n136 13 130892452339828 64 4 E 1 20971523 2470979992 0\n137 13 130892452346328 64 4 E 0 20971523 2470979992 0\n138 13 130892452347745 64 4 E 1 54525955 2470980188 0\n139 13 130892452348786 64 4 E 1 88080384 2470980192 0\n140 13 130892455071936 64 4 E 0 88080387 2471045504 0\n141 13 130892455072978 64 4 E 1 88080387 2471045504 0\n142 13 130892455074978 64 4 F -1 0 0 0\n143 14 130892459691367 64 4 B -1 0 0 0\n144 14 130892459692825 64 4 P -1 0 0 0\n145 14 130892459695783 64 4 E 0 54525952 2471156565 0\n146 14 130892459697242 64 4 E 1 54525952 2471156565 0\n147 14 130892459698533 64 4 E 1 20971523 2471156581 0\n148 14 130892459706533 64 4 E 0 20971523 2471156581 0\n149 14 130892459707658 64 4 E 1 54525955 2471156789 0\n150 14 130892459708617 64 4 E 1 88080384 2471156789 0\n151 14 130892462613016 64 4 E 0 88080387 2471226598 0\n152 14 130892462614057 64 4 E 1 88080387 2471226598 0\n153 14 130892462617224 64 4 F -1 0 0 0\n"
+  },
+  "sha256": {
+    "before": "04c2af1fccd4b37726242be99db03fca094bfdb2035c13e64f981b2d57570e2e",
+    "events": "d04ff74c509efc3d4c15e6e899dd38277fec9f4cdbdeb2cd9335057c6ddfa28c"
+  }
+}

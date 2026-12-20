@@ -487,6 +487,17 @@ and must be split across two module loads; E4 at 16 repeats per mode is 32
 and needs the same treatment. The current capture runs shapes sequentially,
 not interleaved, so a session that needs interleaving is an open item.
 
+First physical E1 result
+([`silicon/m1_tm_sweep.json`](../silicon/m1_tm_sweep.json)): 14 jobs, no
+stale records, both IRQ lines agreeing, clock 24.0001 MHz. Final-interval cost
+per MiB was 583, 580, 585 and 576 at 60, 62, 63 and 64 MiB, then 664 at 65,
+769 at 66 and 994 at 68. The knee location is 64 MiB and the slope above it is
+not constant, so H2/H3 are rejected; H4 is not supported because 63 MiB is not
+elevated. H1's sharp-threshold shape is supported, but its 65 MiB magnitude is
+not: 664 is 1.14× the 63–64 mean, below the frozen 1.25×. The 64 MiB frozen
+range holds; the 68 MiB value (67,560 ticks) is 4% above the frozen
+64,656–64,980 range and is reported as outside rather than widened.
+
 **E2, factorization at fixed bytes:** 64 MiB as (8192, 4096),
 (16384, 2048) and (4096, 8192); 72 MiB as (9216, 4096) and (18432, 2048),
 uncapped. Two repeats, alternating with the 64 MiB reference.

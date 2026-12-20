@@ -437,6 +437,27 @@ def test_sweep_analysis_rejects_out_of_bounds(shapes, repeats, runtimes, match):
         tm.analyze_sweep(capture, before, events)
 
 
+def test_physical_tm_sweep_knee():
+    root = Path(tm.__file__).parent
+    result = tm.analyze_sweep(*tm.verify_archive(
+        json.loads((root / 'm1_tm_sweep.json').read_text()),
+        tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    assert result['jobs'] == 14 and result['stale_records'] == 0
+    assert result['lines_agree'] == {'first': 14, 'terminal': 14}
+    rows = {row['n']: row for row in result['shape_summary']}
+    # Flat through 64 MiB, then rising.
+    assert max(rows[n]['ticks_per_MiB']
+               for n in (7680, 7936, 8064, 8192)) < 590
+    assert rows[8320]['ticks_per_MiB'] > 650
+    assert (rows[8320]['ticks_per_MiB'] < rows[8448]['ticks_per_MiB'] <
+            rows[8704]['ticks_per_MiB'])
+    # The 64 MiB frozen range holds; the 68 MiB one does not, and is reported
+    # as outside rather than widened after the capture.
+    predictions = {row['n']: row for row in result['predictions']}
+    assert predictions[8192]['within_range'] is True
+    assert predictions[8704]['within_range'] is False
+
+
 def test_parse_records_accepts_pre_push_stale_event():
     ring = Ring()
     ring.ns = BASE_NS

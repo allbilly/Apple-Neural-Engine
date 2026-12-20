@@ -51,9 +51,9 @@ base-M1 counter source; keep GGML reductions on CPU.
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
 | E · T6 internal timing | Blocked on hardware counters | TM spans measured; no validated independent DMA, compute or stall counter source on base M1. |
 
-Current archive coverage (`silicon/oracle_rtl_coverage.py`): **64 total** —
+Current archive coverage (`silicon/oracle_rtl_coverage.py`): **65 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
-**1** prefill layout diagnostic and **16** timing. Includes calibration data.
+**1** prefill layout diagnostic and **17** timing. Includes calibration data.
 Tiny and base Whisper replay starts at normalized scratch; small also
 reconstructs the normalized tensor from residual inputs.
 
@@ -121,10 +121,15 @@ whole softmax uses the GPT-2 table.
   (`silicon/m1_weight_sweep_3072.json`) keeps the knee at the same byte size
   (≤41 below, 122–419 above). Host-timed input density
   (`silicon/m1_input_density.json`) is 0.992 dense/single-row, so there is no
-  measurable zero-row skipping. TM-based
-  holdouts and the remaining capture schedules still need the M1 runtime with
-  root. Hardware-counter attribution stays blocked: no validated independent
-  base-M1 DMA, compute or stall counter source exists. Resume it only with one.
+  measurable zero-row skipping. The first physical TM sweep
+  (`silicon/m1_tm_sweep.json`) confirms the knee location at 64 MiB
+  (576–585 ticks/MiB through 64, then 664 at 65 and 994 at 68). H1's sharp
+  threshold is supported in location but not magnitude: 65 MiB is 1.14× the
+  63–64 mean, short of the frozen 1.25×, and the 68 MiB value is 4% above its
+  frozen range (reported, not widened). TM holdouts E2–E5 and the interleaved
+  schedule still need the privileged session. Hardware-counter attribution
+  stays blocked: no validated independent base-M1 DMA, compute or stall
+  counter source exists. Resume it only with one.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
 
 ## Offline verification
