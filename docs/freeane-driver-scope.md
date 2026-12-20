@@ -429,6 +429,14 @@ Repeat the sweep at K = 3072 around 60, 62, 64, 66 and 72 MiB. H1 predicts
 the knee in weight bytes is K-independent; a shifted knee points to geometry
 (H4) or to K-dependent split efficiency.
 
+Ring budget: one module load records at most 23 measured submissions. On the
+uncapped runtime the K = 4096 list above at two repeats is 14 and fits, the
+K = 3072 list is 10, E2 is 10, E3 is 16 and E5 is 16. A fully interleaved
+E1 schedule (64 MiB alternating with every other shape, two repeats) is 24
+and must be split across two module loads; E4 at 16 repeats per mode is 32
+and needs the same treatment. The current capture runs shapes sequentially,
+not interleaved, so a session that needs interleaving is an open item.
+
 **E2, factorization at fixed bytes:** 64 MiB as (8192, 4096),
 (16384, 2048) and (4096, 8192); 72 MiB as (9216, 4096) and (18432, 2048),
 uncapped. Two repeats, alternating with the 64 MiB reference.
@@ -469,19 +477,34 @@ before any new hypothesis is added. Evidence from this remains measured
 timing only; attributing the mechanism still needs an independent counter
 source.
 
-E1 is wired to `SWEEP_SHAPES` and can be captured and analyzed as:
+E1 is wired to `SWEEP_SHAPES` on the uncapped runtime only and can be captured
+and analyzed as:
 
 ```sh
 .venv/bin/python -m silicon.tm_calibrate capture-sweep > sweep.json
 .venv/bin/python -m silicon.tm_calibrate analyze-sweep sweep.json
 ```
 
+The telemetry ring holds 256 records and is not cleared by reading it. One
+measured submission records 11 records (three markers and the literal event
+lines), so one module load holds at most 23 measured submissions. Warmups are
+unrecorded. E1 as listed is 14 submissions and fits; the fully interleaved
+two-repeat schedule described above is 24 and must be split across two module
+loads, each including the 64 MiB reference. `capture-attribution` refuses a
+plan over the budget before touching the device, and `analyze-attribution`
+excludes warmups from the recorded job count.
+
 `analyze-sweep` validates the recorded shape list, repeats and library hashes
 instead of pinning the original three-shape matrix; `analyze-attribution`
-still rejects a sweep archive. E2 and E3 use the same capture path with
-`SWEEP_SHAPES` edited to the listed shapes; E3 also needs the input vector
-varied in the capture loop, which is not implemented. E5 needs a new FreeANE
-cap build.
+still rejects a sweep archive. It also reports a per-shape median of final
+ticks and ticks per MiB, and checks the frozen 64-72 MiB ranges only on the
+exact shapes they were recorded on. E2 uses the same capture path with
+`SWEEP_SHAPES` edited to the listed shapes. `validate_plan` derives the capped
+tile width from `64 MiB / (2 K)`, so K = 3072 and K = 2048 plans are checked
+against the cap they actually use. E3 needs the input vector varied in the
+capture loop, and E4/E5 need their own call schedules; none of those three is
+implemented. E5 can avoid a new FreeANE build by running separate prepared
+calls, at the cost of extra dispatch overhead that must be reported.
 
 ## Earlier prototype
 

@@ -49,10 +49,12 @@ ATTRIBUTION_RUNTIMES = ('capped', 'matched-uncapped')
 ATTRIBUTION_REPEATS = 2
 ATTRIBUTION_WARMUPS = 1
 SHAPES = ((8192, 4096), (8704, 4096), (9216, 4096))
-# E1 in docs/freeane-driver-scope.md: a fine sweep around the 64 MiB knee.
-# Unique shapes run with both runtimes in one session.
+# E1 in docs/freeane-driver-scope.md: a fine sweep around the 64 MiB knee on
+# the uncapped runtime.  Seven shapes times two repeats is 14 measured
+# submissions, within the 256-record ring; running both runtimes is not.
 SWEEP_SHAPES = ((8192, 4096), (7680, 4096), (7936, 4096), (8064, 4096),
                 (8320, 4096), (8448, 4096), (8704, 4096))
+SWEEP_RUNTIMES = ('matched-uncapped',)
 SWEEP_MIN_SHAPES = 3
 SWEEP_MAX_WEIGHT_BYTES = 128 * 2**20
 WORKLOAD = (32, 768, 768)
@@ -75,6 +77,11 @@ OBSERVED_EVENT_LINE_SHAPE = {
 FIRST_INFO = OBSERVED_EVENT_LINE_SHAPE[0][0]
 TERMINAL_INFO = OBSERVED_EVENT_LINE_SHAPE[0][-1]
 FINAL_PHASE_INFO = OBSERVED_EVENT_LINE_SHAPE[1][-2]
+# The telemetry ring holds 256 records and is not cleared by reading it.
+# One measured submission records three markers plus the literal event lines.
+TM_SLOTS = 256
+RECORDS_PER_JOB = sum(len(line) for line in OBSERVED_EVENT_LINE_SHAPE.values()) + 3
+MAX_RECORDED_JOBS = TM_SLOTS // RECORDS_PER_JOB
 
 
 def require(ok, message):
@@ -361,6 +368,11 @@ def check_sample(sample):
     check_profile(sample['profile'][0])
 
 
+def cap_width(k):
+    """Largest 32-column tile width the 64 MiB padded FP16 cap allows."""
+    return (64 * 2**20 // (2 * k)) // 32 * 32
+
+
 def validate_plan(label, plan, n, k):
     tiles = plan['tiles']
     require((plan['n'], plan['k']) == (n, k) and
@@ -376,7 +388,8 @@ def validate_plan(label, plan, n, k):
             [t['col'] for t in tiles] == [0, tiles[0]['n']][:len(tiles)],
             f'{label}: tile coverage')
     if label == 'capped':
-        expected = [(n, k)] if n <= 8192 else [(8192, k), (n - 8192, k)]
+        width = min(n, cap_width(k))
+        expected = [(n, k)] if n <= width else [(width, k), (n - width, k)]
         require([(t['n'], t['k']) for t in tiles] == expected and
                 max(t['padded_weight_bytes'] for t in tiles) <= 64 * 2**20,
                 'capped tile plan')
@@ -497,8 +510,12 @@ def analyze_calibration(capture, before_text, events_text):
 
 
 def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
-                        repeats=ATTRIBUTION_REPEATS, warmups=ATTRIBUTION_WARMUPS):
+                        repeats=ATTRIBUTION_REPEATS, warmups=ATTRIBUTION_WARMUPS,
+                        runtimes=ATTRIBUTION_RUNTIMES):
     shapes = tuple(tuple(shape) for shape in shapes)
+    runtimes = tuple(runtimes)
+    require(runtimes and len(set(runtimes)) == len(runtimes) and
+            set(runtimes) <= set(RUNTIME_LIBRARIES), 'runtime selection')
     require(capture['schema'] == ATTRIBUTION_SCHEMA and
             capture['driver_build_id'] == T6_BUILD_ID and
             capture['profile_submit'] == 'enabled' and
@@ -509,8 +526,8 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
             capture['repeats'] == repeats and
             capture['warmups'] == warmups,
             'capture identity')
-    require(set(capture['libraries']) == set(ATTRIBUTION_RUNTIMES), 'runtime set')
-    for label in ATTRIBUTION_RUNTIMES:
+    require(set(capture['libraries']) == set(runtimes), 'runtime set')
+    for label in runtimes:
         require(capture['libraries'][label]['library_sha256'] ==
                 RUNTIME_LIBRARIES[label][1], 'runtime hash')
     require(parse_records(before_text) == [], 'ring not empty at start')
@@ -520,13 +537,13 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
         (n, k, label, iteration)
         for n, k in shapes
         for iteration in range(repeats)
-        for label in (ATTRIBUTION_RUNTIMES if iteration % 2 == 0
-                      else tuple(reversed(ATTRIBUTION_RUNTIMES)))
+        for label in (runtimes if iteration % 2 == 0
+                      else tuple(reversed(runtimes)))
     ]
     seen = {(case['n'], case['k'], case['runtime'], case['iteration'])
             for case in cases}
     expected_cases = {(n, k, label, iteration)
-                      for n, k in shapes for label in ATTRIBUTION_RUNTIMES
+                      for n, k in shapes for label in runtimes
                       for iteration in range(repeats)}
     require(seen == expected_cases and len(cases) == len(expected_cases),
             'incomplete attribution matrix')
@@ -589,7 +606,8 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
     # Shape setup can exceed a wrap at the conservative 10 GHz ceiling.
     # Bound the same clock on the first (single-tile) shape before
     # checking every transition, including the gaps between shapes.
-    count = repeats * len(ATTRIBUTION_RUNTIMES)
+    count = max(3, repeats * len(runtimes))
+    require(count <= len(jobs), 'clock calibration needs three jobs')
     seed = clock_interval(jobs, list(range(count)))
     clock = clock_interval(jobs, list(range(len(jobs))), math.ceil(seed['max_hz']))
     clock['initial_interval'] = seed
@@ -627,11 +645,68 @@ def analyze_sweep(capture, before_text, events_text):
                 for shape in shapes), 'sweep shapes')
     require(isinstance(capture.get('repeats'), int) and 1 <= capture['repeats'] <= 4 and
             capture.get('warmups') == 1, 'sweep repeats')
+    libraries = capture.get('libraries')
+    require(isinstance(libraries, dict) and libraries, 'sweep runtimes')
+    runtimes = tuple(label for label in ATTRIBUTION_RUNTIMES if label in libraries)
+    require(set(runtimes) == set(libraries), 'sweep runtimes')
     result = analyze_attribution(capture, before_text, events_text, shapes=shapes,
                                  repeats=capture['repeats'],
-                                 warmups=capture['warmups'])
+                                 warmups=capture['warmups'], runtimes=runtimes)
+    result['shape_summary'] = shape_summary(result['tiles'])
+    result['predictions'] = check_predictions(result['shape_summary'])
     result['schema'] = 'freeane-m1-tm-sweep-analysis-v1'
     return result
+
+
+def shape_summary(tiles):
+    """Median final-interval ticks and cost per MiB for each shape and runtime."""
+    calls = {}
+    for row in tiles:
+        key = (row['runtime'], row['n'], row['k'], row['iteration'])
+        call = calls.setdefault(key, dict(ticks=0, bytes=0, tiles=0))
+        call['ticks'] += row['final_tick_span']
+        call['bytes'] += row['padded_weight_bytes']
+        call['tiles'] += 1
+    grouped = {}
+    for (label, n, k, _), call in calls.items():
+        grouped.setdefault((label, n, k), []).append(call)
+    summary = []
+    for (label, n, k), entries in sorted(
+            grouped.items(), key=lambda item: (item[0][0], item[0][1] * item[0][2])):
+        require(len({(e['bytes'], e['tiles']) for e in entries}) == 1,
+                'inconsistent sweep call')
+        ticks = median(e['ticks'] for e in entries)
+        mib = entries[0]['bytes'] / 2**20
+        summary.append(dict(runtime=label, n=n, k=k, storage_MiB=mib,
+                            tiles=entries[0]['tiles'], median_final_ticks=ticks,
+                            ticks_per_MiB=ticks / mib))
+    return summary
+
+
+# Frozen final-interval ranges from the archived 64-72 MiB matmul jobs, keyed by
+# the exact shape they were recorded on.  They are checked, never widened.
+FROZEN_PREDICTIONS = {
+    (8192, 4096): (36_672, 37_777),
+    (8704, 4096): (64_656, 64_980),
+    (9216, 4096): (97_814, 98_546),
+}
+
+
+def check_predictions(summary):
+    """Compare uncapped single-tile measurements with the frozen ranges."""
+    rows = []
+    for entry in summary:
+        key = (entry['n'], entry['k'])
+        predicted = FROZEN_PREDICTIONS.get(key)
+        if predicted is None or entry['runtime'] != 'matched-uncapped' or entry['tiles'] != 1:
+            continue
+        lo, hi = predicted
+        rows.append(dict(n=entry['n'], k=entry['k'],
+                         storage_MiB=entry['storage_MiB'],
+                         measured_ticks=entry['median_final_ticks'],
+                         predicted_ticks=[lo, hi],
+                         within_range=lo <= entry['median_final_ticks'] <= hi))
+    return rows
 
 
 def make_archive(schema, capture, files):
@@ -839,20 +914,39 @@ def capture_calibration():
                         {'before': before_text, 'events': events_text})
 
 
+def planned_submissions(label, n, k):
+    """Upper bound on submissions for one prepared call of this runtime."""
+    if label != 'capped':
+        return 1
+    width = cap_width(k)
+    return (n + width - 1) // width
+
+
 def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
-                        warmups=ATTRIBUTION_WARMUPS):
+                        warmups=ATTRIBUTION_WARMUPS,
+                        runtimes=ATTRIBUTION_RUNTIMES):
+    shapes = tuple(tuple(shape) for shape in shapes)
+    runtimes = tuple(runtimes)
+    require(runtimes and len(set(runtimes)) == len(runtimes) and
+            set(runtimes) <= set(RUNTIME_LIBRARIES), 'runtime selection')
+    expected_submissions = repeats * sum(
+        planned_submissions(label, n, k) for n, k in shapes for label in runtimes)
+    require(expected_submissions <= MAX_RECORDED_JOBS,
+            f'ring capacity: {expected_submissions} measured submissions exceed '
+            f'{MAX_RECORDED_JOBS}; split the experiment across module reloads')
     state = host_state(PARAMS)
     require(state['module_build_id'] == T6_BUILD_ID and
             state['profile_events_parameter'] and state['ane_stats_attribute'],
             'telemetry module is not loaded with stats')
     libraries = {}
-    for label, (library, digest) in RUNTIME_LIBRARIES.items():
+    for label in runtimes:
+        library, digest = RUNTIME_LIBRARIES[label]
         path = REPO / library
         require(file_sha256(path) == digest, f'{label} library hash')
         libraries[label] = path
     original_events = bool_parameter(PARAMS / 'profile_events')
-    runtimes = {label: Runtime(label, libraries[label], PARAMS)
-                for label in ATTRIBUTION_RUNTIMES}
+    instances = {label: Runtime(label, libraries[label], PARAMS)
+                 for label in runtimes}
     report = dict(
         schema=ATTRIBUTION_SCHEMA, kernel=platform.release(), device='apple,t8103',
         driver_build_id=state['module_build_id'], profile_submit=state['profile_submit'],
@@ -862,7 +956,7 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
         libraries={}, cases=[],
     )
     try:
-        for label, runtime in runtimes.items():
+        for label, runtime in instances.items():
             runtime.open()
             report['libraries'][label] = runtime.describe()
         set_profile_events(0)
@@ -873,17 +967,17 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
             weights, x, expected = vectors(n, k)
             plans, outputs, infos = {}, {}, {}
             try:
-                for label in ATTRIBUTION_RUNTIMES:
-                    plans[label] = runtimes[label].prepare(n, k, weights)
+                for label in runtimes:
+                    plans[label] = instances[label].prepare(n, k, weights)
                     outputs[label] = np.empty_like(expected)
                     infos[label] = validate_plan(
-                        label, runtimes[label].plan_info(plans[label], n, k), n, k)
+                        label, instances[label].plan_info(plans[label], n, k), n, k)
                 del weights
                 for iteration in range(repeats):
-                    order = (ATTRIBUTION_RUNTIMES if iteration % 2 == 0
-                             else tuple(reversed(ATTRIBUTION_RUNTIMES)))
+                    order = (runtimes if iteration % 2 == 0
+                             else tuple(reversed(runtimes)))
                     for label in order:
-                        runtime = runtimes[label]
+                        runtime = instances[label]
                         plan, y = plans[label], outputs[label]
                         set_profile_events(0)
                         warm = call_runtime(runtime, plan, x, y, expected)
@@ -908,16 +1002,17 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
                         ))
             finally:
                 for label, plan in plans.items():
-                    runtimes[label].free_plan(plan)
+                    instances[label].free_plan(plan)
         set_profile_events(0)
         report['stats_after'] = STATS.read_text()
         events_text = RING.read_text()
         recorded = sum(case['call']['submissions'] for case in report['cases'])
+        require(recorded <= MAX_RECORDED_JOBS, 'ring capacity exceeded')
         require(len(parse_records(events_text)) == recorded,
                 'unexpected attribution job count')
         require(host_state(PARAMS) == state, 'driver state changed during capture')
     finally:
-        for runtime in runtimes.values():
+        for runtime in instances.values():
             runtime.close()
         set_profile_events(original_events)
     return make_archive(ATTRIBUTION_ARCHIVE_SCHEMA, report,
@@ -938,7 +1033,7 @@ def main():
     elif args.command == 'capture-attribution':
         result = capture_attribution()
     elif args.command == 'capture-sweep':
-        result = capture_attribution(shapes=SWEEP_SHAPES)
+        result = capture_attribution(shapes=SWEEP_SHAPES, runtimes=SWEEP_RUNTIMES)
     else:
         archive = json.loads(args.archive.read_text())
         if args.command == 'analyze-calibration':

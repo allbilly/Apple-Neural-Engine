@@ -102,13 +102,16 @@ whole softmax uses the GPT-2 table.
   passed with 19 recorded jobs and no lost records.
 - [x] **T6 · Matched event spans:** both IRQ lines agreed on 16 jobs.
   The slowdown appears inside first-to-terminal TM spans above 64 MiB.
-- [ ] **T6 · Attribution:** the final TM interval carries over 99% of each span
-  and its cost per MiB is flat to 64 MiB (573–590 ticks) then rises (951–956 at
+- [ ] **T6 · Attribution:** the final TM interval carries most of each span
+  (over 99% for 64–72 MiB tiles, over 90% for 4–8 MiB remainder tiles) and its
+  cost per MiB is flat to 64 MiB (573–590 ticks) then rises (951–956 at
   68 MiB, 1359–1369 at 72 MiB). A frozen sweep and experiment matrix with
   decision rules is in [docs/freeane-driver-scope.md](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments);
-  `capture-sweep`/`analyze-sweep` are ready. Hardware-counter attribution stays
-  blocked: no validated independent base-M1 DMA, compute or stall counter
-  source exists. Resume it only with one.
+  `capture-sweep`/`analyze-sweep` implement E1 on the uncapped runtime within
+  the 256-record ring, and E2 runs by editing `SWEEP_SHAPES`. E3–E5 still need
+  capture schedules; the physical run needs the M1 runtime with root.
+  Hardware-counter attribution stays blocked: no validated independent base-M1
+  DMA, compute or stall counter source exists. Resume it only with one.
 - [ ] **FPGA (`feat/fpga`):** physical implementation and [board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification) stay on `feat/fpga`.
 
 ## Offline verification

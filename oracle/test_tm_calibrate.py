@@ -72,11 +72,12 @@ def tile(col, n, k):
 
 
 def plan_for(label, n, k):
-    widths = [n] if label != 'capped' or n <= 8192 else [8192, n - 8192]
+    width = tm.cap_width(k)
+    widths = [n] if label != 'capped' or n <= width else [width, n - width]
     tiles, col = [], 0
-    for width in widths:
-        tiles.append(tile(col, width, k))
-        col += width
+    for tile_width in widths:
+        tiles.append(tile(col, tile_width, k))
+        col += tile_width
     return dict(n=n, k=k, tile_count=len(tiles), chunks=1, tiles=tiles)
 
 
@@ -148,15 +149,16 @@ def calibration_archive():
 
 
 def attribution_archive(shapes=tm.SHAPES, repeats=tm.ATTRIBUTION_REPEATS,
-                        warmups=tm.ATTRIBUTION_WARMUPS):
+                        warmups=tm.ATTRIBUTION_WARMUPS,
+                        runtimes=tm.ATTRIBUTION_RUNTIMES):
     ring = Ring()
     cases = []
     total_jobs = 0
     for n, k in shapes:
-        plans = {label: plan_for(label, n, k) for label in tm.ATTRIBUTION_RUNTIMES}
+        plans = {label: plan_for(label, n, k) for label in runtimes}
         for iteration in range(repeats):
-            order = (tm.ATTRIBUTION_RUNTIMES if iteration % 2 == 0
-                     else tuple(reversed(tm.ATTRIBUTION_RUNTIMES)))
+            order = (runtimes if iteration % 2 == 0
+                     else tuple(reversed(runtimes)))
             for label in order:
                 plan = plans[label]
                 count = plan['tile_count']
@@ -179,11 +181,12 @@ def attribution_archive(shapes=tm.SHAPES, repeats=tm.ATTRIBUTION_REPEATS,
                     warmup_submissions=count, output_verified=True,
                     output_sha256='b' * 64,
                 ))
+    assert len(ring.records) <= tm.TM_SLOTS, 'test archive exceeds the physical ring'
     capture = dict(
         schema=tm.ATTRIBUTION_SCHEMA, kernel='test-kernel', device='apple,t8103',
         driver_build_id=tm.T6_BUILD_ID, profile_submit='enabled', poll_sleep_us=1,
-        libraries={label: dict(library_sha256=digest)
-                   for label, (_, digest) in tm.RUNTIME_LIBRARIES.items()},
+        libraries={label: dict(library_sha256=tm.RUNTIME_LIBRARIES[label][1])
+                   for label in runtimes},
         shapes=[list(shape) for shape in shapes],
         repeats=repeats, warmups=warmups,
         cases=cases, stats_before=stats_text(0, 0),
@@ -307,29 +310,80 @@ def test_physical_final_phase_cost_per_mib_cliffs_at_64():
 
 
 def test_sweep_analysis_uses_recorded_shapes():
-    archive = attribution_archive(shapes=tm.SWEEP_SHAPES)
+    archive = attribution_archive(shapes=tm.SWEEP_SHAPES, runtimes=tm.SWEEP_RUNTIMES)
     capture, before, events = tm.verify_archive(
         json.loads(json.dumps(archive)), tm.ATTRIBUTION_ARCHIVE_SCHEMA,
         tm.ATTRIBUTION_SCHEMA)
     result = tm.analyze_sweep(capture, before, events)
     assert result['schema'] == 'freeane-m1-tm-sweep-analysis-v1'
-    assert len(result['cases']) == len(tm.SWEEP_SHAPES) * tm.ATTRIBUTION_REPEATS * 2
-    assert len(result['tiles']) == 34
-    assert result['lines_agree'] == {'first': 34, 'terminal': 34}
+    assert len(result['cases']) == len(tm.SWEEP_SHAPES) * tm.ATTRIBUTION_REPEATS
+    assert len(result['tiles']) == len(tm.SWEEP_SHAPES) * tm.ATTRIBUTION_REPEATS
+    assert result['lines_agree'] == {
+        'first': len(tm.SWEEP_SHAPES) * tm.ATTRIBUTION_REPEATS,
+        'terminal': len(tm.SWEEP_SHAPES) * tm.ATTRIBUTION_REPEATS}
+    # Uncapped calls are one tile, so every shape has a summary row.
+    assert len(result['shape_summary']) == len(tm.SWEEP_SHAPES)
+    assert all(row['tiles'] == 1 for row in result['shape_summary'])
+    # Frozen ranges are checked only on the exact archived shapes.
+    assert [(row['n'], row['k'], row['within_range'])
+            for row in result['predictions']] == [
+        (8192, 4096, False), (8704, 4096, False)]
     # The strict attribution entry point still pins the original matrix.
     with pytest.raises(ValueError, match='capture identity'):
         tm.analyze_attribution(capture, before, events)
 
 
-@pytest.mark.parametrize('shapes, repeats, match', [
-    (((8192, 4096), (8704, 4096)), 2, 'sweep shapes'),
-    (((8192, 4096), (8192, 4096), (8704, 4096)), 2, 'sweep shapes'),
-    (((8192, 4096), (8704, 4096), (8191, 4096)), 2, 'sweep shapes'),
-    (((8192, 4096), (8704, 4096), (32768, 4096)), 2, 'sweep shapes'),
-    (tm.SWEEP_SHAPES, 5, 'sweep repeats'),
+def test_sweep_budget_fits_the_ring():
+    submissions = tm.ATTRIBUTION_REPEATS * sum(
+        tm.planned_submissions(label, n, k)
+        for n, k in tm.SWEEP_SHAPES for label in tm.SWEEP_RUNTIMES)
+    assert tm.MAX_RECORDED_JOBS == tm.TM_SLOTS // tm.RECORDS_PER_JOB == 23
+    assert submissions == 14 <= tm.MAX_RECORDED_JOBS
+
+
+def test_capture_rejects_a_sweep_that_overflows_the_ring():
+    # The budget check runs before any hardware access.
+    with pytest.raises(ValueError, match='ring capacity'):
+        tm.capture_attribution(shapes=tm.SWEEP_SHAPES,
+                               runtimes=tm.ATTRIBUTION_RUNTIMES)
+
+
+def test_ring_snapshot_rejects_overwritten_records():
+    ring = Ring()
+    for index in range(tm.MAX_RECORDED_JOBS + 1):
+        ring.add_job(BASE_NS + index * 100_000)
+    text = ring_text(ring.records).replace('# overwritten=0', '# overwritten=8')
+    with pytest.raises(ValueError, match='ring overwrite'):
+        tm.parse_records(text)
+
+
+@pytest.mark.parametrize('n, k', [(11264, 3072), (16384, 2048), (4096, 8192)])
+def test_capped_plan_validation_uses_the_k_dependent_cap(n, k):
+    width = tm.cap_width(k)
+    assert width == (64 * 2**20 // (2 * k)) // 32 * 32
+    plan = plan_for('capped', n, k)
+    tm.validate_plan('capped', plan, n, k)
+    assert plan['tiles'][0]['n'] == min(n, width)
+    if n > width:
+        bad = dict(n=n, k=k, tile_count=2, chunks=1,
+                   tiles=[tile(0, 8192, k), tile(8192, n - 8192, k)])
+        if width != 8192:
+            with pytest.raises(ValueError, match='capped tile plan'):
+                tm.validate_plan('capped', bad, n, k)
+
+
+@pytest.mark.parametrize('shapes, repeats, runtimes, match', [
+    (((8192, 4096), (8704, 4096)), 2, tm.ATTRIBUTION_RUNTIMES, 'sweep shapes'),
+    (((8192, 4096), (8192, 4096), (8704, 4096)), 2, tm.ATTRIBUTION_RUNTIMES,
+     'sweep shapes'),
+    (((8192, 4096), (8704, 4096), (8191, 4096)), 2, tm.ATTRIBUTION_RUNTIMES,
+     'sweep shapes'),
+    (((8192, 4096), (8704, 4096), (32768, 4096)), 2, tm.ATTRIBUTION_RUNTIMES,
+     'sweep shapes'),
+    (tm.SWEEP_SHAPES[:3], 5, tm.SWEEP_RUNTIMES, 'sweep repeats'),
 ])
-def test_sweep_analysis_rejects_out_of_bounds(shapes, repeats, match):
-    archive = attribution_archive(shapes=shapes, repeats=repeats)
+def test_sweep_analysis_rejects_out_of_bounds(shapes, repeats, runtimes, match):
+    archive = attribution_archive(shapes=shapes, repeats=repeats, runtimes=runtimes)
     capture, before, events = tm.verify_archive(
         archive, tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
     with pytest.raises(ValueError, match=match):
