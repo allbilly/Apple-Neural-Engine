@@ -496,7 +496,9 @@ not constant, so H2/H3 are rejected; H4 is not supported because 63 MiB is not
 elevated. H1's sharp-threshold shape is supported, but its 65 MiB magnitude is
 not: 664 is 1.14× the 63–64 mean, below the frozen 1.25×. The 64 MiB frozen
 range holds; the 68 MiB value (67,560 ticks) is 4% above the frozen
-64,656–64,980 range and is reported as outside rather than widened.
+64,656–64,980 range and is reported as outside rather than widened. Both
+68 MiB repeats (65,312 and 69,809 ticks) lie above that range, so this is a
+consistent session shift, not one outlier.
 
 **E2, factorization at fixed bytes:** 64 MiB as (8192, 4096),
 (16384, 2048) and (4096, 8192); 72 MiB as (9216, 4096) and (18432, 2048),
