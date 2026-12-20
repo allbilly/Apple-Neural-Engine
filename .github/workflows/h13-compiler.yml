@@ -15,6 +15,7 @@ on:
       - silicon/h13_bundle.py
       - silicon/h13_batch.py
       - silicon/h13_bridge.mm
+      - silicon/h13_stats_probe.py
       - silicon/audit_h13.py
 permissions:
   contents: read
@@ -75,6 +76,9 @@ jobs:
             echo "::error::Could not link the private Apple compiler on this runner"
             exit 1
           fi
+      - name: Probe whether debug compiler options emit __DEBUG,__debug_info
+        if: ${{ !cancelled() && steps.bridge.outcome == 'success' }}
+        run: python -m silicon.h13_stats_probe build/reference build/ane-compile-hwx build/reports
       - name: Compile identical MIL and compare with decoded H13 references
         run: python -m silicon.compare_h13 build/reference build/compiler/build/mil-hwxc build/ane-compile-hwx build/reports
       - name: Probe matmul activation chains, standalone operations and reductions offline
