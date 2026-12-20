@@ -117,14 +117,14 @@ grows an H13 program by one page.
 - [ ] Dump ANECompiler strings around `EnableSummaryPerformanceStats` to find
   sibling keys and the `h13g` options-plist structure.
 - [ ] Compare macOS 15 and 26 payloads for the same graph (compiler drift).
-- [ ] Kernel extension: the option probe at `0f6a4a1` found no `MH_FILESET` in
-  the runner kernelcache. The old inline parser compared the Mach-O magic
-  against `0xcafef00d`; `MH_FILESET` is a file type (`0xc`) and the magic is
-  `0xfeedfacf`. The probe now uses
+- [ ] Kernel extension (needs a real T8103 macOS install; the CI VM cannot
+  supply it): the option probe at `2c6d6cb` found
+  `BootKernelExtensions.kc` (204 entries) and `SystemKernelExtensions.kc`
+  (172 entries), both `MH_FILESET`, but no ANE kext among their entries, and
+  the plain `kernel.release.*` files are `MH_EXECUTE`. The probe now uses
   [silicon/kernelcache_ane.py](silicon/kernelcache_ane.py), which checks the
-  file type, prefers `kernel.release.t8103` and searches
-  `/System/Library/KernelCollections/*.kc`. Run it where a T8103 kernel
-  collection exists, archive `AppleH11ANEInterface`, and dump
+  file type instead of comparing the magic against `0xcafef00d`. On the M1's
+  macOS (or an IPSW kernelcache), archive `AppleH11ANEInterface` and dump
   `ANEH13_PerfCtr`, `initStatsBufferSection`, `StartPerformanceCounters`,
   `ReadPerformanceCounters`, `statsMask` and `__debug_info`.
 
@@ -147,12 +147,11 @@ verify the SHA-256 against the GitHub artifact `digest` before use.
   passed with 19 recorded jobs and no lost records.
 - [x] **T6 · Matched event spans:** both IRQ lines agreed on 16 jobs.
   The slowdown appears inside first-to-terminal TM spans above 64 MiB.
-- [ ] **T6 · Interleaved repeat:** one repeat of the interleaved E1 sweep is
-  captured (`silicon/m1_tm_sweep_interleaved.json`). A second repeat needs a
-  privileged reload: `sudo -n` reports "a password is required" and
-  `/sys/kernel/debug` is root-only. With sudo, capture and analyze with
-  `capture-sweep --interleaved --repeats 2` and `analyze-sweep`
-  (`silicon.tm_calibrate`), archiving the JSON.
+- [x] **T6 · Interleaved repeat:** two repeats of the interleaved E1 sweep are
+  archived as `silicon/m1_tm_sweep_interleaved.json` and the split
+  `silicon/m1_tm_sweep_interleaved_r2_{a,b}.json` (12 measured submissions per
+  module load). Medians agree within 1.0% at all seven sizes and both halves
+  pass `analyze-sweep`.
 - [ ] **T6 · Attribution:** the final TM interval carries most of each span
   (over 99% for 64–72 MiB tiles, over 90% for 4–8 MiB remainder tiles) and its
   cost per MiB is flat to 64 MiB (573–590 ticks) then rises (951–956 at

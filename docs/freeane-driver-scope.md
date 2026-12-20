@@ -284,6 +284,14 @@ cell. It also means a runner should obtain
 ANECompiler by dyld-cache extraction (for example `ipsw dyld extract`) rather
 than assuming a flat address-to-file-offset mapping.
 
+Extracting `AppleH11ANEInterface` is macOS-host work too. The option probe at
+`2c6d6cb` found both CI VM kernel collections
+(`BootKernelExtensions.kc`, 204 entries; `SystemKernelExtensions.kc`, 172
+entries) are `MH_FILESET` but contain no ANE kext, and the plain
+`kernel.release.*` files are `MH_EXECUTE`. A T8103 macOS install or an IPSW
+kernelcache is needed; the parser in `silicon/kernelcache_ane.py` reports the
+file type and carves an entry when one exists.
+
 Additional candidates reviewed and rejected as validated sources: the TM
 block exposes `TM_COMMITTED` (TM+0x44), read by an existing local fullchain
 script, plus `TM_IRQ_UNK1`/`TM_IRQ_UNK2`, which the driver reads and discards;
@@ -579,9 +587,9 @@ K = 3072 list is 10, E2 is 14 (two of its shapes are split by the runtime),
 E3 is 16 and E5 is 16. A fully interleaved
 E1 schedule (64 MiB alternating with every other shape, two repeats) is 24
 and must be split across two module loads; E4 at 16 repeats per mode is 32
-and needs the same treatment. Interleaving is implemented (`--interleaved`),
-and one repeat is archived; a two-repeat interleaved session still needs
-splitting across module loads.
+and needs the same treatment. Interleaving is implemented (`--interleaved`).
+A two-repeat interleaved session is split across two module loads of four
+shapes each (12 measured submissions per load); both repeats are archived.
 
 First physical E1 result
 ([`silicon/m1_tm_sweep.json`](../silicon/m1_tm_sweep.json)): 14 jobs, no
@@ -603,6 +611,20 @@ agreeing. Cost per MiB is 575-577 through 64 MiB, then 663 at 65, 757 at 66 and
 (946 vs 951-956) rather than above it as in the sequential capture, so the
 68 MiB discrepancy is session-dependent and remains reported as outside the
 frozen range, not widened.
+
+The second interleaved repeat ran in two module loads of four shapes each
+([`m1_tm_sweep_interleaved_r2_a.json`](../silicon/m1_tm_sweep_interleaved_r2_a.json),
+[`m1_tm_sweep_interleaved_r2_b.json`](../silicon/m1_tm_sweep_interleaved_r2_b.json);
+12 measured submissions per load) and agrees with the first at every size.
+Median final-interval ticks differ by at most 1.0%: 0.58, 0.36, 0.15, 0.13,
+0.66, 0.19 and 0.98% at 60, 62, 63, 64, 65, 66 and 68 MiB. The 64 MiB reference
+appears in both halves and differs by 0.14% between them. Cost per MiB is
+575.9-578.8 through 64 MiB, then 667 at 65, 758 at 66 and 955 at 68. The 64 MiB
+frozen range holds in both halves. The 68 MiB median (64,956.5) is inside its
+frozen range this time, so the repeats straddle that range (the sequential
+capture and first repeat sit above or below it, the second repeat inside) and
+it is not widened. At 65 MiB the repeat is 1.18x the 64 MiB mean, still short
+of H1's frozen 1.25x.
 
 Three follow-up TM captures agree with the host-timed results:
 
@@ -692,8 +714,9 @@ The telemetry ring holds 256 records and is not cleared by reading it. One
 measured submission records 11 records (three markers and the literal event
 lines), so one module load holds at most 23 measured submissions. Warmups are
 unrecorded. E1 as listed is 14 submissions and fits; the fully interleaved
-two-repeat schedule described above is 24 and must be split across two module
-loads, each including the 64 MiB reference. `capture-attribution` refuses a
+two-repeat schedule described above is 24 and was split across two module
+loads of four shapes each, each including the 64 MiB reference; both halves
+are archived. `capture-attribution` refuses a
 plan over the budget before touching the device, and `analyze-attribution`
 excludes warmups from the recorded job count.
 
