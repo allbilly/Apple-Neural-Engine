@@ -185,6 +185,36 @@ accounting in its H14 unary receipts. The T8103 clock ladder documented in
 not establish the TM tick rate. No validated base-M1 DMA or stall counter
 mapping surfaced in the local review.
 
+### Telemetry implementation and calibration
+
+Driver `1db687e` builds against Fairydust `7.1.13+`. `make test` in
+`~/ane_driver` runs the actual drain against mocked registers, checks
+the baseline MMIO order and exercises concurrent ring snapshots. The
+optional T2 fixture passed with `ANE_T2_HWX` set to the width-64 sum HWX.
+The running module remains `92f1005`. No clock result is claimed.
+
+After approved deployment, use a fresh binding and exclusive access.
+The root-only debugfs file `ane_tm_<platform-device-name>` contains
+256 records. The driver README specifies each field. `profile_submit`
+and `profile_events` must both be enabled for event collection; record
+the original settings and restore them at the end. Capture the starting
+header, run a short series of identical previously qualified commands,
+then save a complete snapshot before unrelated submissions. Compare
+outputs and host times with recording disabled. Repeat with varied idle
+gaps and across runtime suspend in separate runs.
+
+```sh
+python3 -m silicon.tm_timeline snapshot.txt --since "$START_HEAD" --max-hz "$CLOCK_BOUND"
+```
+
+Use an independently justified upper bound on tick frequency. For each
+line the analyzer brackets a terminal event between host push and drain.
+It intersects frequency intervals across pairs, allowing one tick of
+quantization. It rejects missing records, stale events, failed jobs,
+ambiguous wraps and inconsistent rates. A compatible interval only
+supports a free-running clock hypothesis for that snapshot. It cannot
+identify DMA activity or prove a counter survives power transitions.
+
 ## Earlier prototype
 
 An isolated prototype explored bounds checks, completion events, DMA

@@ -115,6 +115,7 @@ RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_driver_timing.csv': dict(status='timing-data', note='T6 driver drain signatures; internal telemetry blocked'),
     'm1_weight_split_1.json': dict(status='timing-data', note='T6 weight split measurements'),
     'm1_weight_split_2.json': dict(status='timing-data', note='T6 weight split measurements'),
+    'm1_sum_comparison.json': dict(status='timing-data', note='GGML CPU, projection and native ioctl'),
 }
 
 

@@ -727,6 +727,45 @@ The integration script enables and tests it when present. The main
 `freeane` runtime revision `2fb6952` or a compatible successor. Native `reduce_sum`
 requires a separate, verified h13 descriptor.
 
+### GGML scheduler fallback and physical SUM_ROWS comparison
+
+`make test-ggml-fallback` links the pinned `7c36cef95` GGML libraries
+from `build/pinned-ggml-rtl` and headers from `build/paired-asahi/llama.cpp`.
+Use `bash silicon/build_ggml.sh build/paired-asahi/freeane build/paired-asahi/llama.cpp RTL build/pinned-ggml-rtl`
+to prepare the libraries with FreeANE `2fb6952`. The test assigns one
+identity matrix product to RTL and lets the scheduler place SUM_ROWS,
+NORM, RMS_NORM and ADD. All four ran on CPU at width 256 and on strided
+views of widths 193 and 31. All 4,329 results matched CPU-only graphs.
+The initial identity fixture `(i%17-8)/8` failed in FreeANE matmul at
+unit peak. Its pinned scaling rule maps the peak to 32768. The passing
+fixture uses `(i%15-7)/8` to avoid this boundary. The earlier failure
+remains a limitation of the pinned path.
+
+[Physical comparison](../silicon/m1_sum_comparison.json): use the
+`78fa3c144` SUM_ROWS checkout as `LLAMA`, pinned `2fb6952` runtime in
+`build/paired-asahi/freeane`, and the original `92f1005` module.
+
+```sh
+make build-sum-bench
+.venv/bin/python -m silicon.bench_sum "$H13_ARTIFACT_ROOT" build/bench-sum build/new-sum.json
+```
+
+The archived `B_sum_ax3_1x2x2x1024` input has four rows, including
+opposite cancellation cases. CPU and projection returned `[5119,-5119,3,-7]`;
+native FP16 returned `[5116,-5116,3,-7]`, exactly matching its earlier
+hardware receipt. This difference rules out transparent FP32 substitution.
+
+Warm medians from 20 executions per path, dropping four warmups, were
+7.58 µs for one-thread CPU graph compute, 769.27 µs for projection graph
+compute including its conversion and weight preparation, and 24.54 µs
+for the prepared native ioctl alone. Native Python instrumentation also
+measured FP32 conversion to FP16 (2.04 µs), packing (7.12 µs), upload
+(0.56 µs) and full mapped output-bank readback (68.37 µs). Packing and
+upload occur once per pair of fills. The readback copies the entire bank
+for integrity checks. These sequential samples have different timing
+boundaries and exclude setup; they do not estimate end-to-end speedup.
+Keep native offload disabled. This experiment does not time normalization.
+
 ### Native reduction reference protocol
 
 `silicon.reduction` takes one logical FP16 tensor per case. It reduces
@@ -3372,9 +3411,9 @@ Runs all nine bit-exact base-M1 Verilator targets (`test-pe-square`,
   reset recovery, and `4,096/4,096` oracle words across `1,417` seeded
   input bubbles with garbage payloads.
 - [`silicon/oracle_rtl_coverage.py`](../silicon/oracle_rtl_coverage.py) —
-  audits all `52` local M1 archives: `47` archives
+  audits all `53` local M1 archives: `47` archives
   (`8,867,690` counted hardware words) verified bit-exact in their RTL
-  scopes, one prefill scratch diagnostic and four timing files.
+  scopes, one prefill scratch diagnostic and five timing files.
 
 #### Native H13 replay after physical capture
 

@@ -1,5 +1,22 @@
 FREEANE ?= ../freeane
+.DEFAULT_GOAL := test-m1
 LLAMA ?= ../llama.cpp
+GGML_RTL ?= build/pinned-ggml-rtl
+GGML_PIN ?= build/paired-asahi/llama.cpp
+.PHONY: test-ggml-fallback
+test-ggml-fallback:
+	test "$$(git -C $(GGML_PIN) rev-parse HEAD)" = 7c36cef952d9fbb9c6041d88e5c613237d904ddc
+	grep -qx 'FREEANE_BACKEND:STRING=RTL' $(GGML_RTL)/CMakeCache.txt
+	$(CXX) -std=c++17 -UNDEBUG -I$(GGML_PIN)/ggml/include silicon/ggml_fallback.cpp -L$(GGML_RTL)/bin -Wl,-rpath,$(abspath $(GGML_RTL)/bin) -lggml-freeane -lggml-cpu -lggml-base -o $(GGML_RTL)/fallback
+	$(GGML_RTL)/fallback
+
+.PHONY: build-sum-bench
+build-sum-bench:
+	test "$$(git -C $(LLAMA) rev-parse --short=9 HEAD)" = 78fa3c144
+	test "$$(git -C build/paired-asahi/freeane rev-parse HEAD)" = 2fb695284a5e3935ee5d0cda830c4332d1551bc6
+	cmake -S $(LLAMA) -B build/sum-hw -DGGML_FREEANE=ON -DFREEANE_SOURCE=$(CURDIR)/build/paired-asahi/freeane -DFREEANE_BACKEND=HW -DFREEANE_SUM_ROWS=ON -DCMAKE_BUILD_TYPE=Release
+	cmake --build build/sum-hw -j$(JOBS) --target ggml-freeane ggml-cpu
+	$(CXX) -O2 -std=c++17 -UNDEBUG -I$(LLAMA)/ggml/include silicon/bench_sum.cpp -Lbuild/sum-hw/bin -Wl,-rpath,$(CURDIR)/build/sum-hw/bin -lggml-freeane -lggml-cpu -lggml-base -o build/bench-sum
 JOBS ?= 3
 ifneq ($(wildcard .venv/bin/cocotb-config),)
 export PATH := $(CURDIR)/.venv/bin:$(PATH)

@@ -1,0 +1,36 @@
+import pytest
+from silicon.tm_timeline import bounds, parse
+
+
+def snapshot():
+    rows = []
+    for job in range(1, 5):
+        for i, kind in enumerate('BPEEF'):
+            line = i-2 if kind == 'E' else -1
+            tick = (job*1000-2500+line) % 2**32 if line >= 0 else 0
+            info = 0x05010003 if line >= 0 else 0
+            rows.append(f'{len(rows)} {job} {job*1000000+i} 1 4 {kind} {line} {info} {tick} 0')
+    return '# overwritten=0 head=20\n# seq id ns nid tasks kind line info tick rc\n' + '\n'.join(rows)
+
+
+def test_clock_bounds():
+    jobs = parse(snapshot())
+    assert parse(snapshot(), 5) == jobs[1:]
+    with pytest.raises(ValueError):
+        parse(snapshot(), 6)
+    for line in (0, 1):
+        result = bounds(jobs, line, 2_000_000)
+        assert result['min_hz'] < 1_000_000 < result['max_hz']
+        assert result['wraps'] == 1
+    with pytest.raises(ValueError, match='ambiguous'):
+        bounds(jobs, 0, 10**13)
+    with pytest.raises(ValueError, match='inconsistent'):
+        bounds(jobs, 0, 500_000)
+
+
+@pytest.mark.parametrize('old,new', [('overwritten=0', 'overwritten=1'), ('E 0', 'S 0'),
+                                      ('E 1', 'E 0'), ('F -1 0 0 0', 'F -1 0 0 -5'),
+                                      ('P -1', 'B -1'), (str(0x05010003), '0')])
+def test_reject_bad_trace(old, new):
+    with pytest.raises(ValueError):
+        parse(snapshot().replace(old, new, 1))

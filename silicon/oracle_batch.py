@@ -95,6 +95,7 @@ ARCHIVE_GROUPS = {
         'm1_whisper_small_scratch.npz',
         'm1_whisper_products.npz',
     ),
+    'GGML-timing': ('m1_sum_comparison.json',),
     'T6-timing': (
         'm1_latency.csv',
         'm1_driver_timing.csv',

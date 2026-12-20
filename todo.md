@@ -10,7 +10,7 @@ physical M1 submissions, **4,159,344** raw FP16 output words, dual fills
 (`~/ane_driver` `92f1005`). Hardware acquisition for Batches B–D is complete.
 **Numerical replay:** all captured Batch B–D outputs and the 1,500 Whisper
 small normalization rows match. See [replay methods and limits](docs/freeane.md#native-h13-replay-after-physical-capture).
-Next: GGML scheduler fallback tests and offline T6 telemetry tests can proceed independently.
+Next: approved T6 module deployment and calibration. Keep GGML reductions on CPU.
 
 ## Scope and rules
 
@@ -38,7 +38,7 @@ Next: GGML scheduler fallback tests and offline T6 telemetry tests can proceed i
 | T3 | Which reduction arithmetic generalizes? | ✅ Captured schedules exact | Two measured 32-lane trees, octet tails and separate patch merges. |
 | T4 | How do standalone and fused activations differ? | ✅ Bit-exact RTL | All six ops and both controls pass; fused equals `A(M(x))`. |
 | T5 | How do RMSNorm, LayerNorm, and softmax round? | ✅ Captured graphs exact | Fused gain calibration, graph-specific reciprocals and input-only Whisper small. |
-| T6 | Which internal events explain the bandwidth drop above 64 MiB? | Telemetry research open | FreeANE caps weight tiles; the hardware cause remains unknown. |
+| T6 | Which internal events explain the bandwidth drop above 64 MiB? | Driver built, deployment pending | FreeANE caps weight tiles; the hardware cause remains unknown. |
 
 ## Oracle batches
 
@@ -50,9 +50,9 @@ Next: GGML scheduler fallback tests and offline T6 telemetry tests can proceed i
 | D · T5 normalization | ✅ Bit-exact replay | `m1_norm_batch_d.npz` (130 graphs, 2,450,336 words, isolated and chained checks). |
 | E · T6 internal timing | Evidence pending | Calibrate event timestamps and validate counter sources before collecting new timings. |
 
-Current archive coverage (`silicon/oracle_rtl_coverage.py`): **52 total** —
+Current archive coverage (`silicon/oracle_rtl_coverage.py`): **53 total** —
 **47** bit-exact in their stated RTL scopes (`8,867,690` counted words),
-**1** prefill layout diagnostic and **4** timing. Includes calibration data.
+**1** prefill layout diagnostic and **5** timing. Includes calibration data.
 Tiny and base Whisper replay starts at normalized scratch; small also
 reconstructs the normalized tensor from residual inputs.
 
@@ -77,23 +77,24 @@ whole softmax uses the GPT-2 table.
 ### GGML integration
 
 - [x] Pinned RTL declines 15 SUM_ROWS, 61 NORM and 121 RMS_NORM cases.
-- [ ] At the pinned `llama.cpp` revision, run a mixed graph with FreeANE
+- [x] At the pinned `llama.cpp` revision, run a mixed graph with FreeANE
   RTL first and CPU last. Include a supported matrix product as a placement
   control. After `ggml_backend_sched_graph_compute`, assert placement with
   `ggml_backend_sched_get_tensor_backend` and compare unsupported reduction
   and normalization outputs against CPU-only execution. Cover strided views.
-- [ ] Benchmark native, CPU and experimental projection on identical inputs
-  before enabling offload. Report conversion and transfer costs separately.
+- [x] [Benchmark native SUM_ROWS, CPU and projection on identical inputs](docs/freeane.md#ggml-scheduler-fallback-and-physical-sum_rows-comparison).
+  Native FP16 differs from CPU on two cancellation rows and its ioctl alone
+  costs more than CPU graph execution. Leave offload disabled.
 
 ### Independent hardware work
 - [x] **T6 · Mitigation:** [FreeANE caps padded FP16 weight tiles at 64 MiB](https://github.com/allbilly/freeane/commit/1f6a92b).
   [Independent split tests](docs/freeane.md#large-weight-buffers-on-base-m1) confirm the benefit above the threshold.
 - [x] **T6 · Reference review:** [local telemetry sources and host tests](docs/freeane-driver-scope.md#local-telemetry-references).
-- [ ] **T6 · Offline tests:** simulate both IRQ lines, stale pre-launch events,
+- [x] **T6 · Offline tests:** simulate both IRQ lines, stale pre-launch events,
   overflow, ring wrap, concurrent reads and profiling disabled. Verify identical
   MMIO ordering and completion decisions against `92f1005`.
-- [ ] **T6 · Driver:** record every existing TM event under opt-in profiling.
-  Preserve `profile_last`; expose bounded per-device records with loss counts.
+- [x] **T6 · Driver:** `~/ane_driver` `1db687e` adds opt-in per-device records
+  with loss counts. [Build and calibration procedure](docs/freeane-driver-scope.md#telemetry-implementation-and-calibration).
 - [ ] **T6 · Calibration:** after approved module replacement, compare profiling
   on/off overhead and outputs. Establish tick units, wrap behavior and event
   meaning across idle gaps. Reject incomplete traces and ambiguous wraps.

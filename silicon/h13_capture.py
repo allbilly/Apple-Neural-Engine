@@ -138,7 +138,7 @@ def unpack_allow_zero_pad(shape, surface, fill):
     return bytes(out), modes
 
 
-def run_case(fd, h, root, rel_path, report, groups, norm):
+def run_case(fd, h, root, rel_path, report, groups, norm, *, timings=None):
     case = report['case']
     image, = report['images']
     layout = image['layout']
@@ -191,10 +191,17 @@ def run_case(fd, h, root, rel_path, report, groups, norm):
         submissions = 0
 
         for tile_name, x in tile_list:
+            if timings is not None:
+                start = time.monotonic_ns()
             raw_x = h13_io.raw_words(x).copy()
             packed_x = pack(src_shape, raw_x.tobytes(), FILLS[0]).ljust(src_bo_size, bytes([FILLS[0]]))
             check(len(packed_x) == src_bo_size, 'input BO size mismatch')
+            if timings is not None:
+                packed = time.monotonic_ns()
             src_buf[:] = packed_x
+            if timings is not None:
+                timings['pack'].append(packed-start)
+                timings['upload'].append(time.monotonic_ns()-packed)
 
             per_fill = {}
             for fill in FILLS:
@@ -213,7 +220,11 @@ def run_case(fd, h, root, rel_path, report, groups, norm):
                 for b, (bh, _, _) in bank_bos.items():
                     req.handles[b] = bh
 
+                if timings is not None:
+                    start = time.monotonic_ns()
                 fcntl.ioctl(fd, IOCTL_SUBMIT, req)
+                if timings is not None:
+                    timings['native_ioctl'].append(time.monotonic_ns() - start)
                 submissions += 1
 
                 check(bytes(boot_buf[:prog['td_size']]) == prog['boot_head'],
@@ -227,7 +238,11 @@ def run_case(fd, h, root, rel_path, report, groups, norm):
                     bank = port['bank']
                     total = port['total_bytes']
                     _, bbuf, bo_size = bank_bos[bank]
+                    if timings is not None:
+                        start = time.monotonic_ns()
                     raw_bank = bytes(bbuf[:])
+                    if timings is not None:
+                        timings['readback'].append(time.monotonic_ns()-start)
                     if bo_size > total:
                         tail = raw_bank[total:]
                         check(tail == bytes([fill]) * (bo_size - total),
