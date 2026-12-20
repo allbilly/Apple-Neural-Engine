@@ -69,58 +69,33 @@ jobs:
           sysctl -n machdep.cpu.brand_string 2>&1 | tee -a build/probe.txt || true
           sysctl -n hw.model 2>&1 | tee -a build/probe.txt || true
           ls -l /System/Library/Kernels/ 2>&1 | tee -a build/probe.txt || true
-          kernel=
-          for candidate in /System/Library/Kernels/kernel.release.* /System/Library/Kernels/kernel*; do
-            if [ -f "$candidate" ]; then kernel=$candidate; break; fi
+          ls -l /System/Library/KernelCollections/ 2>&1 | tee -a build/probe.txt || true
+          kernels=
+          for candidate in \
+            /System/Library/KernelCollections/*.kc \
+            /System/Library/Kernels/kernel.release.t8103 \
+            /System/Library/Kernels/kernel.release.* \
+            /System/Library/Kernels/kernel; do
+            [ -f "$candidate" ] || continue
+            case " $kernels " in *" $candidate "*) continue ;; esac
+            kernels="$kernels $candidate"
           done
-          echo "kernelcache=${kernel:-not found}" | tee -a build/probe.txt || true
+          echo "kernelcaches=${kernels:-not found}" | tee -a build/probe.txt || true
           ipsw kernel --help 2>&1 | tee -a build/probe.txt || true
-          if [ -n "$kernel" ]; then
+          kext=
+          for kernel in $kernels; do
+            echo "kernelcache=$kernel" | tee -a build/probe.txt || true
+            # ipsw extracts KEXTs from filesets; the local carver reports why a
+            # plain kernel cannot contain one instead of blaming its magic.
             ipsw kernel extract "$kernel" AppleH11ANEInterface -o build/kext 2>&1 | tee -a build/probe.txt || true
-          fi
-          kext=$(find build/kext -type f -iname '*AppleH11ANEInterface*' -print -quit 2>/dev/null || true)
-          if [ -z "$kext" ] && [ -n "$kernel" ]; then
-            {
-              python3 - "$kernel" <<'PY'
-          import struct
-          import sys
-          from pathlib import Path
-
-          data = Path(sys.argv[1]).read_bytes()
-          magic, _, _, _, ncmds, _, _, _ = struct.unpack_from('<8I', data)
-          print(f'kernelcache_magic=0x{magic:08x} bytes={len(data)}')
-          if magic != 0xcafef00d:
-              raise SystemExit('not an MH_FILESET')
-          cursor = 32
-          entries = []
-          for _ in range(ncmds):
-              cmd, size = struct.unpack_from('<2I', data, cursor)
-              if size < 8:
-                  raise SystemExit('bad load command size')
-              if cmd == 0x35 and size >= 32:
-                  _, _, _, fileoff, nameoff, _ = struct.unpack_from('<2IQQII', data, cursor)
-                  end_name = data.find(b'\0', cursor + nameoff)
-                  name = data[cursor + nameoff:end_name].decode('ascii', 'replace')
-                  entries.append((name, fileoff))
-              cursor += size
-          entries.sort(key=lambda item: item[1])
-          for index, (name, fileoff) in enumerate(entries):
-              print(f'fileset_entry[{index}] {name} fileoff=0x{fileoff:x}')
-          for index, (name, fileoff) in enumerate(entries):
-              if 'AppleH11ANEInterface' not in name:
-                  continue
-              end = entries[index+1][1] if index+1 < len(entries) else len(data)
-              out = Path('build/kext')
-              out.mkdir(parents=True, exist_ok=True)
-              (out/'AppleH11ANEInterface').write_bytes(data[fileoff:end])
-              print(f'carved {name} 0x{fileoff:x}..0x{end:x} -> {out/"AppleH11ANEInterface"} ({end-fileoff} bytes)')
-              break
-          else:
-              print('AppleH11ANEInterface not found in fileset entries')
-          PY
-            } 2>&1 | tee -a build/probe.txt || true
-            kext=$(find build/kext -type f -name AppleH11ANEInterface -print -quit 2>/dev/null || true)
-          fi
+            kext=$(find build/kext -type f -iname '*AppleH11ANEInterface*' -print -quit 2>/dev/null || true)
+            if [ -z "$kext" ]; then
+              python3 -m silicon.kernelcache_ane "$kernel" AppleH11ANEInterface \
+                -o build/kext/AppleH11ANEInterface 2>&1 | tee -a build/probe.txt || true
+              kext=$(find build/kext -type f -name AppleH11ANEInterface -print -quit 2>/dev/null || true)
+            fi
+            [ -n "$kext" ] && break
+          done
           echo "kext=${kext:-not found}" | tee -a build/probe.txt || true
           if [ -n "$kext" ]; then
             nm -a "$kext" 2>&1 | grep -Ei 'ANEH13_PerfCtr|PerfCtrConfig|initStatsBufferSection|StartPerformanceCounters|ReadPerformanceCounters|statsMask|__debug_info' | tee -a build/probe.txt || true
