@@ -445,6 +445,14 @@ because 64 MiB / (2 K) is not a multiple of 32, but the nearest points
 (63.94 and 64.125 MiB) bracket it at 2.11 and 2.14 ms. The threshold follows
 weight bytes, not the N/K factorization, as H1 predicts.
 
+Input density at 72 MiB
+([`silicon/m1_input_density.json`](../silicon/m1_input_density.json)) shows no
+zero-row skipping: a dense 32-row input took a median 4.73 ms and a
+single-active-row input 4.77 ms (ratio 0.992, inside the ±3% band). The
+projection is dominated by weight handling, not by the number of active input
+rows, so H3 with row skipping is rejected at this granularity. The TM-based E3
+remains the planned confirmation.
+
 Hypotheses:
 
 - **H1 capacity threshold:** per-engine weight storage saturates at 64 MiB,

@@ -109,6 +109,7 @@ ARCHIVE_GROUPS = {
         'm1_weight_factorization.json',
         'm1_weight_sweep.json',
         'm1_weight_sweep_3072.json',
+        'm1_input_density.json',
     ),
 }
 
