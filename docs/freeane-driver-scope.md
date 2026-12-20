@@ -428,6 +428,15 @@ single 72 MiB tile took 5.41 ms while the automatically split 64+8 MiB form
 took 3.62 ms, consistent with per-tile capacity but confounded by the runtime's
 own split. Equal logical bytes do not imply equal executed geometry.
 
+The fine host-timed sweep
+([`silicon/m1_weight_sweep.json`](../silicon/m1_weight_sweep.json), four
+rotated blocks, 64 samples per shape) locates the knee at 64 MiB: segment
+slopes are 3.7, 14.1 and 72.3 µs/MiB from 60 to 64 MiB, then 316, 262 and
+315 µs/MiB from 64 to 68. The 64 MiB median (2.06 ms) agrees with the
+independent matched-cliff archive (2.06 ms). This is the host-timed analogue
+of E1 and supports H1 over H2, H3 and H4; the TM sweep remains the planned
+confirmation, and host timing cannot separate the mechanism.
+
 Hypotheses:
 
 - **H1 capacity threshold:** per-engine weight storage saturates at 64 MiB,
