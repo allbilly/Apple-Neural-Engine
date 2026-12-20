@@ -501,6 +501,20 @@ range holds; the 68 MiB value (67,560 ticks) is 4% above the frozen
 68 MiB repeats (65,312 and 69,809 ticks) lie above that range, so this is a
 consistent session shift, not one outlier.
 
+Three follow-up TM captures agree with the host-timed results:
+
+- **K = 3072 sweep** (`m1_tm_sweep_3072.json`): 10 jobs. Cost per MiB is
+  575.7, 574.5 and 580.2 at 60, 62.06 and 63.94 MiB, then 714 at 66 and 1198.8
+  at 72. The knee is again at 64 MiB.
+- **Equal-byte factorizations** (`m1_tm_factorization.json`): 14 jobs. The
+  three 64 MiB forms are 578.5, 588.2 and 601.0 ticks/MiB (spread 4%), so
+  geometry is not resolved there. At 72 MiB, one 72 MiB tile is 1368.6 while
+  the runtime-split 64+8 MiB form is 616.0, 2.2× cheaper. Both frozen
+  predictions (64 and 72 MiB) held.
+- **Input density** (`m1_tm_density.json`): 16 jobs, dense/single-row ratio
+  0.996, inside the ±3% band and matching the host-timed 0.992. There is no
+  zero-row skipping in either measurement.
+
 **E2, factorization at fixed bytes:** 64 MiB as (8192, 4096),
 (16384, 2048) and (4096, 8192); 72 MiB as (9216, 4096) and (18432, 2048),
 uncapped. Two repeats, alternating with the 64 MiB reference.

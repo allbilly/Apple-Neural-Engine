@@ -496,6 +496,45 @@ def test_physical_tm_sweep_knee():
     assert predictions[8704]['within_range'] is False
 
 
+def test_physical_tm_k3072_sweep_keeps_the_knee():
+    root = Path(tm.__file__).parent
+    result = tm.analyze_sweep(*tm.verify_archive(
+        json.loads((root / 'm1_tm_sweep_3072.json').read_text()),
+        tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    assert result['jobs'] == 10 and result['stale_records'] == 0
+    rows = {row['n']: row for row in result['shape_summary']}
+    assert max(rows[n]['ticks_per_MiB'] for n in (10240, 10592, 10912)) < 590
+    assert rows[11264]['ticks_per_MiB'] > 650
+    assert rows[12288]['ticks_per_MiB'] > 1100
+
+
+def test_physical_tm_factorization_separates_executed_geometry():
+    root = Path(tm.__file__).parent
+    result = tm.analyze_sweep(*tm.verify_archive(
+        json.loads((root / 'm1_tm_factorization.json').read_text()),
+        tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    assert result['jobs'] == 14 and result['stale_records'] == 0
+    rows = {(row['n'], row['k']): row for row in result['shape_summary']}
+    at64 = [rows[shape]['ticks_per_MiB'] for shape in
+            ((8192, 4096), (16384, 2048), (4096, 8192))]
+    assert max(at64) / min(at64) < 1.1
+    # Same 72 MiB of weights: the runtime splits 18432x2048 into 64+8 MiB.
+    assert rows[(18432, 2048)]['tiles'] == 2
+    assert (rows[(9216, 4096)]['ticks_per_MiB'] >
+            2 * rows[(18432, 2048)]['ticks_per_MiB'])
+    assert all(row['within_range'] for row in result['predictions'])
+
+
+def test_physical_tm_density_matches_host_timing():
+    root = Path(tm.__file__).parent
+    result = tm.analyze_density(*tm.verify_archive(
+        json.loads((root / 'm1_tm_density.json').read_text()),
+        tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
+    assert result['jobs'] == 16 and result['stale_records'] == 0
+    assert result['density']['within_bandwidth_band'] is True
+    assert 0.97 <= result['density']['dense_over_single_row'] <= 1.03
+
+
 def test_parse_records_accepts_pre_push_stale_event():
     ring = Ring()
     ring.ns = BASE_NS
