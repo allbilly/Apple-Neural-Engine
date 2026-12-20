@@ -22,10 +22,29 @@ build/profile.so: silicon/profile_runtime.py $(FREEANE)/src/freeane.cpp $(wildca
 	python3 silicon/profile_runtime.py $(FREEANE) $@
 
 .PHONY: test-reduction-rtl test-pe-square test-sum32 test-pe-affine test-pe-relu test-ln-regional test-pe-sigmoid test-gpt2-gelu test-h13-exp2 test-m1-pipe test-m1-oracles
-test-reduction-rtl: test-pe-square test-sum32
+test-reduction-rtl: test-pe-square test-sum32 test-h13-reduce
 	$(MAKE) -C sim/reduction
 
-test-m1-oracles: test-pe-square test-sum32 test-pe-relu test-pe-affine test-ln-regional test-pe-sigmoid test-gpt2-gelu test-h13-exp2 test-m1-pipe test-softmax-raw
+test-m1-oracles: test-pe-square test-sum32 test-pe-relu test-pe-affine test-ln-regional test-pe-sigmoid test-gpt2-gelu test-h13-exp2 test-m1-pipe test-softmax-raw test-h13-activation
+
+.PHONY: test-h13-activation test-h13-reduce test-h13-norm
+test-m1-oracles: test-h13-reduce test-h13-norm
+test-h13-norm: test-h13-activation
+	python3 -m silicon.h13_norm_vectors
+	verilator --binary --timing -j $(JOBS) --Mdir build/h13-norm --top-module h13_norm_stage_tb sim/h13_norm_stage_tb.sv rtl/m1/h13_norm_stage.sv rtl/m1/h13_activation.sv rtl/m1/pe_square.sv rtl/m1/pe_affine.sv
+	build/h13-norm/Vh13_norm_stage_tb
+
+test-h13-reduce:
+	mkdir -p build
+	python3 -m silicon.h13_reduction
+	verilator --binary --timing -j $(JOBS) --Mdir build/h13-reduce --top-module h13_reduce_tb sim/h13_reduce_tb.sv rtl/m1/h13_reduce.sv
+	build/h13-reduce/Vh13_reduce_tb
+
+test-h13-activation:
+	mkdir -p build
+	python3 -m silicon.h13_activation
+	verilator --binary --timing -j $(JOBS) --Mdir build/activation --top-module h13_activation_tb sim/h13_activation_tb.sv rtl/m1/h13_activation.sv
+	build/activation/Vh13_activation_tb
 
 .PHONY: test-softmax-raw
 test-softmax-raw:

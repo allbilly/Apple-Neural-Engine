@@ -18,6 +18,15 @@ ROOT = Path(__file__).parent
 
 # Exact classification of local M1 measurement files.
 RTL_BIT_EXACT = {
+    'm1_reduce_w64.npz': dict(rtl='rtl/m1/h13_reduce.sv', target='test-h13-reduce',
+                              words=3290, scope='native width-64 sum/mean/max'),
+    'm1_reduce_widths.npz': dict(rtl='rtl/m1/h13_reduce.sv', target='test-h13-reduce',
+                                 words=66, scope='six width probes; empirical wide schedules'),
+    'm1_reduce_batch_b.npz': dict(rtl='rtl/m1/h13_reduce.sv', target='test-h13-reduce',
+                                  words=1716, scope='141 captured shapes only; dense transfer fails'),
+    'm1_activations_batch_c.npz': dict(
+        rtl='rtl/m1/h13_activation.sv', target='test-h13-activation', words=1703936,
+        scope='C64 measured ROM, C512 transfer, arithmetic matmul controls and fused K1/K256'),
     'm1_softmax_reciprocal.npz': dict(
         rtl='rtl/m1/softmax_rcp.sv + rtl/m1/h13_exp2.sv + rtl/m1/sum32.sv + rtl/m1/pe_affine.sv',
         target='test-softmax-raw', words=36864, scope='GPT-2 dyadic calibration and exponent transfer'),
@@ -97,11 +106,8 @@ RTL_PARTIAL_OR_UNRESOLVED = {
     'm1_whisper_base_scratch.npz': dict(status='unresolved', note='Whisper base scratch'),
     'm1_whisper_small_scratch.npz': dict(status='unresolved', note='Whisper small 1,500-row scratch'),
     'm1_whisper_products.npz': dict(status='diagnostic', note='Whisper product verification'),
-    'm1_reduce_w64.npz': dict(status='captured', note='Batch B1: 3 width-64 sum/mean/max graphs (T2 wide_sum 0x6c10, 3,290 words); RTL pending'),
-    'm1_reduce_widths.npz': dict(status='captured', note='Batch B2: 18 width-probe graphs (w48=0x4400, w1025=0x6cff, 66 words); RTL pending'),
-    'm1_reduce_batch_b.npz': dict(status='captured', note='Batch B3: 141 B_sum_* graphs / 429 cases (1,716 words); RTL pending'),
-    'm1_activations_batch_c.npz': dict(status='captured', note='Batch C: 26 activation/matmul graphs (1,703,936 words, fused==A(M(x))); RTL pending'),
-    'm1_norm_batch_d.npz': dict(status='captured', note='Batch D: 130 norm/stage/rsqrt/inverse/square graphs (2,450,336 words); analysis & RTL pending'),
+    'm1_norm_batch_d.npz': dict(status='partial', rtl='rtl/m1/h13_norm_stage.sv',
+                                note='test-h13-norm: 1,956,024 isolated stage words; dense reductions and whole graphs unresolved'),
     'm1_latency.csv': dict(status='timing-data', note='T6 wall-clock sweep; internal telemetry blocked'),
     'm1_driver_timing.csv': dict(status='timing-data', note='T6 driver drain signatures; internal telemetry blocked'),
     'm1_weight_split_1.json': dict(status='timing-data', note='T6 weight split measurements'),

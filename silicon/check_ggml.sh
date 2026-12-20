@@ -16,11 +16,16 @@ case "$backend" in
     ORACLE|RTL) grep -Fq "FreeANE simulation: $backend (no hardware)" <<<"$result" ;;
     *) exit 2 ;;
 esac
-support=$("$binary" support -b FreeANE -o ADD 2>&1)
-grep -Eq 'ADD\(.*NOT SUPPORTED' <<<"$support"
-if grep 'ADD(' <<<"$support" | grep -v 'NOT SUPPORTED'; then
-    exit 1
-fi
+fallback=(ADD NORM RMS_NORM)
+if [[ ${3:-} != SUM_ROWS ]]; then fallback+=(SUM_ROWS); fi
+for op in "${fallback[@]}"; do
+    support=$("$binary" support -b FreeANE -o "$op" 2>&1)
+    cases=$(grep -E "^[[:space:]]*$op\\(" <<<"$support")
+    if grep -v 'NOT SUPPORTED' <<<"$cases"; then
+        exit 1
+    fi
+    echo "$op: $(wc -l <<<"$cases") cases declined by FreeANE"
+done
 if [[ ${3:-} == SUM_ROWS ]]; then
     rows=$("$binary" test -b FreeANE -o SUM_ROWS 2>&1)
     grep -E 'SUM_ROWS\(.*OK|device submissions|tests passed' <<<"$rows"

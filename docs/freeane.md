@@ -3365,9 +3365,68 @@ Runs all nine bit-exact base-M1 Verilator targets (`test-pe-square`,
   reset recovery, and `4,096/4,096` oracle words across `1,417` seeded
   input bubbles with garbage payloads.
 - [`silicon/oracle_rtl_coverage.py`](../silicon/oracle_rtl_coverage.py) —
-  audits all `46` verified local M1 archives: `22` archives
-  (`544,896` hardware words) verified bit-exact in RTL, `24`
-  partial/unresolved/timing archives, and batches `B`–`E` blocked.
+  audits all `51` local M1 archives: `26` archives
+  (`2,253,904` counted hardware words) verified bit-exact in RTL, `25`
+  partial/unresolved/diagnostic/timing archives. Only Batch E lacks captures.
+
+#### Native H13 replay after physical capture
+
+```sh
+make test-h13-reduce test-h13-norm  # includes test-h13-activation
+.venv/bin/python -m silicon.h13_stages
+.venv/bin/python -m silicon.oracle_rtl_coverage --summary
+```
+
+**B — reductions.** Python and streaming RTL reproduce 3,290 width-64
+words, 66 other width probes and 1,716 words across 141 axis/shape combinations.
+The width-64 model uses the existing sum32 `(3+3)+2` tree, 11-bit significands
+with ties outward, alternating 24-bit accumulators and final FP16 packing.
+It also reproduces both width-48 cancellation orders. Direct axis-3 sums
+can retain exponent-31 fraction bits: `7c01 fc00 4000` followed by zeros
+at width 32 returns 66. Axes 1 and 2 return 2 after canonicalizing the
+first word to `7c00`.
+
+The large-width rules are **empirical fits to Batch B**. The Apple common
+block at offset `0x2c` distinguishes `0x09` (wide single row) from
+`0x25/0x26` (four rows in the folded reduction probes). For example, the
+single-output `sum_w1024` uses `4 × 256`, whereas `B_sum_ax3_1x2x2x1024`
+uses `1 × 1024`. The model uses two serial four-element sums per octet
+above width 256 for single rows, and groups of three accumulated over
+32 inputs for folded probes. Several trees could fit these sparse inputs.
+The schedule selector in `graphs()` is scoped to the captured shapes.
+Dense Batch D disproves general transfer. Before expanding offload, collect
+independent position and cancellation probes within each schedule.
+
+**C — activations.** `silicon.h13_activation` calibrates only from the six
+standalone C64 sweeps. The 64-word block directory and 3,134 unique blocks
+occupy 410,368 packed bytes. Verilator checks 393,216 calibration words and
+1,310,720 other words (C512, both controls and both fused shapes).
+These are exhaustive replays of previously observed graphs. The table
+represents the measured function; internal Apple ROM organization is unknown.
+For biased exponent `e`, round the unsigned magnitude encoding to a multiple
+of `2^clamp(9-e,0,8)`, ties upward. Map `e >= 30` to infinity, restore
+the sign except at zero, and apply the standalone function to that result.
+This gives both K=1 and K=256 controls and all six fused sweeps exactly.
+
+**D — stage boundaries.** Verilator checks 1,956,024 words using measured
+upstream tensors, including C64 calibration and C512 replay for inverse
+and both rsqrt graphs. The two rsqrt sweeps differ on 8,438 encodings.
+Explicitly adding FP16 epsilon and then using zero-epsilon rsqrt reproduces
+64/64 LayerNorm and 216/216 RMSNorm scale words. With measured squares,
+the reduction model misses 18/64 LayerNorm variances and 36/216 RMSNorm
+mean squares. These errors occur before the rsqrt lookup. The short
+RMSNorm graphs (widths 3, 4, 5) rematerialize the operand with exponent-31
+payloads cleared; the other tested widths use the raw operand.
+
+Using the measured sum, standalone inverse and an extended rounded multiply
+reproduce all 197,432 staged softmax outputs. Within the original `[1,32]`
+domain, the GPT-2 reciprocal differs from inverse on 8/124 sums and misses
+1,962/28,980 products. Preserve the GPT-2 model for its validated graph.
+The sum model misses 30/216 staged exponential sums. The archive remains
+partial: whole graphs use different schedules. The input-only Whisper
+candidate reads residual blocks 4 and 5, then compares against block 1:
+568/1,500 rows exact, 631,270 mismatched words. No target channels are
+used to estimate the center or scale.
 
 #### H13 33-knot LUT engine: sigmoid and GPT-2 tanh-GELU
 
