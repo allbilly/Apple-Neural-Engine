@@ -5,17 +5,27 @@ numerics, separate from the current M2 bitstream.  “M1” here means the Apple
 Neural Engine generation measured in the ANE paper, not the M1 CPU.  The Tang
 Nano is only referenced as a cross-check of the raw RTL timing.
 
-## Status (2026-12-03)
+## Status (2026-12-22)
 
 **Milestone A is complete and hardware-verified.**
 
 - M1 RTL restored under `rtl/m1/`; `sim/m1` tests pass 3/3.
 - `ane_wide_accum`/`ane_fp16_adder` synthesis hazards fixed; Vivado synthesis
   is clean (0 errors, 0 critical warnings).
-- 12.5 MHz XC7K480T bitstream built: `WNS +19.217 ns`, 1,951 LUTs,
-  1,189 registers, 5 DSPs.
-- Programmed through DLC10; **9/9 M1 vectors passed** on the YPCB.
+- 12.5 MHz XC7K480T bitstream rebuilt on 2026-12-22 for
+  `xc7k480tffg1156-2`: `WNS +19.217 ns`, 1,951 LUTs, 1,189 registers,
+  5 DSP48E1.
+- Programmed through DLC10; **9/9 M1 vectors passed** on the YPCB
+  (`done=1`, `last_result=c900`, `pass=1`, `test_idx=9`).
 - 25 MHz/50 MHz performance and the bulk ROM/VIO replay remain future work.
+
+The board setup follows the `~/openTPU` YPCB-00338 reference flow
+(`allbilly/openTPU`): `xc7k480tffg1156-2` part, 50 MHz `SYS_CLK` on `AA28`
+(LVCMOS18), LEDs `P30`/`M30`/`N30`, `CONFIG_VOLTAGE 1.8`, `CFGBVS GND`;
+Vivado batch `create_project` → `build.tcl` for the bitstream, then either
+`openFPGALoader` with the DLC10/Inspur CPLD chain or Vivado hardware manager
+for programming.  This M1 flow uses Vivado hardware manager
+(`program_hw_devices`) and VIO readback.
 
 Artifacts: `fpga/ypcb_m1/` (`make -C fpga ypcb-m1-smoke`,
 `make -C fpga ypcb-m1-read`).
