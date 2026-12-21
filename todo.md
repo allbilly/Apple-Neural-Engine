@@ -7,12 +7,13 @@ Keep the **64 MiB padded FP16 weight cap** until the slowdown is explained.
 Follow the [verification gates](docs/t6-verification.md). Keep
 `ANE_PERF_MMIO_VERIFIED=0` in normal builds. No config writes.
 
-- [ ] **Review counter activation.** The [one-shot read](docs/ane-counter-trial.md#single-config-experiment)
+- [ ] **Trace counter activation with m1n1.** The [one-shot read](docs/ane-counter-trial.md#single-config-experiment)
   returned Stop-like `0xfff`; the separate [DMA probe](docs/ane-counter-trial.md#two-read-dma-review)
-  returned `0 → 0`. Do not repeat either. Account for the unmanaged DART1
-  latch before any further trial. [Trace Apple's accesses](mac-run.md#observe-apples-h13-accesses-with-m1n1)
-  to identify clock, firmware and Start/Stop requirements. Verify Linux
-  equivalents, PM failure paths and restoration before proposing any write.
+  returned `0 → 0`. Do not repeat either; no Linux access is currently
+  justified. Prepare a supported macOS test guest and USB tracing host, then
+  [observe Apple's accesses](mac-run.md#observe-apples-h13-accesses-with-m1n1)
+  for Start/Stop, clocks and firmware. Boot changes need separate approval.
+  Record what the trace cannot show and any unmanaged DART latch.
 - [ ] **Connect live Batch E capture** to the [offline preflight and raw join](docs/t6-verification.md#5-attribute-the-slowdown--pending-calibration)
   after access review. Convert joined intervals using independently verified
   calibration before scoring. Keep C excluded from matched execution.

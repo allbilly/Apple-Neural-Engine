@@ -37,6 +37,14 @@ shutdown with no unresolved dependency. If evidence runs out, leave MMIO off.
 A timeout cannot reliably recover a stalled bus transaction. A supported
 Linux event with equivalent per-job scope could instead enter at gate 3.
 
+**Current decision:** dynamic m1n1 tracing is the only remaining evidence
+path that does not require further unvalidated Linux register access.
+Neither Linux read showed counter movement (`0xfff` config, DMA `0 → 0`).
+The trace must be compared with the archived 25G83 disassembly because the
+guest build may differ. It cannot observe firmware-internal transactions,
+every PLL dependency or exact timing. Its absence of an event is
+inconclusive. Do not replay a trace as writes.
+
 ## 2. Prove the driver fails closed — code fixed, hardware path blocked
 
 Fixed in driver `d001333`: readiness is checked inside `ane_perf_pair()`

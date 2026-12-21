@@ -48,6 +48,10 @@ client. Ordinary Asahi boot and native Linux measurements need no second
 computer. For the 2020 M1 MacBook Air use the [DFU port](https://support.apple.com/en-us/120694)
 (leftmost when facing the left side), connected directly by a USB data
 cable. Use that connector for proxy mode; no DFU restore is involved.
+An Orange Pi 5 running Linux is a candidate host; its proxyclient setup
+has not been tested. Use macOS 14.8.3 or 13.5 for the guest rather than
+the installed 27.3. A separate volume keeps the primary OS intact, but
+installing it and changing boot policy require explicit approval.
 
 Follow Asahi's [hypervisor guide](https://asahilinux.org/docs/sw/m1n1-hypervisor/)
 on a separate test installation. It lists M1 guests 13.5 and 14.8.3.
@@ -55,6 +59,13 @@ The archived 25G83 disassembly is a comparison point. Record the actual
 guest build; kernel addresses and private APIs can differ. Boot policy
 changes require separate approval. Leave the primary OS and Asahi boot
 configuration alone.
+
+This is now the primary activation investigation, not a Linux trial
+prerequisite check: two Linux reads showed no counter movement. The trace
+should identify which Start/Stop controls Apple actually reaches, including
+post-write config readbacks, descriptor reads at `0xc0`, clock/power writes
+and firmware handshakes. It cannot prove that Linux may perform the same
+accesses.
 
 On the host, after proxy setup, select the first proxy serial device
 (`M1N1DEVICE`, see [proxy mode](https://asahilinux.org/docs/sw/m1n1-user-guide/#proxy-mode)).
