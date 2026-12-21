@@ -12,7 +12,8 @@ or enabled.
 ## Preconditions
 
 See the [verification steps and test cases](t6-verification.md) for the
-required evidence. The previous trial binary fails the driver review.
+required evidence. The readiness ordering is fixed in driver `d001333`; the
+previously prepared binary predates it and must not be loaded.
 
 All must be true before loading a trial module:
 
@@ -26,10 +27,12 @@ All must be true before loading a trial module:
       mapping for them.
 - [ ] Firmware readiness is established or shown unnecessary. macOS loads ANE
       firmware through `RTBuddyService`; Linux has no equivalent handshake.
-- [ ] Check device readiness before the config read and test that failed
-      readiness prevents all MMIO. Verify config access width and ordering.
+- [ ] Verify config access width against Apple's two-word readback and the
+      kernel-side readiness/PM path around the pair dump.
 - [ ] The collector commit and gate flip are reviewed together.
-- [ ] A synthetic trial archive passes the capture, join and rejection tests.
+- [x] Synthetic capture, join and rejection tests pass offline
+      (`test_trial_manifest`, `test_perf_archive_join`,
+      `test_perf_config_only`, `test_perf_weight_controls`).
 - [ ] The baseline module, matching kernel and rollback image are verified.
 
 If any box is unchecked, stop: a trial would produce untrustworthy values or
@@ -120,12 +123,12 @@ flipped. The address is the ADT-decoded counter page, not a runtime
 parameter. A 7.3.8+ build from `eb44896` plus this diff compiled without
 warnings (sha256
 `fcf3a736b75d4202e56a8907e48f70631c71dce2b0ce5a58f03123c2c2ca7021`) but has
-not been loaded. **Do not load this build.** In `eb44896`, `ane_tm.c:415`
-reads config before `ane_perf_pair()` checks readiness. A wedged or removed
-device can reach that read. Recheck readiness under `engine_lock` before
-config, then fail closed on any error. The current `readq()` matches Apple's
-descriptor reads; [config readback](freeane-driver-scope.md#counter-access-review)
-needs separate verification because Apple uses two 32-bit words. A runtime-PM
+not been loaded. **Do not load this build:** it predates `d001333`, which
+moved readiness ahead of every read and the config read into the checked pair
+path. Rebuild from the current driver before any trial. The current `readq()`
+matches Apple's descriptor reads;
+[config readback](freeane-driver-scope.md#counter-access-review) still needs
+separate verification because Apple uses two 32-bit words. A runtime-PM
 reference alone cannot establish clock readiness.
 
 ## Frozen predictions

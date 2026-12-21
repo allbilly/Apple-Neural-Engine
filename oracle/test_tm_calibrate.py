@@ -597,6 +597,55 @@ def test_perf_dump_rejects():
             tm.parse_perf_dump(dump)
 
 
+def test_perf_archive_join():
+    archive = attribution_archive()
+    capture, before, events = tm.verify_archive(
+        archive, tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
+    result = tm.analyze_attribution(capture, before, events)
+    archive['files'].update(perf_before='# captured=0 lost=0 capacity=64 head=0\n',
+                            perf_after=tile_dump(result))
+    archive['sha256'] = {name: sha256(text.encode()).hexdigest()
+                         for name, text in archive['files'].items()}
+    joined = tm.join_perf_archive(result, archive)
+    assert len(joined) == len(result['tiles'])
+    assert all(t['telemetry']['paired'] for t in joined)
+    # A nonempty pre-run ring cannot be distinguished from this run's samples.
+    stale = json.loads(json.dumps(archive))
+    stale['files']['perf_before'] = tile_dump(result)
+    stale['sha256']['perf_before'] = sha256(
+        stale['files']['perf_before'].encode()).hexdigest()
+    with pytest.raises(ValueError, match='counter ring not empty'):
+        tm.join_perf_archive(result, stale)
+    tampered = json.loads(json.dumps(archive))
+    tampered['files']['perf_after'] = tile_dump(result).replace(
+        'status 0 paired', 'status 0x8 paired', 1)
+    with pytest.raises(ValueError, match='archive file digest'):
+        tm.join_perf_archive(result, tampered)
+
+
+def test_trial_manifest():
+    capture, _, _ = tm.verify_archive(
+        attribution_archive(), tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
+    module = 'a' * 64
+    manifest = tm.trial_manifest(capture, module)
+    assert manifest['schema'] == tm.TRIAL_MANIFEST_SCHEMA
+    assert tm.verify_trial_manifest(json.loads(json.dumps(manifest)),
+                                    capture, module) == manifest
+    for key, value in [('driver_build_id', '0' * 40), ('module_sha256', 'b' * 64),
+                       ('kernel', 'other'), ('profile_submit', 'disabled'),
+                       ('poll_sleep_us', 0), ('libraries', {}),
+                       ('shapes', [[1, 1]]), ('repeats', 3), ('warmups', 0),
+                       ('input_modes', []), ('plan_sha256', 'c' * 64)]:
+        with pytest.raises(ValueError):
+            tm.verify_trial_manifest(manifest | {key: value}, capture, module)
+    with pytest.raises(ValueError):
+        tm.verify_trial_manifest(manifest | {'extra': 1}, capture, module)
+    with pytest.raises(ValueError, match='trial module hash'):
+        tm.verify_trial_manifest(manifest, capture, 'b' * 63)
+    with pytest.raises(ValueError, match='trial module hash'):
+        tm.trial_manifest(capture, None)
+
+
 def test_physical_final_phase_cost_per_mib_cliffs_at_64():
     root = Path(tm.__file__).parent
     result = tm.analyze_attribution(*tm.verify_archive(
@@ -630,6 +679,10 @@ def test_sweep_analysis_uses_recorded_shapes():
     # Uncapped calls are one tile, so every shape has a summary row.
     assert len(result['shape_summary']) == len(tm.SWEEP_SHAPES)
     assert all(row['tiles'] == 1 for row in result['shape_summary'])
+    # The validated sweep analysis joins like an attribution analysis.
+    joined = tm.join_telemetry(result, tm.parse_perf_dump(
+        tile_dump(result), result['events_sha256']))
+    assert len(joined) == len(result['tiles'])
     # Frozen ranges are checked only on the exact archived shapes.
     assert [(row['n'], row['k'], row['within_range'])
             for row in result['predictions']] == [

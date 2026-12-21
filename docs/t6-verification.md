@@ -1,7 +1,7 @@
 # T6 counter verification: base M1 Linux
 
-**Stop before hardware.** Review baseline: driver `eb44896`, analysis `ba56be8`,
-kernel `7.3.8+`. No Linux counter samples exist. Keep the 64 MiB padded FP16
+**Stop before hardware.** Review baseline: driver `d001333`, analysis
+`d8cb319` plus this change, kernel `7.3.8+`. No Linux counter samples exist. Keep the 64 MiB padded FP16
 limit in normal use. The [trial package](ane-counter-trial.md) records a
 rejected binary and the original predictions. This checklist does not
 authorize a module load, register write or read.
@@ -35,13 +35,20 @@ shutdown with no unresolved dependency. If evidence runs out, leave MMIO off.
 A timeout cannot reliably recover a stalled bus transaction. A supported
 Linux event with equivalent per-job scope could instead enter at gate 3.
 
-## 2. Prove the driver fails closed — blocked
+## 2. Prove the driver fails closed — code fixed, hardware path blocked
 
-`ane_tm.c:415` calls the config reader before `ane_perf_pair()` checks
-readiness. Move that decision under `engine_lock` after acquiring PM and
-before any config access. Stop on failed config. Exercise the actual shared
-config-plus-pair path with a mock access log; `tests/perf.c` currently tests
-the descriptor helper alone. Check PM and lock release on every return.
+Fixed in driver `d001333`: readiness is checked inside `ane_perf_pair()`
+before any access, config is read first through the same ops, and a failed
+config read stops the pair. `perf_mask=0` is config-only. On T8103, probe now
+also requires the `perf` resource to start exactly at the counter block
+derived from the engine resource. Host tests cover config-first ordering,
+config failure with no descriptor reads, mask 0, mask `0x100` (two DMA-read
+reads), full masks and not-ready doing no reads.
+
+Still open: `ane_perf_pair_show`'s PM/lock path is kernel code, not exercised
+by host tests; D01-D06 (gate, snapshot, mapping, PM error, wedged, removed)
+live in `ane_perf_ready` and need inspection or a kernel-side test. Config
+read width (Apple reads two 32-bit words) remains unverified until gate 1.
 
 | Fixture | Required result |
 |---|---|
@@ -73,30 +80,36 @@ make -C "$HOME/ane_driver" test
 
 **Reproduced blockers and acceptance tests:**
 
-1. `capture_attribution()` and `analyze_attribution()` pin `T6_BUILD_ID`
-   `c1af35e1…`. Substituting the rejected trial's actual ELF ID `f7b0f349…`
-   in a synthetic capture gives `capture identity`. Preserve historical
-   validation. Add a versioned trial manifest binding the reviewed driver ID,
-   module SHA-256, kernel, runtime hashes, settings and plan. Accept only an
-   exact match; change each field independently and require rejection.
-2. `stats` defaults off and is read-only after load. Require `stats=1`,
-   `profile_submit=1`, `poll_sleep_us=1` and a working `ane_stats` before
-   any workload. The two local runtime hashes matched `RUNTIME_LIBRARIES`.
-3. The attribution capture reads the TM ring only. Archive both raw rings
-   before and after the run, under one exclusive lock with recording stopped
-   for the dumps. Bind both hashes in the capture manifest. Passing a caller-
-   supplied TM hash to `parse_perf_dump()` alone cannot establish provenance.
-   Swap one dump between runs with reused IDs and require rejection.
-4. `analyze_sweep()` changes the schema; `join_telemetry()` rejects that
-   result with `wrong TM trace` even with the right hash. Join the validated
-   attribution result before summarizing, or support a separately validated
-   sweep schema. Test both valid shapes and an unrelated schema.
+1. `capture_attribution()` and `analyze_attribution()` still pin the
+   historical `T6_BUILD_ID` `c1af35e1…`, so a capture from the new trial
+   module will be rejected by the old entry point. `trial_manifest()` and
+   `verify_trial_manifest()` now bind driver build ID, module SHA-256, kernel,
+   runtime hashes, settings, shapes and a plan digest, with every field
+   compared exactly (`test_trial_manifest`). A versioned trial analyzer entry
+   point that accepts this manifest without weakening the historical pin is
+   still required.
+2. `stats` defaults off and is read-only after load. `host_state()` only
+   proves the `ane_stats` attribute exists, so the trial must be loaded with
+   `stats=1 profile_submit=1 poll_sleep_us=1`; the load procedure now says so.
+   The two local runtime hashes matched `RUNTIME_LIBRARIES`.
+3. The attribution capture now reads the counter ring before and after the
+   run and archives both dumps with the TM text. `verify_archive()` accepts
+   the four-file layout, and `join_perf_archive()` parses both, requires an
+   empty pre-run ring and joins by the archived TM hash
+   (`test_perf_archive_join` covers a valid join, stale pre-run samples and a
+   tampered dump). The capture stops recording before the dumps; the
+   documented procedure holds the exclusive lock. Passing a caller-supplied
+   TM hash to `parse_perf_dump()`
+   alone still cannot establish provenance; use the archive helper.
+4. `analyze_sweep()` results now join: `join_telemetry()` accepts both the
+   validated attribution and sweep schemas, and the sweep test joins its
+   tiles. An unrelated schema is still rejected.
 5. TM holds 256 records, normally 11 per job, hence at most **23** measured
-   jobs; perf holds 64 samples. Reading does not clear the rings. Budget the
-   smoke command too. Use a verified empty start or implement and test bounded
-   before/after extraction. Reject loss, stale extra records that break the
-   budget, missing IDs, duplicate IDs, IRQ disagreement and timestamps outside
-   `[B,F]`. No automatic module reloads.
+   jobs; perf holds 64 samples. `MAX_RECORDED_JOBS` and `MAX_PERF_SAMPLES`
+   are both enforced in the capture, and `join_perf_archive()` rejects a
+   nonempty pre-run counter ring. Reading does not clear the rings, so budget
+   the smoke command too; lost or stale records still abort. No automatic
+   module reloads.
 6. `test_perf_config_only` exercises zero, Stop and Start, and rejects stray
    descriptors. `test_perf_weight_controls` replays 14 synthetic jobs with
    nonzero baselines, idle increments and either zero or 16 MiB extra whole-call

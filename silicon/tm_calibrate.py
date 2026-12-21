@@ -32,7 +32,13 @@ CALIBRATION_SCHEMA = 'freeane-m1-tm-calibration-capture-v1'
 ATTRIBUTION_SCHEMA = 'freeane-m1-tm-attribution-capture-v1'
 CALIBRATION_ARCHIVE_SCHEMA = 'freeane-m1-tm-calibration-archive-v1'
 ATTRIBUTION_ARCHIVE_SCHEMA = 'freeane-m1-tm-attribution-archive-v1'
+# Analyses whose tiles carry the ring identity and B..F bounds join_telemetry
+# needs. The sweep schema is a validated attribution result plus summaries.
+JOINABLE_ANALYSIS_SCHEMAS = ('freeane-m1-tm-attribution-analysis-v1',
+                             'freeane-m1-tm-sweep-analysis-v1')
+TRIAL_MANIFEST_SCHEMA = 'freeane-m1-t6-trial-manifest-v1'
 RING = Path('/sys/kernel/debug/ane_tm_26bc04000.ane')
+PERF_RING = Path('/sys/kernel/debug/ane_perf_26bc04000.ane')
 STATS = Path('/sys/class/accel/accel0/device/ane_stats')
 PARAMS = Path('/sys/module/ane/parameters')
 POWER = Path('/sys/bus/platform/devices/26bc04000.ane/power')
@@ -102,6 +108,8 @@ FINAL_PHASE_INFO = OBSERVED_EVENT_LINE_SHAPE[1][-2]
 TM_SLOTS = 256
 RECORDS_PER_JOB = sum(len(line) for line in OBSERVED_EVENT_LINE_SHAPE.values()) + 3
 MAX_RECORDED_JOBS = TM_SLOTS // RECORDS_PER_JOB
+# ANE_PERF_SLOTS in the driver: one counter sample per measured submission.
+MAX_PERF_SAMPLES = 64
 
 
 def require(ok, message):
@@ -727,7 +735,7 @@ def join_telemetry(analysis, stream):
     IDs restart on each ring reset. Bind to the exact event dump and require
     timestamps from the same host clock inside the B..F markers.
     """
-    require(analysis['schema'] == 'freeane-m1-tm-attribution-analysis-v1' and
+    require(analysis['schema'] in JOINABLE_ANALYSIS_SCHEMAS and
             stream['events_sha256'] == analysis['events_sha256'], 'wrong TM trace')
     require(type(stream['lost']) is int and stream['lost'] == 0, 'telemetry loss')
     samples = {}
@@ -1337,9 +1345,12 @@ def make_archive(schema, capture, files):
 
 
 def verify_archive(archive, schema, capture_schema):
+    """Validate an archive; the counter ring is optional for old captures."""
     require(archive.get('schema') == schema, 'archive schema')
     files = archive.get('files')
-    require(isinstance(files, dict) and set(files) == {'before', 'events'} and
+    layouts = ({'before', 'events'},
+               {'before', 'events', 'perf_before', 'perf_after'})
+    require(isinstance(files, dict) and set(files) in layouts and
             all(isinstance(text, str) for text in files.values()), 'archive files')
     require(archive.get('sha256') ==
             {name: sha256(text.encode()).hexdigest() for name, text in files.items()},
@@ -1348,6 +1359,66 @@ def verify_archive(archive, schema, capture_schema):
     require(isinstance(capture, dict) and capture.get('schema') == capture_schema,
             'archive capture schema')
     return capture, files['before'], files['events']
+
+
+def join_perf_archive(analysis, archive):
+    """Parse the archived counter ring and join it to validated TM tiles.
+
+    Both dumps are bound by the archive digest, and the pre-run ring must be
+    empty: reading does not clear it, so stale samples would otherwise be
+    indistinguishable from this run's.
+    """
+    files = archive.get('files')
+    require(isinstance(files, dict) and
+            {'perf_before', 'perf_after'} <= set(files), 'no counter dumps')
+    require(archive.get('sha256') ==
+            {name: sha256(text.encode()).hexdigest() for name, text in files.items()},
+            'archive file digest')
+    before = parse_perf_dump(files['perf_before'])
+    require(before['captured'] == 0 and not before['samples'],
+            'counter ring not empty at start')
+    return join_telemetry(analysis, parse_perf_dump(
+        files['perf_after'], events_sha256=analysis['events_sha256']))
+
+
+def trial_manifest(capture, module_sha256):
+    """Build the exact identity a reviewed T6 trial capture must match."""
+    require(isinstance(module_sha256, str) and len(module_sha256) == 64 and
+            all(c in '0123456789abcdef' for c in module_sha256),
+            'trial module hash')
+    plans = [dict(n=case['n'], k=case['k'], runtime=case['runtime'],
+                  iteration=case['iteration'],
+                  input=case.get('input', 'default'), plan=case['plan'])
+             for case in sorted(capture['cases'],
+                                key=lambda c: (c['n'], c['k'], c['runtime'],
+                                               c['iteration'],
+                                               c.get('input', 'default')))]
+    return dict(
+        schema=TRIAL_MANIFEST_SCHEMA,
+        driver_build_id=capture['driver_build_id'],
+        module_sha256=module_sha256,
+        kernel=capture['kernel'],
+        profile_submit=capture['profile_submit'],
+        poll_sleep_us=capture['poll_sleep_us'],
+        libraries={label: info['library_sha256']
+                   for label, info in capture['libraries'].items()},
+        shapes=capture['shapes'], repeats=capture['repeats'],
+        warmups=capture['warmups'],
+        input_modes=capture.get('input_modes', ['default']),
+        plan_sha256=sha256(json.dumps(plans, sort_keys=True,
+                                     separators=(',', ':')).encode()).hexdigest(),
+    )
+
+
+def verify_trial_manifest(manifest, capture, module_sha256):
+    """Require an exact reviewed trial identity; nothing is defaulted."""
+    require(isinstance(manifest, dict) and
+            manifest.get('schema') == TRIAL_MANIFEST_SCHEMA, 'trial manifest schema')
+    expected = trial_manifest(capture, module_sha256)
+    require(set(manifest) == set(expected), 'trial manifest fields')
+    for key, value in expected.items():
+        require(manifest[key] == value, f'trial manifest {key}')
+    return manifest
 
 
 def power_value(name):
@@ -1584,6 +1655,9 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
     require(expected_submissions <= MAX_RECORDED_JOBS,
             f'ring capacity: {expected_submissions} measured submissions exceed '
             f'{MAX_RECORDED_JOBS}; split the experiment across module reloads')
+    require(expected_submissions <= MAX_PERF_SAMPLES,
+            f'counter ring: {expected_submissions} measured submissions exceed '
+            f'{MAX_PERF_SAMPLES}; split the experiment across module reloads')
     state = host_state(PARAMS)
     require(state['module_build_id'] == T6_BUILD_ID and
             state['profile_events_parameter'] and state['ane_stats_attribute'],
@@ -1614,7 +1688,10 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
             report['libraries'][label] = runtime.describe()
         set_profile_events(0)
         before_text = RING.read_text()
+        perf_before_text = PERF_RING.read_text()
         require(parse_records(before_text) == [], 'ring not empty before capture')
+        require(parse_perf_dump(perf_before_text)['captured'] == 0,
+                'counter ring not empty before capture')
         report['stats_before'] = STATS.read_text()
         for n, k, iteration in slots:
             weights, x, expected = vectors(n, k)
@@ -1662,6 +1739,7 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
         set_profile_events(0)
         report['stats_after'] = STATS.read_text()
         events_text = RING.read_text()
+        perf_after_text = PERF_RING.read_text()
         recorded = sum(case['call']['submissions'] for case in report['cases'])
         require(recorded <= MAX_RECORDED_JOBS, 'ring capacity exceeded')
         require(len(parse_records(events_text)) == recorded,
@@ -1672,7 +1750,9 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
             runtime.close()
         set_profile_events(original_events)
     return make_archive(ATTRIBUTION_ARCHIVE_SCHEMA, report,
-                        {'before': before_text, 'events': events_text})
+                        {'before': before_text, 'events': events_text,
+                         'perf_before': perf_before_text,
+                         'perf_after': perf_after_text})
 
 
 def shape_argument(text):

@@ -5,16 +5,12 @@ Keep the **64 MiB padded FP16 weight cap** until the slowdown is explained.
 ## T6 attribution blockers
 
 Use the [verification steps and test cases](docs/t6-verification.md) to
-track pass/fail evidence. The current trial build is rejected.
+track pass/fail evidence. The previously prepared trial binary is rejected;
+driver `d001333` fixes the read ordering and needs a new trial build.
 
 - [ ] **Verify access offline.** Resolve [clock and firmware prerequisites](docs/freeane-driver-scope.md#counter-access-review)
-  for the H13 counter window at `0x26b90c000`. Keep `ANE_PERF_MMIO_VERIFIED=0`.
-- [ ] **Guard the first read.** Check device readiness under the engine lock
-  before config MMIO. Verify the exact window and Apple's config read width.
-  Test that a wedged or removed device causes zero reads.
-- [ ] **Rehearse capture offline.** Bind the reviewed build and both raw
-  rings to one manifest. Test sweep joins, ring budgets and rejection of
-  mismatched captures without changing historical build pins.
+  for the H13 counter window at `0x26b90c000`, and verify Apple's two-word
+  config readback. Keep `ANE_PERF_MMIO_VERIFIED=0`.
 - [ ] **Review a replacement [trial build](docs/ane-counter-trial.md).**
   Verify kernel, module hashes and rollback. Obtain explicit approval before
   loading. Start config-only (`perf_mask=0`); no config writes.
