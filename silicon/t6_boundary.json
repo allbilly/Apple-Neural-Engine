@@ -1,0 +1,22 @@
+{
+  "schema": "freeane-m1-t6-boundary-timing-v1",
+  "date": "2026-12-21",
+  "kernel": "7.3.8+",
+  "device": "apple,t8103 J313 MacBook Air M1",
+  "fixture": "discovery W prefix, 32 rows, K=4096, identical input and reference output",
+  "repeats": 21,
+  "warmups": 2,
+  "libraries": {
+    "capped": "183bb2b01c599014b535e3e12625ebc28ebe8374695065ce3c1179f3adcb2ef9",
+    "uncapped": "8dd6ffa2666070217093626a9135b8e4e4342d12334879880f101d9dab54321e"
+  },
+  "results": [
+    {"width": 8064, "MiB": 63, "capped": {"submissions": 1, "median_ms": 2.007}, "uncapped": {"submissions": 1, "median_ms": 1.981}, "uncapped_over_capped": 0.987},
+    {"width": 8192, "MiB": 64, "capped": {"submissions": 1, "median_ms": 2.044}, "uncapped": {"submissions": 1, "median_ms": 1.962}, "uncapped_over_capped": 0.960},
+    {"width": 8320, "MiB": 65, "capped": {"submissions": 2, "median_ms": 2.256}, "uncapped": {"submissions": 1, "median_ms": 2.327}, "uncapped_over_capped": 1.031},
+    {"width": 8704, "MiB": 68, "capped": {"submissions": 2, "median_ms": 2.336}, "uncapped": {"submissions": 1, "median_ms": 3.254}, "uncapped_over_capped": 1.393},
+    {"width": 9216, "MiB": 72, "capped": {"submissions": 2, "median_ms": 2.475}, "uncapped": {"submissions": 1, "median_ms": 4.706}, "uncapped_over_capped": 1.901}
+  ],
+  "notes": "Host wall time only; no H13 counters. Capped is flat per MiB. Uncapped per-MiB rises between 65 and 68 MiB. The 63/64 controls differ by up to 4 percent with both plans single-tile, so only the 68/72 MiB ratios are outside noise.",
+  "reproduce": "python3 -m silicon.t6_boundary"
+}

@@ -194,6 +194,17 @@ whole-call output hashes and both rounds of corrected read bytes. It assumes
 an independent join to verified raw captures and calibration. Its result
 alone cannot establish attribution or detect omitted unrelated jobs.
 
+**Matched boundary timing (host time only, no counters).** The
+[archive](../silicon/t6_boundary.json) from `python3 -m silicon.t6_boundary`
+uses one W fixture, identical input and checked outputs, 21 interleaved
+repeats. The capped and uncapped runtimes are the same up to 65 MiB
+(ratios 0.99, 0.96, 1.03). Uncapped is 1.39× at 68 MiB and 1.90× at 72 MiB;
+capped stays flat per MiB. The 63 and 64 MiB controls, both single-tile,
+already differ by up to 4%, so only the larger ratios exceed noise. This
+validates the cap as a timing workaround between 65 and 68 MiB. It does not
+identify the mechanism, the exact onset, or counter values, and it does not
+justify relaxing the cap.
+
 - Compute per-call counts from validated tile intervals. Compare W with B
   and S with B + T. For once-through weights alone, both W and S represent
   72 MiB. Account for duplicated activations and per-submission traffic before
