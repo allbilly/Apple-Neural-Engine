@@ -30,5 +30,3 @@ from runtime performance and counter access, which are tracked in
 - [ ] Follow the [`feat/fpga` board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification)
   for `freeane-bulk` timing closure, bit-exact JTAG replay, paired Verilator
   benchmarks and the private layer replay.
-- [ ] Identify the Tang Nano Gowin bitstream with a Tang Nano 20K or another
-  Gowin programmer. See the [FPGA inventory](docs/fpga_project_inventory.md).
