@@ -114,6 +114,12 @@ Do not probe unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
    the restored build ID and every recorded parameter against the preflight
    snapshot. On the audited 7.3.9 host `profile_submit` started disabled.
 
+If a userspace runtime cannot open the device or allocate buffers, check
+`journalctl -k | grep 'refusing bo init'`. A wedged ANE refuses buffer
+initialization with `ENODEV` and retains mappings until reboot: reboot
+instead of reloading the module. Profiling runtimes also need
+`profile_submit=1`, a privileged parameter change that must be restored.
+
 **Do not use [t6_sweep.sh](silicon/t6_sweep.sh) as a counter collector.**
 It swaps in the pinned TM-only `8626092` trial. A new collector needs its
 own reviewed identity checks and rollback path. Never bypass the hash checks.
