@@ -1,7 +1,8 @@
 # T6 counter verification: base M1 Linux
 
-**Stop before hardware.** Driver `94c894b`, v2 trial manifest, kernel
-`7.3.8+`. No Linux counter samples exist. Keep the 64 MiB padded FP16
+**Stop before further hardware access.** Driver `94c894b`, v2 trial manifest,
+kernel `7.3.8+`. The [single config read](ane-counter-trial.md#single-config-experiment)
+returned Stop-like `0xfff`. No Linux descriptor samples exist. Keep the 64 MiB padded FP16
 limit in normal use. The [trial package](ane-counter-trial.md) records a
 rejected binary and the original predictions. This checklist does not
 authorize a module load, register write or read.

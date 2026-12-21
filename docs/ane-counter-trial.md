@@ -8,10 +8,27 @@ every prerequisite has a verified Linux equivalent. This page records the
 remaining trial diff, the frozen predictions and the rollback plan so the
 trial can be reviewed once that evidence exists. The driver-side `perf_base`
 mapping, window translation, PM lifetime, snapshot ordering and read-only
-config diagnostic are in place behind the gate; nothing here has been loaded
-or enabled by the preparation steps.
+config diagnostic are in place behind the gate. Only the isolated config
+build below has been run.
 
 ## Single config experiment
+
+**Complete — stop here.** The operator's J313 Linux `7.3.8+` log
+(`/var/lib/ane-t6-once.log`, kernel records 1021–1023) confirms the
+`0x26b90c000–0x26b90ffff` reservation and one config-only response:
+
+```text
+# mask=0x0 status=0x8
+cfg ANE_PERF_CONFIG fff
+```
+
+`parse_perf_pair()` reports `unverified=True`, `read_error=False` and no
+descriptors. The value matches Apple's Stop pattern; bits 32–43 are clear.
+The frozen stop condition applies. This demonstrates one completed read
+under forced runtime power, without a Linux Start write. It establishes
+neither descriptor accessibility nor whether any event counts during jobs.
+The runner reported rollback; the baseline ELF ID and `auto`/`suspended`
+power state were independently rechecked. Do not repeat this trial.
 
 The operator accepted the freeze/reboot risk for one standalone config read
 on this J313. This is an experiment with unverified clock, firmware and
@@ -252,7 +269,7 @@ Current host state (2026-12-21, after the wedge-clearing reboot):
   loaded build ID `cd09b7fd8759cb78923dfe7e04f44b23609347a5`.
 - The loaded baseline exposes TM telemetry but not `perf_snapshot` or
   `perf_mask`, so it cannot collect H13 counters.
-- `sudo` requires a password; no trial module has been loaded.
+- The operator loaded the isolated config trial once and restored this baseline.
 - The ANE hardware smoke test passes, so the previous wedge is gone.
 
 Record in the trial log, filled at build time:

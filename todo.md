@@ -7,15 +7,15 @@ Keep the **64 MiB padded FP16 weight cap** until the slowdown is explained.
 Follow the [verification gates](docs/t6-verification.md). Keep
 `ANE_PERF_MMIO_VERIFIED=0` in normal builds. No config writes.
 
-- [ ] **Prove the first read is safe.** [Trace Apple's accesses](mac-run.md#observe-apples-h13-accesses-with-m1n1)
-  on a supported test guest. Confirm the H13 counter clock source,
-  firmware prerequisites and pre-Start access. Verify the full 16 KiB mapping and kernel
-  power/lock failure paths.
+- [ ] **Review counter activation.** The [one-shot read](docs/ane-counter-trial.md#single-config-experiment)
+  returned Stop-like `0xfff`. Do not repeat it. [Trace Apple's accesses](mac-run.md#observe-apples-h13-accesses-with-m1n1)
+  to identify clock, firmware and Start/Stop requirements. Verify Linux
+  equivalents, PM failure paths and restoration before proposing any write.
 - [ ] **Prepare Batch E.** Implement the [matched controls](docs/t6-verification.md#5-attribute-the-slowdown--pending-calibration)
   and freeze bounds, order, holdouts and rejection rules before capture.
-- [ ] **[Review a replacement trial](docs/ane-counter-trial.md).** Verify
-  kernel, hashes and rollback. Obtain explicit approval and privileged access
-  before loading. Start config-only (`perf_mask=0`).
+- [ ] **[Review a new trial](docs/ane-counter-trial.md).** Verify the exact
+  access sequence, kernel, hashes and rollback. Obtain separate approval
+  before loading or accessing any additional registers.
 - [ ] **[Calibrate on Linux](asahi-run.md#3-join-and-calibrate).** Establish
   units, scope, reset/clear behavior and overhead per event.
 - [ ] **[Test attribution](asahi-run.md#4-run-batch-e).** Require one event
