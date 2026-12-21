@@ -661,6 +661,33 @@ def test_batch_e_offline_join(family):
         batch.analyze(mixed, reviewed, module, tm._digest(mixed))
 
 
+@pytest.mark.parametrize('a,b,verdict', [
+    (0, 131072, 'increase'), (12, 15, 'increase'), (0, 0, 'both-zero'),
+    (5, 5, 'equal-nonzero'), (5, 0, 'decrease'), (10, 3, 'decrease')])
+def test_dma_probe(a, b, verdict):
+    from silicon import t6_probe as probe
+
+    ring = Ring()
+    ring.add_job(BASE_NS)
+    events = ring_text(ring.records)
+    sample = dict(seq=0, id=1, ns=BASE_NS + 80_000, mask=0x100, status=8,
+                  start={probe.DMA: a}, values={probe.DMA: b})
+
+    def score(record, start=BASE_NS + 2000, output=probe.OUTPUT):
+        return probe.score(events, perf_dump([record], 64, 1, 0), start, output)
+
+    assert score(sample) == dict(start=a, end=b, verdict=verdict, prediction_met=b > a, stop=True)
+    for change in [dict(status=0), dict(status=9), dict(status=10), dict(status=12),
+                   dict(ns=BASE_NS + 40_000), dict(id=2), dict(paired=False),
+                   dict(values={probe.DMA: 2**64-1}), dict(mask=1, values={PERF_NAMES[0]: 5})]:
+        with pytest.raises(ValueError):
+            score(dict(sample, **change))
+    with pytest.raises(ValueError, match='timing'):
+        score(sample, start=BASE_NS + 6000)
+    with pytest.raises(ValueError, match='output'):
+        score(sample, output='0'*64)
+
+
 def test_perf_archive_join():
     archive = attribution_archive()
     capture, before, events = tm.verify_archive(

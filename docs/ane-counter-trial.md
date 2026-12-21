@@ -1,7 +1,8 @@
 # ANE counter trial: review package
 
-**Full counter collection remains blocked.** The only exception is the
-[single config experiment](#single-config-experiment) below. Normal driver
+**Full counter collection remains blocked.** The
+[single config experiment](#single-config-experiment) is complete. See the
+[two-read review](#two-read-dma-review) for the proposed next experiment. Normal driver
 builds keep MMIO disabled until the
 [access review](freeane-driver-scope.md#counter-access-review) is approved and
 every prerequisite has a verified Linux equivalent. This page records the
@@ -52,6 +53,87 @@ pre-Start state. It does not authorize the descriptor trial below.
   never retry or force removal. A frozen CPU cannot execute rollback.
 - Zero, Stop-like, Start-like and other values all end this experiment.
   No result proves that the counters run or explains the timing cliff.
+
+## Two-read DMA review
+
+**Decision: no live run with any existing binary.** This is a separate
+J313/T8103 experiment. The question is whether the DMA-read register
+changes across one successful job. A single pair cannot establish causation,
+calibrate a unit, or distinguish a stopped block from an uncounted event.
+
+### Access boundary
+
+Only descriptor index 8, Apple ID `0x1f`, mask `0x100`, `ANE_DMA_READ_BYTES`.
+The [25G83 table](freeane-driver-scope.md#counter-access-review) selects
+an aligned 64-bit read at `0x26a000000 + 0x190c0c0 = 0x26b90c0c0`.
+Require exclusive reservation of `0x26b90c000–0x26b90ffff`. Two `readq`
+attempts maximum at page offset `0xc0`; zero config accesses, counter writes,
+other descriptors, debugfs pair reads, retries or idle probes. Ordinary
+engine and DART operations for the workload still include writes. Reading
+may consume a value. A bus stall can freeze the machine before any timeout.
+
+The config result at offset zero only establishes that one transaction.
+Apple can reach Read before Start programming under its own power flags;
+Read can also return cached data. Neither that call nor the shared page
+proves Linux descriptor safety. The PMGR parent mapping does not establish
+the counter clock or firmware state. Resolve these gates before a live run.
+
+### Required sequence and abort paths
+
+Source review: `ane_driver` at `94c894bad6c568756ed860cf2f9e746312bb4c16`.
+`ane_drv.c:597–614` holds runtime PM across the ioctl; `:530–555` holds
+`engine_lock` across confinement, enqueue and execution. Opening the DRM
+file alone does not keep power on. The standard collector is unsuitable:
+
+- `ane_tm.c:663–667` calls begin **before** `:549–562` checks DART and
+  drains old events. `ane_perf.c:74–77` can return true with a read error.
+- `ane_tm.c:673–674` attempts end regardless of `rc`. A contained DART
+  fault at `:599–615` returns `-EIO` without necessarily setting `wedged`.
+  `ane_perf_pair()` additionally reads config and has no workload between reads.
+
+Require a separately built, reviewed module with a single exclusive client,
+one submission and no generic collector or mutable access mask. Keep the
+normal gate at zero. Pin source, module SHA-256, ELF ID, kernel, runner and
+workload before separate approval. Verify the baseline below, no clients,
+empty rings, zero in-flight jobs, exclusive lock, recovery access and a
+durable attempt marker before swapping. Never install the replacement.
+
+1. Use discovery **T** from `silicon.t6_controls` only, capped library
+   `183bb2b01c599014b535e3e12625ebc28ebe8374695065ce3c1179f3adcb2ef9`.
+   Verify fixture digests and one unpadded 32 × 1024 × 4096 projection
+   (8 MiB FP16 weights), four tasks, one tile, no warmup, no fallback.
+2. Under the ioctl PM reference and lock, after B, clean DART check and
+   empty stale drain, before P/push, verify active power, owner, address,
+   job ID, deadline, no removal or wedge. Atomically consume the first
+   attempt **before** the load. On failure or all-ones, suppress launch
+   and end read; handle the already enqueued request safely. No rearming.
+3. Push once. Only after successful completion, both terminal lines agree,
+   correct NID, queue cleanup, no fault (including contained), zero `rc`
+   and renewed readiness under the same lock and PM reference, consume
+   attempt two for that same job before F. Any anomaly forbids further
+   reads. Record both timestamps around the workload; export from RAM only.
+4. Require one successful TM job, matching paired sample, no loss, status
+   `0x8` only, exact output and clean kernel log. Userspace can check output
+   only after the end read. Preserve incomplete records as failures.
+
+### Frozen workload prediction and rollback
+
+Primary prediction: `end > start` (including zero to positive). A tie
+misses: zero/zero is inconclusive; equal nonzero can be stale. Any decrease
+misses and is ambiguous between clearing, reset and wrap. Reject all-ones
+as suspect. Never infer bytes or repair a decrease. Conditional reference
+only: one 8 MiB pass at 64 bytes/unit would contribute 131072 units.
+This is a workload pair, distinct from the idle predictions below. There
+is no concurrent config observation. **Every outcome ends the trial.**
+
+On clean completion or clean pre-access cancellation, close the client,
+verify quiescence, remove only the transient module and restore the pinned
+baseline, parameters (`stats=N`, both profiles `N`, `poll_sleep_us=1`),
+`auto` and runtime suspension. Check ELF ID and kernel log. On uncertainty,
+fault, wedge or stalled access, do not unload, force removal or retry;
+reboot to the unchanged baseline, verify restoration and retain the log.
+The [offline scorer](../silicon/t6_probe.py) checks returned evidence only;
+it cannot enforce access limits or establish readiness.
 
 ## Preconditions
 
@@ -249,13 +331,11 @@ before capture. Three limits affect interpretation:
 
 ## Activation
 
-Reading the config register is in scope; writing it is not. Apple's Start
+The standalone config read is complete. No repeat is authorized. Apple's Start
 and Stop program `0x190c000` with values that differ only in bits 32-43, but
 no Linux sequence for those writes is validated (ordering, required power
-state and interaction with Stop are open). Begin with `perf_mask=0`, which
-reads only the config register: the smallest possible first MMIO exposure.
-If the high bits are clear, or counters stay zero with them set, stop and
-return to offline analysis. Adding a config write needs a new access review,
+state and interaction with Stop are open). The high bits were clear;
+the original stop condition applies. Adding a config write needs a new access review,
 not a trial parameter.
 
 ## Build identity
@@ -281,7 +361,7 @@ Record in the trial log, filled at build time:
 - Module parameters: `stats`, `profile_submit`, `profile_events`, `perf_snapshot`,
   `perf_mask`, `poll_sleep_us`
 
-## Load and capture
+## Historical full-collection plan — blocked, do not execute
 
 1. Stop ANE clients, confirm the device is idle and take the exclusive
    `~/ane.lock`.
