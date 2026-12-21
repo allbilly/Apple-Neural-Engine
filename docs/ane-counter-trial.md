@@ -45,11 +45,8 @@ pre-Start state. It does not authorize the descriptor trial below.
   Under the engine lock with runtime PM held, the reader rejects every
   offset except config and atomically consumes a single attempt before
   `readq`. The driver still performs ordinary engine and DART setup.
-- [Runner](../silicon/t6_once.py): `--check` verifies prerequisites without
-  swapping modules. `--read-once` repeats checks under the exclusive lock,
-  saves an attempt marker in `/var/lib/ane-t6-once.log`, temporarily swaps
-  the driver, records the response and restores the baseline on a clean
-  return. Keep the log. A failed or uncertain read requires reboot;
+- The [runner](../silicon/t6_once.py) retired the config command after
+  the attempt. Keep `/var/lib/ane-t6-once.log`. An uncertain read requires reboot;
   never retry or force removal. A frozen CPU cannot execute rollback.
 - Zero, Stop-like, Start-like and other values all end this experiment.
   No result proves that the counters run or explains the timing cliff.
@@ -60,6 +57,32 @@ pre-Start state. It does not authorize the descriptor trial below.
 J313/T8103 experiment. The question is whether the DMA-read register
 changes across one successful job. A single pair cannot establish causation,
 calibrate a unit, or distinguish a stopped block from an uncounted event.
+
+### Candidate and preflight
+
+The isolated `ane_driver` branch `t6-dma-probe` contains source
+`ba3861f00b3726d825a5f679e5af1f05443c9915` and host tests `19d9b96`.
+The local `build/t6-dma-probe/ane.ko` for `7.3.8+` has SHA-256
+`dcb22d677757469091f78167a5dc3ea0b49bb8cc8e959426639db17765da91aa`
+and ELF ID `7aea33be384e410e757375731e796e93fc5dddcb`. It is uninstalled.
+With clients stopped, check the rollback image, machine, loaded baseline,
+power state, page availability, candidate and capped library:
+
+```sh
+sudo /usr/bin/python3 -I silicon/t6_once.py --check-dma
+```
+
+This is the only accepted command. It does not load a driver, open the
+accelerator, change power policy or read counter registers. A pass says
+nothing about descriptor safety. Do not manually insert the candidate.
+
+The candidate limits open and submit to one attempt by a load-time PID.
+It checks four 504-byte task descriptors and NID, not the payload digest.
+The isolated workload runner must verify the fixture, pin the process
+lifetime to prevent PID reuse, record the attempt and handle rollback.
+That live runner is pending. Failed pre-push checks after enqueue deliberately
+retain mappings and require reboot. Host tests execute the guard functions
+using a fake `readq`; they cannot model a stalled bus or firmware.
 
 ### Access boundary
 

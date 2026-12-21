@@ -8,6 +8,30 @@ ENGINE = '26bc04000-26bc27fff : 26bc04000.ane engine\n'
 PAGE = '26b90c000-26b90ffff : 26bc04000.ane ane-t6-once\n'
 
 
+def test_dma_check_only(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(t, 'DMA', tmp_path/'probe/ane.ko')
+    monkeypatch.setattr(t, 'LOG', tmp_path/'old')
+    monkeypatch.setattr(t, 'DMA_LOG', tmp_path/'new')
+    t.LOG.touch()
+    (tmp_path/'cliff-capped.so').write_bytes(b'fixture')
+    monkeypatch.setattr(t, 'CAPPED_HASH', t.sha256(b'fixture').hexdigest())
+    calls = []
+    monkeypatch.setattr(t, 'image', lambda *args: calls.append(args))
+    monkeypatch.setattr(t, 'preflight', lambda: dict(stats='N', profile_submit='N',
+                                                    profile_events='N', poll_sleep_us='1'))
+    monkeypatch.setattr(t, 'remove', lambda: pytest.fail('unexpected module removal'))
+    monkeypatch.setattr(t, 'insert', lambda *args: pytest.fail('unexpected module insertion'))
+    t.check_dma(tmp_path)
+    assert calls == [(t.DMA, t.DMA_HASH, t.DMA_ID, tmp_path/'dma.ko')]
+    assert 'no module swap' in capsys.readouterr().out
+    t.DMA_LOG.touch()
+    with pytest.raises(RuntimeError, match='already recorded'):
+        t.check_dma(tmp_path)
+    (tmp_path/'cliff-capped.so').write_bytes(b'changed')
+    with pytest.raises(RuntimeError, match='wrong capped'):
+        t.check_dma(tmp_path)
+
+
 def test_counter_page():
     t.check_page(ENGINE, False)
     t.check_page(ENGINE + PAGE, True)

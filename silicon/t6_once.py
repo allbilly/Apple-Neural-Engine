@@ -1,14 +1,13 @@
 """One local J313 config experiment. Run only with /usr/bin/python3 -I.
 
---check performs no module change or counter access. --read-once can hang
-the machine. Never retry or unload on a wedge. The installed image is untouched.
+The config attempt is spent. --check-dma verifies the candidate and baseline
+without module changes or counter access. There is no live DMA command.
 """
 import fcntl
 from hashlib import sha256
 import os
 from pathlib import Path
 import re
-import signal
 import subprocess
 import sys
 import tempfile
@@ -21,6 +20,11 @@ BASE_HASH = 'c9eb50596b2edc56b5fa07ae3a40200bb3e2be670457f978fde48aba080ae851'
 TRIAL_HASH = '46e21f316cfbbad7a550ac678565abaaadb977ee6b6e142da19be305f8f036f3'
 BASE_ID = 'cd09b7fd8759cb78923dfe7e04f44b23609347a5'
 TRIAL_ID = '882018eaa1589d843d8a91d2512b9235569317bd'
+DMA = TRIAL.parent.parent / 't6-dma-probe/ane.ko'
+DMA_HASH = 'dcb22d677757469091f78167a5dc3ea0b49bb8cc8e959426639db17765da91aa'
+DMA_ID = '7aea33be384e410e757375731e796e93fc5dddcb'
+CAPPED_HASH = '183bb2b01c599014b535e3e12625ebc28ebe8374695065ce3c1179f3adcb2ef9'
+DMA_LOG = Path('/var/lib/ane-t6-dma.log')
 MOD = Path('/sys/module/ane')
 PARAMS = MOD / 'parameters'
 DEV = Path('/sys/bus/platform/devices/26bc04000.ane')
@@ -176,41 +180,33 @@ def experiment(folder, original, log, drain):
             log('Baseline driver, parameters and power policy restored.')
 
 
+def check_dma(folder):
+    image(DMA, DMA_HASH, DMA_ID, folder / 'dma.ko')
+    library = DMA.parent.parent / 'cliff-capped.so'
+    check(sha256(library.read_bytes()).hexdigest() == CAPPED_HASH, 'wrong capped library')
+    check(preflight() == dict(stats='N', profile_submit='N', profile_events='N',
+                              poll_sleep_us='1'), 'baseline settings changed')
+    check(LOG.is_file() and not DMA_LOG.exists(),
+          'missing earlier log or DMA attempt already recorded')
+    print(f'Baseline {BASE_ID} idle; counter page unreserved.')
+    print(f'DMA candidate {DMA_ID} and capped library verified on disk.')
+    print('STOP: no module swap or counter access. Clock and firmware readiness unverified.')
+
+
 def main():
     check(os.geteuid() == 0 and sys.flags.isolated, 'use sudo /usr/bin/python3 -I')
-    check(sys.argv[1:] in (['--check'], ['--read-once']), 'expected --check or --read-once')
+    check(sys.argv[1:] == ['--check-dma'], 'only --check-dma is available; config trial retired')
     os.umask(0o077)
     with os.fdopen(os.open(LOCK, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as lock, \
             tempfile.TemporaryDirectory(dir='/run') as temp:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         folder = Path(temp)
         image(BASE, BASE_HASH, BASE_ID, folder / 'baseline.ko')
-        image(TRIAL, TRIAL_HASH, TRIAL_ID, folder / 'trial.ko')
-        original = preflight()
-        check(not LOG.exists(), f'attempt already recorded: {LOG}')
-        with open('/dev/kmsg', 'rb', buffering=0, opener=lambda p, f:
-                  os.open(p, f | os.O_NONBLOCK)) as messages:
-            fd = messages.fileno()
-            os.lseek(fd, 0, os.SEEK_END)
-            print('Preflight passed. Clock, firmware and pre-Start access still unverified.',
-                  flush=True)
-            if sys.argv[1] == '--check':
-                return
-            for sig in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
-                signal.signal(sig, signal.SIG_IGN)
-            with LOG.open('x') as out:
-                def log(line):
-                    print(line, file=out, flush=True)
-                    os.fsync(out.fileno())
-                    print(line, flush=True)
-
-                log(f'Kernel {KERNEL}; baseline {BASE_HASH} {original}; trial {TRIAL_HASH}')
-                os.sync()
-                experiment(folder, original, log, lambda: kernel_messages(fd, log))
+        check_dma(folder)
 
 
 if __name__ == '__main__':
     try:
         main()
     except Exception as exc:
-        sys.exit(f'STOP: {exc}. If a swap started without confirmed rollback, reboot; do not retry.')
+        sys.exit(f'STOP: {exc}. No module swap attempted.')
