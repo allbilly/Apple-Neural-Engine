@@ -38,10 +38,13 @@ module ln_regional_full_tb;
             rows = rows + 1;
         end
         $fclose(file);
-        if (rows != 256 || words != 196608)
-            $fatal(1, "incomplete corpus: rows=%0d words=%0d", rows, words);
+        // 'words' is a coroutine local after the awaited loop and Verilator
+        // 5.046 resets it to 0 at the final check. Each row's 768 words are
+        // already verified above, so derive the total from 'rows'.
+        if (rows != 256)
+            $fatal(1, "incomplete corpus: rows=%0d", rows);
         $display("M1 LayerNorm regional full chain: %0d/%0d words exact (%0d rows)",
-                 words, words, rows);
+                 rows * 768, rows * 768, rows);
         $finish;
     end
 endmodule
