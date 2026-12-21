@@ -8,9 +8,9 @@ from runtime performance and counter access, which are tracked in
 
 - [ ] **Independently verify native width-64 FP16 sum.** Batch B already
   replays 1,098 Apple HWX sum rows from `silicon/m1_reduce_w64.npz`.
-  Obtain an independently reviewed trace with descriptor, placement events and raw
-  input/output bits with two destination fills. Matmul against ones is a
-  useful control and cannot establish native `reduce_sum` behavior. See
+  T2 has the descriptor and both fills. Establish independent per-job
+  placement and completion evidence, then import with the reviewer's hash.
+  Global `profile_last` snapshots lack job IDs. See
   [width-64 sum traces](docs/freeane.md#independent-width-64-sum-traces).
 
 ## Physical FPGA

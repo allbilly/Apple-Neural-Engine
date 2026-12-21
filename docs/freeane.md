@@ -2590,6 +2590,21 @@ python3 -m silicon.gpt2_scratch silicon/m1_gpt2_scratch.npz
 
 #### Independent width-64 sum traces
 
+The historical T2 receipt includes four post-submit `profile_last`
+snapshots. With compiler artifact `17326957519` and the original local
+receipt, prepare a new review directory outside the repository:
+
+```sh
+python3 -m silicon.prepare_sum64_review "$ZIP" build/t2-apple-sum64-admission.json "$OUT"
+```
+
+The offline check compares the decoded descriptor with the HWX bytes and
+both fills with Batch B. The two rows returned `0x5400` and `0x6c10`.
+`profiles.json` preserves the driver's global last-job snapshots keyed
+by receipt index. These indices are not hardware job IDs. The draft
+intentionally lacks a placement digest. Require independent evidence
+linking each completion to its submission before finalizing the manifest.
+
 Use this offline path for one or more independent base-M1 captures. Keep
 the three files outside the repository. No local ANE or compiler is needed.
 
