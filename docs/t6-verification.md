@@ -1,7 +1,7 @@
 # T6 counter verification: base M1 Linux
 
-**Stop before hardware.** Review baseline: driver `d001333`, analysis
-`d8cb319` plus this change, kernel `7.3.8+`. No Linux counter samples exist. Keep the 64 MiB padded FP16
+**Stop before hardware.** Review baseline: driver `94c894b`, analysis through
+this commit, kernel `7.3.8+`. No Linux counter samples exist. Keep the 64 MiB padded FP16
 limit in normal use. The [trial package](ane-counter-trial.md) records a
 rejected binary and the original predictions. This checklist does not
 authorize a module load, register write or read.
@@ -80,14 +80,16 @@ make -C "$HOME/ane_driver" test
 
 **Reproduced blockers and acceptance tests:**
 
-1. `capture_attribution()` and `analyze_attribution()` still pin the
-   historical `T6_BUILD_ID` `c1af35e1…`, so a capture from the new trial
-   module will be rejected by the old entry point. `trial_manifest()` and
-   `verify_trial_manifest()` now bind driver build ID, module SHA-256, kernel,
-   runtime hashes, settings, shapes and a plan digest, with every field
-   compared exactly (`test_trial_manifest`). A versioned trial analyzer entry
-   point that accepts this manifest without weakening the historical pin is
-   still required.
+1. `trial_manifest()` and `verify_trial_manifest()` bind driver build ID,
+   module SHA-256, kernel, runtime hashes, settings, shapes and a plan digest,
+   with every field compared exactly (`test_trial_manifest`). The versioned
+   `analyze_trial()` entry point verifies that manifest, then analyzes with
+   the manifest's build ID and tags the result with the manifest digest
+   (`test_trial_analysis_entry_point`). `analyze_attribution()` and
+   `analyze_sweep()` keep the historical `T6_BUILD_ID` `c1af35e1…` pin and
+   still reject another build; the test checks both paths. `capture_attribution()`
+   takes an optional manifest and verifies it before returning an archive,
+   but that hardware capture path is not exercised offline.
 2. `stats` defaults off and is read-only after load. `host_state()` only
    proves the `ane_stats` attribute exists, so the trial must be loaded with
    `stats=1 profile_submit=1 poll_sleep_us=1`; the load procedure now says so.

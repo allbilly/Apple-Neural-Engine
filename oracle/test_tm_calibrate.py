@@ -646,6 +646,32 @@ def test_trial_manifest():
         tm.trial_manifest(capture, None)
 
 
+def test_trial_analysis_entry_point():
+    archive = attribution_archive()
+    capture, before, events = tm.verify_archive(
+        archive, tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
+    module = 'a' * 64
+    manifest = tm.trial_manifest(capture, module)
+    result = tm.analyze_trial(capture, before, events, manifest, module)
+    assert result['schema'] == tm.TRIAL_ANALYSIS_SCHEMA
+    assert result['trial_manifest_sha256'] == sha256(json.dumps(
+        manifest, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    joined = tm.join_telemetry(result, tm.parse_perf_dump(
+        tile_dump(result), result['events_sha256']))
+    assert len(joined) == len(result['tiles'])
+    with pytest.raises(ValueError, match='trial manifest module_sha256'):
+        tm.analyze_trial(capture, before, events, manifest, 'b' * 64)
+    with pytest.raises(ValueError, match='trial manifest kernel'):
+        tm.analyze_trial(capture, before, events,
+                         manifest | {'kernel': 'other'}, module)
+    # Another build ID is accepted only through an exact manifest; the
+    # historical entry point keeps its pin.
+    other = dict(capture, driver_build_id='f' * 40)
+    with pytest.raises(ValueError, match='capture identity'):
+        tm.analyze_attribution(other, before, events)
+    tm.analyze_trial(other, before, events, tm.trial_manifest(other, module), module)
+
+
 def test_physical_final_phase_cost_per_mib_cliffs_at_64():
     root = Path(tm.__file__).parent
     result = tm.analyze_attribution(*tm.verify_archive(

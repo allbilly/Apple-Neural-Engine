@@ -35,8 +35,10 @@ ATTRIBUTION_ARCHIVE_SCHEMA = 'freeane-m1-tm-attribution-archive-v1'
 # Analyses whose tiles carry the ring identity and B..F bounds join_telemetry
 # needs. The sweep schema is a validated attribution result plus summaries.
 JOINABLE_ANALYSIS_SCHEMAS = ('freeane-m1-tm-attribution-analysis-v1',
-                             'freeane-m1-tm-sweep-analysis-v1')
+                             'freeane-m1-tm-sweep-analysis-v1',
+                             'freeane-m1-tm-trial-analysis-v1')
 TRIAL_MANIFEST_SCHEMA = 'freeane-m1-t6-trial-manifest-v1'
+TRIAL_ANALYSIS_SCHEMA = 'freeane-m1-tm-trial-analysis-v1'
 RING = Path('/sys/kernel/debug/ane_tm_26bc04000.ane')
 PERF_RING = Path('/sys/kernel/debug/ane_perf_26bc04000.ane')
 STATS = Path('/sys/class/accel/accel0/device/ane_stats')
@@ -590,7 +592,12 @@ def interleaved_schedule(shapes, reference):
 def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
                         repeats=ATTRIBUTION_REPEATS, warmups=ATTRIBUTION_WARMUPS,
                         runtimes=ATTRIBUTION_RUNTIMES,
-                        input_modes=('default',)):
+                        input_modes=('default',), expected_build_id=T6_BUILD_ID):
+    """Validate a capture; the build pin defaults to the historical module.
+
+    Only analyze_trial passes another ID, and only after verifying the trial
+    manifest that authorizes it.
+    """
     shapes = tuple(tuple(shape) for shape in shapes)
     runtimes = tuple(runtimes)
     input_modes = tuple(input_modes)
@@ -599,7 +606,7 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
     require(input_modes and len(set(input_modes)) == len(input_modes) and
             set(input_modes) <= set(INPUT_MODES), 'input mode selection')
     require(capture['schema'] == ATTRIBUTION_SCHEMA and
-            capture['driver_build_id'] == T6_BUILD_ID and
+            capture['driver_build_id'] == expected_build_id and
             capture['profile_submit'] == 'enabled' and
             capture['poll_sleep_us'] == 1 and
             capture['device'] == 'apple,t8103' and
@@ -932,6 +939,28 @@ def analyze_sweep(capture, before_text, events_text):
     result['shape_summary'] = shape_summary(result['tiles'])
     result['predictions'] = check_predictions(result['shape_summary'])
     result['schema'] = 'freeane-m1-tm-sweep-analysis-v1'
+    return result
+
+
+def analyze_trial(capture, before_text, events_text, manifest, module_sha256,
+                  shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
+                  warmups=ATTRIBUTION_WARMUPS, runtimes=ATTRIBUTION_RUNTIMES,
+                  input_modes=('default',)):
+    """Analyze a trial capture authorized by an exact, reviewed manifest.
+
+    The historical entry point keeps its T6_BUILD_ID pin. This one accepts
+    the manifest's driver build ID only after verify_trial_manifest() matches
+    every bound field, and tags the result with the manifest digest.
+    """
+    verify_trial_manifest(manifest, capture, module_sha256)
+    result = analyze_attribution(
+        capture, before_text, events_text, shapes=shapes, repeats=repeats,
+        warmups=warmups, runtimes=runtimes, input_modes=input_modes,
+        expected_build_id=manifest['driver_build_id'])
+    result['trial_manifest_sha256'] = sha256(
+        json.dumps(manifest, sort_keys=True, separators=(',', ':')).encode()
+    ).hexdigest()
+    result['schema'] = TRIAL_ANALYSIS_SCHEMA
     return result
 
 
@@ -1640,7 +1669,8 @@ def planned_submissions(label, n, k):
 def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
                         warmups=ATTRIBUTION_WARMUPS,
                         runtimes=ATTRIBUTION_RUNTIMES,
-                        input_modes=('default',), schedule=None):
+                        input_modes=('default',), schedule=None,
+                        trial_manifest=None, module_sha256=None):
     shapes = tuple(tuple(shape) for shape in shapes)
     runtimes = tuple(runtimes)
     input_modes = tuple(input_modes)
@@ -1659,7 +1689,9 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
             f'counter ring: {expected_submissions} measured submissions exceed '
             f'{MAX_PERF_SAMPLES}; split the experiment across module reloads')
     state = host_state(PARAMS)
-    require(state['module_build_id'] == T6_BUILD_ID and
+    approved = (T6_BUILD_ID if trial_manifest is None
+                else trial_manifest.get('driver_build_id'))
+    require(state['module_build_id'] == approved and
             state['profile_events_parameter'] and state['ane_stats_attribute'],
             'telemetry module is not loaded with stats')
     libraries = {}
@@ -1749,6 +1781,10 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
         for runtime in instances.values():
             runtime.close()
         set_profile_events(original_events)
+    # The manifest covers the full case plan, so verify it once the run is
+    # complete and before returning any archive.
+    if trial_manifest is not None:
+        verify_trial_manifest(trial_manifest, report, module_sha256)
     return make_archive(ATTRIBUTION_ARCHIVE_SCHEMA, report,
                         {'before': before_text, 'events': events_text,
                          'perf_before': perf_before_text,
