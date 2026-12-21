@@ -1,0 +1,12 @@
+{
+  "source": "Operator transcript, J313 Linux 7.3.8+, runner a45a2be, PID 172452",
+  "module_sha256": "dcb22d677757469091f78167a5dc3ea0b49bb8cc8e959426639db17765da91aa",
+  "fixture_sha256": "3b3cf2fae6387b8288aae558b945e79b40517e380217d1d6cecff16cd512e9cf",
+  "counters": "# captured=1 lost=0 capacity=64 head=1\nsample 0 id 1 ns 11410202202663 mask 0x100 status 0x8 paired 1\ns8 ANE_DMA_READ_BYTES 0\nd8 ANE_DMA_READ_BYTES 0",
+  "events": "# overwritten=0 head=11\n# seq id ns nid tasks kind line info tick rc\n0 1 11410201968289 64 4 B -1 0 0 0\n1 1 11410201971914 64 4 P -1 0 0 0\n2 1 11410201975539 64 4 E 0 54525952 3764428839 0\n3 1 11410201977956 64 4 E 1 54525952 3764428839 0\n4 1 11410201979122 64 4 E 1 20971523 3764428859 0\n5 1 11410201993747 64 4 E 0 20971523 3764428859 0\n6 1 11410201995539 64 4 E 1 54525955 3764429083 0\n7 1 11410201997081 64 4 E 1 88080384 3764429083 0\n8 1 11410202193996 64 4 E 1 88080387 3764434090 0\n9 1 11410202199538 64 4 E 0 88080387 3764434090 0\n10 1 11410202203663 64 4 F -1 0 0 0",
+  "output_sha256": "68c15852376b694cd40ae08dae62e93623a27f28ea01d456a7fe705e59e73c59",
+  "start_ns": 11410201971872,
+  "stats": "busy_ns 235458\njobs 1\nin_flight 0",
+  "kernel_notice": "6,1029,11410236439,-;ane 26bc04000.ane: ignoring unmanaged dart1 stream-15 NO_TTBR latch (status=0x8f000001 iova=0x100100)",
+  "rollback": "Rollback verified: baseline driver, parameters, auto and suspended. STOP."
+}

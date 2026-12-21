@@ -1,10 +1,5 @@
-"""One local J313 DMA experiment. Run only with /usr/bin/python3 -I.
-
-The config attempt is spent. --check-dma verifies the candidate and baseline
-without module changes or counter access. --dma-once can freeze the machine.
-"""
+"""Historical J313 trials. Both hardware attempts are spent; CLI retired."""
 import ctypes as c
-import fcntl
 from hashlib import sha256
 import json
 import os
@@ -13,7 +8,6 @@ import re
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 
 
@@ -352,20 +346,7 @@ def dma_once(folder, original, inputs):
 
 
 def main():
-    check(os.geteuid() == 0 and sys.flags.isolated, 'use sudo /usr/bin/python3 -I')
-    check(sys.argv[1:] in (['--check-dma'], ['--dma-once']), 'config trial retired')
-    os.umask(0o077)
-    with os.fdopen(os.open(LOCK, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as lock, \
-            tempfile.TemporaryDirectory(dir='/run') as temp:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        folder = Path(temp)
-        image(BASE, BASE_HASH, BASE_ID, folder / 'baseline.ko')
-        original = check_dma(folder)
-        inputs = load_inputs(folder)
-        if sys.argv[1] == '--check-dma':
-            print('No swap or counter access. Clock and firmware readiness unverified.')
-            return
-        dma_once(folder, original, inputs)
+    sys.exit('STOP: both J313 trials completed. Preserve both logs; no retries.')
 
 
 if __name__ == '__main__':

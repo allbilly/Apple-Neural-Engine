@@ -4,6 +4,18 @@ import pytest
 from silicon import t6_once as t
 
 
+def test_physical_dma_miss():
+    from silicon import t6_probe
+    record = t.json.loads(t.Path(t.__file__).with_name('m1_t6_dma_once.json').read_text())
+    assert record['module_sha256'] == t.DMA_HASH and record['fixture_sha256'] == t.FIXTURE_HASH
+    assert 'prediction_met=False' in t.validate_dma(record)
+    assert t6_probe.score(record['events'], record['counters'], record['start_ns'],
+                          record['output_sha256']) == dict(
+        start=0, end=0, verdict='both-zero', prediction_met=False, stop=True)
+    with pytest.raises(SystemExit, match='no retries'):
+        t.main()
+
+
 ENGINE = '26bc04000-26bc27fff : 26bc04000.ane engine\n'
 PAGE = '26b90c000-26b90ffff : 26bc04000.ane ane-t6-once\n'
 

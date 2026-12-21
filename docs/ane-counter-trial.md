@@ -2,15 +2,14 @@
 
 **Full counter collection remains blocked.** The
 [single config experiment](#single-config-experiment) is complete. See the
-[two-read review](#two-read-dma-review) for the proposed next experiment. Normal driver
+[two-read review](#two-read-dma-review) for the completed workload experiment. Normal driver
 builds keep MMIO disabled until the
 [access review](freeane-driver-scope.md#counter-access-review) is approved and
 every prerequisite has a verified Linux equivalent. This page records the
 remaining trial diff, the frozen predictions and the rollback plan so the
 trial can be reviewed once that evidence exists. The driver-side `perf_base`
 mapping, window translation, PM lifetime, snapshot ordering and read-only
-config diagnostic are in place behind the gate. Only the isolated config
-build below has been run.
+config diagnostic are in place behind the gate. Both isolated trials are spent.
 
 ## Single config experiment
 
@@ -53,7 +52,22 @@ pre-Start state. It does not authorize the descriptor trial below.
 
 ## Two-read DMA review
 
-**Exception approved for one attempted workload on this J313 only.** The
+**Complete — prediction missed. Do not repeat.** The [operator transcript](../silicon/m1_t6_dma_once.json)
+records one bit-exact 8 MiB T job, 11 TM records, matching first and
+terminal IRQ ticks, no ring loss and DMA read **0 → 0** (`0x100`, status
+`0x8`). The two samples bracketed the job within B–F (235374 ns). Both
+reads completed. This gives no usable DMA scale or evidence of movement.
+Config was not sampled during the workload. Rollback was verified by the
+runner, including `auto` and suspension. Preserve `/var/lib/ane-t6-dma.log`.
+
+Kernel record 1029 reports DART1 stream 15 `NO_TTBR`, status `0x8f000001`,
+IOVA `0x100100`. In `ane_dart.c:61–69`, the driver logs this exact unmanaged
+condition once, acknowledges it and continues. The runner did not classify it
+as a fault. This qualifies the clean-log requirement: retain the raw result,
+exclude it from calibration, and do not assume the latch caused the zeros
+or that no DART errors occurred. Log print time does not date latch onset.
+
+The following is the historical protocol. The
 operator accepted freeze/reboot risk despite unresolved clock and firmware
 readiness. This does not authorize retries, config accesses, calibration
 or full collection. This is a separate
@@ -68,16 +82,7 @@ The isolated `ane_driver` branch `t6-dma-probe` contains source
 The local `build/t6-dma-probe/ane.ko` for `7.3.8+` has SHA-256
 `dcb22d677757469091f78167a5dc3ea0b49bb8cc8e959426639db17765da91aa`
 and ELF ID `7aea33be384e410e757375731e796e93fc5dddcb`. It is uninstalled.
-With clients stopped, check the rollback image, machine, loaded baseline,
-power state, page availability, candidate and capped library:
-
-```sh
-sudo /usr/bin/python3 -I silicon/t6_once.py --check-dma
-```
-
-The check does not load a driver, open the
-accelerator, change power policy or read counter registers. A pass says
-nothing about descriptor safety. Do not manually insert the candidate.
+The CLI was retired after the run. Do not manually insert the candidate.
 
 The candidate limits open and submit to one attempt by a load-time PID.
 It checks four 504-byte task descriptors and NID, not the payload digest.

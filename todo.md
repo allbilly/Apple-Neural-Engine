@@ -8,7 +8,9 @@ Follow the [verification gates](docs/t6-verification.md). Keep
 `ANE_PERF_MMIO_VERIFIED=0` in normal builds. No config writes.
 
 - [ ] **Review counter activation.** The [one-shot read](docs/ane-counter-trial.md#single-config-experiment)
-  returned Stop-like `0xfff`. Do not repeat it. [Trace Apple's accesses](mac-run.md#observe-apples-h13-accesses-with-m1n1)
+  returned Stop-like `0xfff`; the separate [DMA probe](docs/ane-counter-trial.md#two-read-dma-review)
+  returned `0 → 0`. Do not repeat either. Account for the unmanaged DART1
+  latch before any further trial. [Trace Apple's accesses](mac-run.md#observe-apples-h13-accesses-with-m1n1)
   to identify clock, firmware and Start/Stop requirements. Verify Linux
   equivalents, PM failure paths and restoration before proposing any write.
 - [ ] **Connect live Batch E capture** to the [offline preflight and raw join](docs/t6-verification.md#5-attribute-the-slowdown--pending-calibration)
