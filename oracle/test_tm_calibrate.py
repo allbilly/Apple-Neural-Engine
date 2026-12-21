@@ -469,9 +469,11 @@ def test_perf_dump_delta_and_unverified():
         tm.parse_perf_dump(tile_dump(result), events_sha256='g' * 64)
 
 
-def pair_dump(pairs, mask=None, status=0):
+def pair_dump(pairs, mask=None, status=0, config=None):
     mask = mask if mask is not None else sum(1 << index for index in pairs)
     lines = [f'# mask={mask:#x} status={status:#x}']
+    if config is not None:
+        lines.append(f'cfg ANE_PERF_CONFIG {config:x}')
     for index, (first, second) in pairs.items():
         name = PERF_NAMES[index]
         lines += [f'a{index} {name} {first:x}', f'b{index} {name} {second:x}']
@@ -479,19 +481,22 @@ def pair_dump(pairs, mask=None, status=0):
 
 
 def test_perf_pair_verdicts():
-    parsed = tm.parse_perf_pair(pair_dump({0: (5, 5), 1: (7, 0)}))
+    parsed = tm.parse_perf_pair(pair_dump({0: (5, 5), 1: (7, 0)},
+                                         config=0xfff0000fff))
     assert parsed['counters'][PERF_NAMES[0]]['verdict'] == 'persistent'
     assert parsed['counters'][PERF_NAMES[1]]['verdict'] == 'clears'
+    assert parsed['config'] == 0xfff0000fff
     assert not parsed['unverified'] and not parsed['read_error']
     parsed = tm.parse_perf_pair(pair_dump({0: (0, 0)}))
     assert parsed['counters'][PERF_NAMES[0]]['verdict'] == 'inconclusive'
+    assert parsed['config'] is None
     parsed = tm.parse_perf_pair(pair_dump({0: (9, 3)}, status=0x8))
     assert parsed['counters'][PERF_NAMES[0]]['verdict'] == 'changed'
     assert parsed['unverified']
 
 
 def test_perf_pair_rejects():
-    good = pair_dump({0: (5, 5)})
+    good = pair_dump({0: (5, 5)}, config=0xfff)
     bad = [good.replace('a0 ANE_NE_NOMINAL_CYCLES', 'a0 ANE_DMA_READ_BYTES', 1),
            good.replace('b0 ANE_NE_NOMINAL_CYCLES', 'a0 ANE_NE_NOMINAL_CYCLES', 1),
            good.replace('b0 ANE_NE_NOMINAL_CYCLES 5\n', ''),
@@ -499,6 +504,12 @@ def test_perf_pair_rejects():
                         'a0 ANE_NE_NOMINAL_CYCLES 10000000000000000', 1),
            good.replace('mask=0x1', 'mask=0x400'),
            good.replace('status=0x0', 'status=0x10'),
+           good.replace('cfg ANE_PERF_CONFIG fff', 'cfg ANE_PERF_CONFIG'),
+           good.replace('cfg ANE_PERF_CONFIG fff', 'cfg ANE_PERF_CTRL fff'),
+           good.replace('cfg ANE_PERF_CONFIG fff',
+                        'cfg ANE_PERF_CONFIG fff\ncfg ANE_PERF_CONFIG fff'),
+           good.replace('cfg ANE_PERF_CONFIG fff',
+                        'cfg ANE_PERF_CONFIG 10000000000000000'),
            good + 'b0 ANE_NE_NOMINAL_CYCLES 5\n']
     for dump in bad:
         with pytest.raises(ValueError):

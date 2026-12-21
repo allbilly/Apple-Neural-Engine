@@ -3,9 +3,11 @@
 **Status: not approved and not ready to run.** MMIO stays disabled until the
 [access review](freeane-driver-scope.md#counter-access-review) is approved and
 every prerequisite has a verified Linux equivalent. This page records the
-remaining trial diff and the rollback plan so the trial can be reviewed once
-that evidence exists. The driver-side `perf_base` mapping is already in place
-behind the gate; nothing here has been loaded or enabled.
+remaining trial diff, the frozen predictions and the rollback plan so the
+trial can be reviewed once that evidence exists. The driver-side `perf_base`
+mapping, window translation, PM lifetime, snapshot ordering and read-only
+config diagnostic are in place behind the gate; nothing here has been loaded
+or enabled.
 
 ## Preconditions
 
@@ -19,7 +21,7 @@ All must be true before a trial build is made:
       mapping for them.
 - [ ] Firmware readiness is established or shown unnecessary. macOS loads ANE
       firmware through `RTBuddyService`; Linux has no equivalent handshake.
-- [ ] Read/reset/width predictions are frozen and recorded.
+- [x] Read/reset/width predictions are frozen and recorded below.
 - [ ] The collector commit and gate flip are reviewed together.
 - [ ] The baseline module, matching kernel and rollback image are verified.
 
@@ -38,11 +40,15 @@ trial commit.
 +#define ANE_PERF_MMIO_VERIFIED 1   /* approved trial only */
 ```
 
-Already in place behind that gate: `ane->perf_base` in `ane.h`, an optional
-`"perf"` platform resource mapped with `devm_ioremap_resource()` in
-`ane_platform_probe()`, and `ane_perf_mmio_read()` reading `perf_base` instead
-of `engine`. With no `"perf"` resource the collector stays inert, and it never
-falls back to the 144 KiB engine mapping.
+Already in place behind that gate: `ane->perf_base` in `ane.h`; an optional
+`"perf"` platform resource, size-checked against the counter window and
+mapped with `devm_ioremap_resource()` in `ane_platform_probe()`; descriptor
+offsets translated from the ANE aperture into that window
+(`ane_perf_window_offset()`); a runtime-PM reference held across the idle pair
+reads; the per-submission end snapshot taken before the F marker so its
+timestamp stays inside `[B, F]`; and a read-only `cfg ANE_PERF_CONFIG` line in
+the pair dump. With no `"perf"` resource the collector stays inert, and it
+never falls back to the 144 KiB engine mapping.
 
 Trial device-tree overlay (platform side, not this repository):
 
@@ -67,6 +73,60 @@ The `perf` page covers config `0x190c000` and every descriptor through
 `0x190c0c8`. It does not overlap any current Linux resource, but the overlay
 must be reviewed against the full address map first.
 
+## Frozen predictions
+
+Recorded before any counter data. A miss is reported, never widened.
+
+- **Pair semantics.** On a powered block, each descriptor is either
+  `persistent` (two equal nonzero reads), `clears` (nonzero then zero) or
+  free-running (the parser's `changed` with a larger second read). A nonzero
+  read that decreases, or a zero first read followed by a nonzero second, is
+  a miss and aborts.
+  Two zeros are inconclusive. A second pair must repeat equal increments for
+  a free-running counter before it is treated as cumulative.
+- **Config.** Apple's Start writes `0xfff0000fff` and Stop writes `0xfff`, so
+  an enabled block is expected to show nonzero low bits. If every counter
+  reads zero and the config has no enable bits, stop: the counters are not
+  running. If the config has enable bits but every counter is zero, suspect
+  clock or firmware gating and stop. A nonzero counter with zero config
+  refutes the config-gates-counting assumption and is reported, not
+  interpreted.
+- **DMA volume.** After unit calibration, a 64 MiB FP16 projection that
+  streams its weights once predicts at least 64 MiB of DMA read traffic;
+  72 MiB predicts at least 72 MiB. In macOS's 64-byte beats that is
+  1,048,576 and 1,179,648 raw. Less rejects weight streaming by DMA; more
+  indicates re-fetch or other traffic.
+- **Proportional vs re-fetch.** With identical inputs, the weight increment
+  predicts `read(W) - read(B)` about 8 MiB once calibrated. A larger
+  difference supports re-fetch; a flat difference rejects both.
+- **Split recovery.** If recovery is per tile, `read(S)` is much closer to
+  `read(B)` than to `read(W)`. `read(S)` near `read(W)` means the excess
+  traffic persists across the split.
+- **Rate.** Nominal cycles grow with the final TM interval across cases. A
+  2.3x longer interval with flat nominal cycles rejects the clock-rate
+  explanation.
+- **Compute.** Compute cycles are MAC-proportional: flat for the same shape
+  (B vs W) and equal at matched MACs (C vs W).
+- **Footprint controls.** L2 throttle grows with the weight footprint, and
+  `L2(C)` is near `L2(W)` if capacity pressure rather than MACs drives it.
+  Input stall grows with the 72 MiB footprint; flat rejects weight
+  starvation.
+- **Idle control.** With no submission, DMA, L2 and stall counters do not
+  increase between two reads. Cycle counters may tick; that alone does not
+  make them workload counters.
+
+Per-descriptor Batch E predictions stay in the
+[measurement matrix](freeane-driver-scope.md#counter-measurement-matrix).
+
+## Activation
+
+Reading the config register is in scope; writing it is not. Apple's Start
+and Stop program `0x190c000`, but no Linux sequence for those writes is
+validated (ordering, required power state and interaction with Stop are
+open). If the pair reads zero without enable bits, or stays zero with them,
+stop and return to offline analysis. Adding a config write needs a new access
+review, not a trial parameter.
+
 ## Build identity
 
 Record in the trial log, filled at build time:
@@ -88,21 +148,23 @@ Record in the trial log, filled at build time:
    perf_snapshot=0` first and confirm the driver probes without touching the
    counter page.
 5. Set `perf_snapshot=1` and `perf_mask=0x3ff`. Read
-   `ane_perf_pair_<device>` twice; a persistent counter repeats a nonzero
-   value, a clearing counter drops to zero, and two zeros are inconclusive.
+   `ane_perf_pair_<device>` twice. Record `cfg`, each verdict and each
+   increment against the frozen predictions. Stop on an aborted verdict or a
+   zero config with all-zero counters.
 6. Run one previously qualified command. Read `ane_perf_<device>` and the
    matching `ane_tm_<device>` text. Require bit-exact output, matching IRQ
-   lines and `lost=0`.
+   lines, `lost=0` and every sample timestamp inside its `[B, F]` marker.
 7. Repeat with recording off, then with the mask limited to one descriptor,
    to measure overhead and mask behavior.
 
 ## Abort conditions
 
 Unload and stop immediately on: kernel oops or stall, TM wedge, DART fault,
-unexpected reset or overflow status, non-monotonic or all-zero counter
-readings, lost samples, output mismatch, or any value outside the frozen
-predictions. Do not widen a bound or retry with a different mask to make a
-run look valid.
+unexpected reset or overflow status, a pair verdict that is neither
+persistent, clearing nor free-running, a decreasing nonzero counter, all-zero
+readings with no config enable bits, lost samples, output mismatch, or any
+value outside the frozen predictions. Do not widen a bound, write the config
+register or retry with a different mask to make a run look valid.
 
 ## Rollback
 
@@ -119,6 +181,8 @@ run look valid.
 
 - Whether the counter page is readable at all on Linux, and with which units,
   width and reset behavior.
+- The config register's enable state, and whether counters run without
+  Apple's Start write.
 - Idle-pair semantics and per-descriptor mask behavior.
 - Overhead and whether samples join cleanly to TM submissions.
 

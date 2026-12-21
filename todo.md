@@ -29,9 +29,16 @@ cannot establish Linux overlap or stall timing.
   the driver work.
 - [x] **Collector:** the [driver](asahi-run.md#2-if-the-driver-needs-instrumentation)
   records start and end reads per TM submission, an idle read pair for reset
-  semantics and an unverified status bit. The dump parser enforces the
-  descriptor table, 64-bit range and paired/error rules. Host mock tests pass
-  and it builds cleanly for 7.3.9. MMIO stays gated at compile time.
+  semantics and an unverified status bit. Descriptor offsets are translated
+  into the mapped counter page (resource size checked at probe), the pair
+  holds a runtime-PM reference, the end snapshot precedes the F marker, and
+  the pair dump includes the read-only config register. The dump parser
+  enforces the descriptor table, 64-bit range and paired/error rules. Host
+  mock tests pass and it builds cleanly for 7.3.9. MMIO stays gated at
+  compile time.
+- [x] **Frozen predictions:** the [trial package](docs/ane-counter-trial.md#frozen-predictions)
+  records pair, config, DMA volume, split-recovery and rate predictions with
+  abort rules before any counter data exists.
 - [ ] **Approve a specific trial.** The [review package](docs/ane-counter-trial.md)
   records the exact diff, overlay, load procedure and rollback plan. Verify the
   matching kernel, module hashes, settings and rollback procedure. Obtain

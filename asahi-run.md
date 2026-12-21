@@ -95,12 +95,16 @@ Do not probe unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
    (`ANE_PERF_MMIO_VERIFIED` is zero). With tracing and `perf_snapshot`
    enabled, `ane_perf_<device>` holds one start (`s`) and one end (`d`) raw
    64-bit value per selected descriptor for each TM submission, keyed by TM
-   id, and counts overwritten samples. `ane_perf_pair_<device>` performs two
-   reads with no intervening work for reset-semantics calibration. Samples
-   carry an unverified bit until counter width and reset behavior are
-   established, and read failures are explicit. Host mock tests cover masks,
-   wrap, failures, unpaired samples and clear-on-read pairs. Enabling MMIO is
-   a reviewed code change, not a parameter.
+   id, and counts overwritten samples. The end read precedes the F marker, so
+   a joined sample stays inside the submission window.
+   `ane_perf_pair_<device>` performs two reads with no intervening work for
+   reset-semantics calibration, holds a runtime-PM reference, and prints the
+   read-only config register. Samples carry an unverified bit until counter
+   width and reset behavior are established, and read failures are explicit.
+   Descriptor offsets are translated into the mapped counter page. Host mock
+   tests cover masks, wrap, failures, unpaired samples, clear-on-read pairs
+   and window bounds. Enabling MMIO is a reviewed code change, not a
+   parameter.
 3. Record `uname -r`, the loaded module build ID, installed module path
    (`modinfo -n ane`), hash and parameters, including privileged settings.
    Verify the rollback image matches the running build. Stop on mismatch.

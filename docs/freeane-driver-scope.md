@@ -485,10 +485,13 @@ The Linux comparison is decisive for now:
   firmware-readiness guards have no verified Linux equivalent.
 
 Predictions for a future approved capture: with no intervening work, two
-snapshots return equal values for a persistent counter and zero for the
-second if it clears on read. A known 64 MiB FP16 projection should move DMA
-read bytes by at least the weight bytes if weights stream per submission,
-and an idle control should not. These predictions are recorded, not tested.
+snapshots return equal values for a persistent counter, zero for the second
+if it clears on read, and a larger second value for a free-running counter.
+A known 64 MiB FP16 projection should move DMA read bytes by at least the
+weight bytes if weights stream per submission, and an idle control should
+not move DMA, L2 or stall counters. The full frozen set and decision rules
+are in the [trial package](ane-counter-trial.md#frozen-predictions). These
+predictions are recorded, not tested.
 
 Access remains forbidden while the counter block has no Linux mapping or any
 clock or firmware prerequisite lacks a verified Linux equivalent. The
@@ -508,8 +511,14 @@ incompatible. No clock result is claimed.
 The current collector records a start and an end read per TM submission,
 an idle read pair through `ane_perf_pair_<platform-device-name>`, and an
 unverified status bit until counter width and reset behavior are calibrated.
-The dump parser enforces the descriptor table, 64-bit range and paired/error
-rules. MMIO stays gated at compile time and host tests use mock registers.
+Descriptor offsets stay aperture-relative and are translated into the mapped
+counter page, with the resource size checked at probe; the pair read holds a
+runtime-PM reference, and the per-submission end snapshot precedes the F
+marker so its timestamp stays inside `[B, F]`. The pair dump also carries a
+read-only `cfg ANE_PERF_CONFIG` value, which separates disabled counters from
+enabled counters that read zero. The dump parser enforces the descriptor
+table, 64-bit range and paired/error rules. MMIO stays gated at compile time
+and host tests use mock registers.
 
 After approved deployment, use a fresh binding and exclusive access.
 The root-only debugfs file `ane_tm_<platform-device-name>` contains

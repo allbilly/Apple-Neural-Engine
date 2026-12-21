@@ -771,6 +771,7 @@ PERF_HEADER = re.compile(r'# captured=(\d+) lost=(\d+) capacity=(\d+) head=(\d+)
 PERF_SAMPLE = re.compile(r'sample (\d+) id (\d+) ns (\d+) mask (0x[0-9a-f]+|0) status (0x[0-9a-f]+|0) paired ([01])')
 PERF_DESCRIPTOR = re.compile(r'([sd])(\d+) ([A-Z][A-Z0-9_]+) ([0-9a-f]+)')
 PERF_PAIR_HEADER = re.compile(r'# mask=(0x[0-9a-f]+|0) status=(0x[0-9a-f]+|0)')
+PERF_PAIR_CONFIG = re.compile(r'cfg ANE_PERF_CONFIG ([0-9a-f]{1,16})')
 PERF_PAIR_VALUE = re.compile(r'([ab])(\d+) ([A-Z][A-Z0-9_]+) ([0-9a-f]+)')
 U64_LIMIT = 1 << 64
 
@@ -860,7 +861,9 @@ def parse_perf_pair(text):
     Each selected descriptor is read twice with no intervening work. The
     verdict is ``persistent`` for equal nonzero values, ``clears`` when the
     second read is zero, ``inconclusive`` for two zeros and ``changed`` for
-    any other pair. Descriptor identity and 64-bit range are enforced.
+    any other pair. Descriptor identity and 64-bit range are enforced. An
+    optional ``cfg`` line carries the read-only config register, which
+    separates disabled counters from enabled counters that read zero.
     """
     lines = text.splitlines()
     require(lines, 'empty pair dump')
@@ -868,8 +871,13 @@ def parse_perf_pair(text):
     require(match, 'pair header')
     mask, status = int(match.group(1), 16), int(match.group(2), 16)
     require(mask < 1 << len(PERF_NAMES) and status & ~0xf == 0, 'pair header')
-    reads = {}
+    reads, config = {}, None
     for line in lines[1:]:
+        match = PERF_PAIR_CONFIG.fullmatch(line)
+        if match:
+            require(config is None, 'duplicate config')
+            config = int(match.group(1), 16)
+            continue
         match = PERF_PAIR_VALUE.fullmatch(line)
         require(match, 'pair value')
         side, index, name, value = match.groups()
@@ -890,7 +898,7 @@ def parse_perf_pair(text):
         counters[PERF_NAMES[index]] = dict(first=first, second=second,
                                           verdict=verdict)
     return dict(mask=mask, status=status, unverified=bool(status & 8),
-                read_error=bool(status & 4), counters=counters)
+                read_error=bool(status & 4), config=config, counters=counters)
 
 
 def analyze_sweep(capture, before_text, events_text):
