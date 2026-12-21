@@ -8,9 +8,9 @@ from runtime performance and counter access, which are tracked in
 
 - [ ] **Independently verify native width-64 FP16 sum.** Batch B already
   replays 1,098 Apple HWX sum rows from `silicon/m1_reduce_w64.npz`.
-  T2 has the descriptor and both fills. Establish independent per-job
-  placement and completion evidence, then import with the reviewer's hash.
-  Global `profile_last` snapshots lack job IDs. See
+  The 7.3.8+ T2 run has a descriptor, both fills and a per-submit syscall
+  trace. Obtain independent review of placement and completion, then
+  import with the reviewer's manifest hash. See
   [width-64 sum traces](docs/freeane.md#independent-width-64-sum-traces).
 
 ## Physical FPGA

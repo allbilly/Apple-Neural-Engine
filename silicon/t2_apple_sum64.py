@@ -17,6 +17,7 @@ from pathlib import Path
 import platform
 import struct
 import sys
+import time
 
 PAGE = 16384
 HWX_SHA256 = '9f8d514c00bc8040e97e4bd75487318a98c067a66a6e38001728ff2708ab288f'
@@ -110,6 +111,8 @@ def read_build_id():
 
 def run_admission(hwx_path, out_path, device='/dev/accel/accel0'):
     text, boot = load_pinned_hwx(hwx_path)
+    if Path(out_path).exists():
+        raise FileExistsError(out_path)
     rows = [
         ('row_a_ones', struct.pack('<64H', *([0x3c00] * 64)), 0x5400),
         ('row_b_4096_ones', struct.pack('<64H', 0x6c00, *([0x3c00] * 63)), None),
@@ -157,13 +160,31 @@ def run_admission(hwx_path, out_path, device='/dev/accel/accel0'):
                 req.handles[2] = const_h
                 req.handles[4] = in_h
                 req.handles[5] = out_h
-                fcntl.ioctl(fd, IOCTL_SUBMIT, req)
+                event = f'{os.getpid()}:{time.monotonic_ns()}'
+                request = bytes(req)
+                def check_buffers():
+                    if (bytes(req) != request or cmd_buf[:] != text + bytes(COMMAND_BYTES-len(text))
+                            or any(const_buf[:]) or boot_buf[:] != boot + bytes(PAGE-len(boot))
+                            or in_buf[:] != row_bytes + b'\x55'*(PAGE-len(row_bytes))):
+                        raise RuntimeError('request, command, constants, bootstrap or input changed')
+                check_buffers()
+                if out_buf[:] != bytes([fill])*PAGE:
+                    raise RuntimeError('destination fill failed')
+                print('T2_BEGIN', event, TASK_SHA256, sha256(row_bytes), fill, request.hex(),
+                      file=sys.stderr, flush=True)
+                start = time.monotonic_ns()
+                rc = fcntl.ioctl(fd, IOCTL_SUBMIT, req)
+                end = time.monotonic_ns()
+                if rc != 0:
+                    raise RuntimeError(f'unexpected submission result {rc}')
+                check_buffers()
 
                 raw_out = bytes(out_buf[:])
                 out_row = raw_out[:OUT_ROW_BYTES]
                 tail = raw_out[OUT_ROW_BYTES:]
                 tail_untouched = tail == bytes([fill]) * len(tail)
                 scalar_word = struct.unpack('<H', out_row[:2])[0]
+                print('T2_END', event, rc, out_row.hex(), file=sys.stderr, flush=True)
                 profile_last = read_sysfs_text('/sys/module/ane/parameters/profile_last')
                 boot_intact = bytes(boot_buf[:TD_SIZE]) == boot
 
@@ -175,7 +196,11 @@ def run_admission(hwx_path, out_path, device='/dev/accel/accel0'):
                     'scalar_hex': f'0x{scalar_word:04x}',
                     'tail_untouched': tail_untouched,
                     'boot_intact': boot_intact,
-                    'ioctl_return': 0,
+                    'event_id': event,
+                    'request_hex': request.hex(),
+                    'start_ns': start,
+                    'end_ns': end,
+                    'ioctl_return': rc,
                     'profile_last': profile_last,
                 }
                 receipt['submissions'].append(entry)

@@ -2590,6 +2590,19 @@ python3 -m silicon.gpt2_scratch silicon/m1_gpt2_scratch.npz
 
 #### Independent width-64 sum traces
 
+The 2026-12-21 Apple HWX replay on T8103 (`7.3.8+`, module build ID
+`cd09b7fd8759cb78923dfe7e04f44b23609347a5`) returned `0x5400` and
+`0x6c10` with both fills. The original single-process `strace` log
+(`-qq -ttt -T -yy -s 1024 -e trace=ioctl,write`) records successful
+`0xc0986443` calls on `/dev/accel/accel0` at lines 69, 75, 83 and 89.
+`python3 -m silicon.t2_trace "$CAPTURE" "$HWX"` checks the original
+`admission.json` and `syscalls.log` and creates a new `unreviewed/`
+directory. Each event refers to a syscall line and the surrounding
+runner markers. The tracer observes the device, ioctl and return;
+the runner supplies buffer contents and request bytes. These are
+process-local identifiers, not hardware job IDs. Driver profiling
+was disabled. Independent review of the binding is still required.
+
 The historical T2 receipt includes four post-submit `profile_last`
 snapshots. With compiler artifact `17326957519` and the original local
 receipt, prepare a new review directory outside the repository:
