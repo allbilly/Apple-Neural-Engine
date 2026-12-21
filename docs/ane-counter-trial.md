@@ -1,13 +1,40 @@
 # ANE counter trial: review package
 
-**Status: not approved and not ready to run.** MMIO stays disabled until the
+**Full counter collection remains blocked.** The only exception is the
+[single config experiment](#single-config-experiment) below. Normal driver
+builds keep MMIO disabled until the
 [access review](freeane-driver-scope.md#counter-access-review) is approved and
 every prerequisite has a verified Linux equivalent. This page records the
 remaining trial diff, the frozen predictions and the rollback plan so the
 trial can be reviewed once that evidence exists. The driver-side `perf_base`
 mapping, window translation, PM lifetime, snapshot ordering and read-only
 config diagnostic are in place behind the gate; nothing here has been loaded
-or enabled.
+or enabled by the preparation steps.
+
+## Single config experiment
+
+The operator accepted the freeze/reboot risk for one standalone config read
+on this J313. This is an experiment with unverified clock, firmware and
+pre-Start state. It does not authorize the descriptor trial below.
+
+- Driver branch `t6-config-once`, commit `fd867075e39aa2cf5dcfb5f46796c883a662a35c`,
+  built separately at `build/t6-config-once/ane.ko` for `7.3.8+`.
+  SHA-256 `46e21f316cfbbad7a550ac678565abaaadb977ee6b6e142da19be305f8f036f3`,
+  ELF ID `882018eaa1589d843d8a91d2512b9235569317bd`. Do not install this
+  binary or replace `ane_dt`. Driver `main` stays gated off.
+- Probe checks J313/T8103 and engine extent, then reserves and maps the
+  entire 16 KiB page. Workload opens fail. The mask accepts only zero.
+  Under the engine lock with runtime PM held, the reader rejects every
+  offset except config and atomically consumes a single attempt before
+  `readq`. The driver still performs ordinary engine and DART setup.
+- [Runner](../silicon/t6_once.py): `--check` verifies prerequisites without
+  swapping modules. `--read-once` repeats checks under the exclusive lock,
+  saves an attempt marker in `/var/lib/ane-t6-once.log`, temporarily swaps
+  the driver, records the response and restores the baseline on a clean
+  return. Keep the log. A failed or uncertain read requires reboot;
+  never retry or force removal. A frozen CPU cannot execute rollback.
+- Zero, Stop-like, Start-like and other values all end this experiment.
+  No result proves that the counters run or explains the timing cliff.
 
 ## Preconditions
 
