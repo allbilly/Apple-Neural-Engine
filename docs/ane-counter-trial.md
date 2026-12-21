@@ -3,8 +3,9 @@
 **Status: not approved and not ready to run.** MMIO stays disabled until the
 [access review](freeane-driver-scope.md#counter-access-review) is approved and
 every prerequisite has a verified Linux equivalent. This page records the
-exact proposed diff and the rollback plan so the trial can be reviewed once
-that evidence exists. Nothing here has been applied or loaded.
+remaining trial diff and the rollback plan so the trial can be reviewed once
+that evidence exists. The driver-side `perf_base` mapping is already in place
+behind the gate; nothing here has been loaded or enabled.
 
 ## Preconditions
 
@@ -25,60 +26,23 @@ All must be true before a trial build is made:
 If any box is unchecked, stop: a trial would produce untrustworthy values or
 hang the ANE.
 
-## Proposed diff
+## Remaining diff
 
-Three files change; the gate stays `0` except in the approved trial commit.
-
-`ane.h`, after the engine mapping:
-
-```diff
- 	void __iomem *engine;
-+	void __iomem *perf_base;
- 	void __iomem *dart0;
-```
-
-`ane_drv.c`, in `ane_platform_probe()` after the `engine` mapping:
-
-```diff
- 	ane->engine = devm_platform_ioremap_resource_byname(pdev, "engine");
- 	if (IS_ERR(ane->engine)) {
- 		err = PTR_ERR(ane->engine);
- 		goto detach_genpd;
- 	}
-+	ane->perf_base = devm_platform_ioremap_resource_byname(pdev, "perf");
-+	if (IS_ERR(ane->perf_base)) {
-+		err = PTR_ERR(ane->perf_base);
-+		goto detach_genpd;
-+	}
-```
+One line of driver code changes; the gate stays `0` except in the approved
+trial commit.
 
 `ane_tm.c`:
 
 ```diff
 -#define ANE_PERF_MMIO_VERIFIED 0
-+#define ANE_PERF_MMIO_VERIFIED 0   /* 1 only in the approved trial */
-
- static bool ane_perf_ready(void *ctx)
- {
- 	struct ane_device *ane = ctx;
- 
--	if (!ANE_PERF_MMIO_VERIFIED || !READ_ONCE(perf_snapshot) ||
--	    !ane->engine || ane->removed || atomic_read(&ane->wedged))
-+	if (!ANE_PERF_MMIO_VERIFIED || !READ_ONCE(perf_snapshot) ||
-+	    !ane->perf_base || ane->removed || atomic_read(&ane->wedged))
- 		return false;
- 	return pm_runtime_active(ane->dev);
- }
-
- static bool ane_perf_mmio_read(void *ctx, u32 offset, u64 *value)
- {
- 	struct ane_device *ane = ctx;
- 
--	*value = readq(ane->engine + offset);
-+	*value = readq(ane->perf_base + offset);
- 	return true;
- }
++#define ANE_PERF_MMIO_VERIFIED 1   /* approved trial only */
 ```
+
+Already in place behind that gate: `ane->perf_base` in `ane.h`, an optional
+`"perf"` platform resource mapped with `devm_ioremap_resource()` in
+`ane_platform_probe()`, and `ane_perf_mmio_read()` reading `perf_base` instead
+of `engine`. With no `"perf"` resource the collector stays inert, and it never
+falls back to the 144 KiB engine mapping.
 
 Trial device-tree overlay (platform side, not this repository):
 
