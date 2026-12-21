@@ -2,10 +2,8 @@
 
 **Asahi base M1:** `make test-m1` replays captured FreeANE matrix products on
 the fixed-point core without an Apple device. For live tests, see
-[Asahi driver setup](docs/freeane.md#asahi-hardware). See also
-[FreeANE CI](docs/freeane.md), [remaining work](todo.md),
-[Mac runbook](mac-run.md), [Asahi runbook](asahi-run.md) and
-[macOS measurements](docs/macos-measurements.md).
+[Asahi driver setup](docs/freeane.md#asahi-hardware),
+[FreeANE simulation and replay](docs/freeane.md) and [remaining FPGA work](todo.md).
 
 ![Apple Neural Engine to RTL to FPGA](docs/x_post_cover.png)
 

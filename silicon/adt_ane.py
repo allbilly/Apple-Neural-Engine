@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 # H13 counter register offsets inside the ANE register aperture, from the
-# T8103 25G83 __DATA descriptor table (docs/freeane-driver-scope.md).
+# T8103 25G83 __DATA descriptor table (ane_driver/docs/freeane-driver-scope.md).
 COUNTER_CONFIG = 0x190c000
 COUNTER_OFFSETS = (0x190c080, 0x190c088, 0x190c098, 0x190c0a0, 0x190c0a8,
                    0x190c0b0, 0x190c090, 0x190c0b8, 0x190c0c0, 0x190c0c8)

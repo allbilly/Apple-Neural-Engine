@@ -59,7 +59,7 @@ ATTRIBUTION_RUNTIMES = ('capped', 'matched-uncapped')
 ATTRIBUTION_REPEATS = 2
 ATTRIBUTION_WARMUPS = 1
 SHAPES = ((8192, 4096), (8704, 4096), (9216, 4096))
-# E1 in docs/freeane-driver-scope.md: a fine sweep around the 64 MiB knee on
+# E1 in freeane/docs/m1-weight-timing.md: a fine weight-size sweep on
 # the uncapped runtime.  Seven shapes times two repeats is 14 measured
 # submissions, within the 256-record ring; running both runtimes is not.
 SWEEP_SHAPES = ((8192, 4096), (7680, 4096), (7936, 4096), (8064, 4096),
