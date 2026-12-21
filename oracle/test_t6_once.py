@@ -23,13 +23,112 @@ def test_dma_check_only(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(t, 'insert', lambda *args: pytest.fail('unexpected module insertion'))
     t.check_dma(tmp_path)
     assert calls == [(t.DMA, t.DMA_HASH, t.DMA_ID, tmp_path/'dma.ko')]
-    assert 'no module swap' in capsys.readouterr().out
+    assert 'verified on disk' in capsys.readouterr().out
     t.DMA_LOG.touch()
     with pytest.raises(RuntimeError, match='already recorded'):
         t.check_dma(tmp_path)
     (tmp_path/'cliff-capped.so').write_bytes(b'changed')
     with pytest.raises(RuntimeError, match='wrong capped'):
         t.check_dma(tmp_path)
+
+
+@pytest.mark.parametrize('case', ['ok', 'flat', 'insert', 'plan', 'fault', 'output', 'bad_ring'])
+def test_dma_swap(tmp_path, monkeypatch, case):
+    """No real files, driver or shared library. Exercise the actual one-call path."""
+    mod = tmp_path/'mod'
+    params = mod/'parameters'
+    power = tmp_path/'power'
+    power.mkdir()
+    for k, v in dict(MOD=mod, PARAMS=params, CONTROL=power/'control', DEV=tmp_path,
+                     TM=tmp_path/'tm', PERF=tmp_path/'perf', PAIR=tmp_path/'pair').items():
+        monkeypatch.setattr(t, k, v)
+    original = {'stats': 'N'}
+    actions, logs = [], []
+    monkeypatch.setattr(t, 'preflight', lambda: original)
+    monkeypatch.setattr(t, 'bound', lambda expected: t.check(expected == t.DMA_ID, 'wrong id'))
+    monkeypatch.setattr(t, 'check_page', lambda raw, mapped: t.check(mapped, 'unmapped'))
+    real_text = t.text
+    monkeypatch.setattr(t, 'text', lambda p: '' if p == '/proc/iomem' else real_text(p))
+    monkeypatch.setattr(t, 'OUTPUT_HASH', t.sha256(b'\xff' * 131072).hexdigest())
+
+    def insert(path, args):
+        actions.append(path.name)
+        if path.name == 'baseline.ko':
+            assert args == original
+            (power/'runtime_status').write_text('suspended')
+            return
+        if case == 'insert':
+            raise RuntimeError('insert')
+        assert args['probe_pid'] == str(t.os.getpid())
+        params.mkdir(parents=True)
+        for key, value in dict(args, probe_start_ns='0').items():
+            (params/key).write_text(value)
+        (power/'runtime_status').write_text('active')
+        (tmp_path/'ane_stats').write_text('busy_ns 0\njobs 0\nin_flight 0')
+        t.TM.write_text('# overwritten=0 head=0\n# seq id ns nid tasks kind line info tick rc')
+        t.PERF.write_text('# captured=0 lost=0 capacity=64 head=0')
+
+    class Fake:
+        count = 0
+
+        def freeane_open(self):
+            return 1
+
+        def freeane_prepare(self, device, n, k, data):
+            assert (n, k) == (1024, 4096)
+            return 2
+
+        def freeane_plan_info(self, plan, info, length):
+            info[:] = [1024, 4096, 1, 1, 0, 0, 1024, 4096, 1024, 4096, 0, 8388608, 8388608]
+            return 0 if case == 'plan' else 13
+
+        def freeane_submissions(self, device):
+            return self.count
+
+        def freeane_run(self, plan, m, x, out):
+            assert m == 32 and plan == 2 and not self.count
+            self.count += 1
+            actions.append('run')
+            if case == 'fault':
+                return 0
+            if case == 'output':
+                out[0] = 0
+            (tmp_path/'ane_stats').write_text('busy_ns 40\njobs 1\nin_flight 0')
+            (params/'probe_start_ns').write_text('12')
+            rows = [('B', -1, 0, 0), ('P', -1, 0, 0), ('E', 0, 0x3400000, 1),
+                    ('E', 1, 0x3400000, 1), ('E', 0, 0x5400003, 2),
+                    ('E', 1, 0x5400003, 2), ('F', -1, 0, 0)]
+            t.TM.write_text(t.TM.read_text().replace('head=0', 'head=7') + ''.join(
+                f'\n{j} 1 {10*j+10} 64 4 {kind} {line} {info} {tick} 0'
+                for j, (kind, line, info, tick) in enumerate(rows)))
+            if case != 'bad_ring':
+                t.PERF.write_text('# captured=1 lost=0 capacity=64 head=1\n'
+                                  'sample 0 id 1 ns 65 mask 0x100 status 0x8 paired 1\n'
+                                  's8 ANE_DMA_READ_BYTES 0\nd8 ANE_DMA_READ_BYTES ' +
+                                  ('0' if case == 'flat' else '20000'))
+            return 1
+
+        def freeane_weight_free(self, plan):
+            actions.append('free')
+
+        def freeane_close(self, device):
+            actions.append('close')
+
+    monkeypatch.setattr(t, 'insert', insert)
+    monkeypatch.setattr(t, 'remove', lambda: actions.append('remove'))
+    args = (tmp_path, original, (Fake(), t.c.create_string_buffer(8912896)), logs.append, lambda: None)
+    if case in ('ok', 'flat'):
+        t.dma_swap(*args)
+        assert ('both-zero' if case == 'flat' else 'increase') in logs[-2]
+    else:
+        with pytest.raises(RuntimeError):
+            t.dma_swap(*args)
+    assert actions.count('run') == int(case not in ('insert', 'plan'))
+    if case in ('fault', 'output', 'bad_ring'):
+        assert actions.count('remove') == 1 and 'baseline.ko' not in actions
+        assert 'Reboot' in logs[-1]
+    else:
+        assert actions[-1] == 'baseline.ko' and 'Rollback verified' in logs[-1]
 
 
 def test_counter_page():

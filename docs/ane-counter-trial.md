@@ -53,7 +53,10 @@ pre-Start state. It does not authorize the descriptor trial below.
 
 ## Two-read DMA review
 
-**Decision: no live run with any existing binary.** This is a separate
+**Exception approved for one attempted workload on this J313 only.** The
+operator accepted freeze/reboot risk despite unresolved clock and firmware
+readiness. This does not authorize retries, config accesses, calibration
+or full collection. This is a separate
 J313/T8103 experiment. The question is whether the DMA-read register
 changes across one successful job. A single pair cannot establish causation,
 calibrate a unit, or distinguish a stopped block from an uncounted event.
@@ -72,15 +75,20 @@ power state, page availability, candidate and capped library:
 sudo /usr/bin/python3 -I silicon/t6_once.py --check-dma
 ```
 
-This is the only accepted command. It does not load a driver, open the
+The check does not load a driver, open the
 accelerator, change power policy or read counter registers. A pass says
 nothing about descriptor safety. Do not manually insert the candidate.
 
 The candidate limits open and submit to one attempt by a load-time PID.
 It checks four 504-byte task descriptors and NID, not the payload digest.
-The isolated workload runner must verify the fixture, pin the process
-lifetime to prevent PID reuse, record the attempt and handle rollback.
-That live runner is pending. Failed pre-push checks after enqueue deliberately
+The runner verifies the concatenated discovery T weights and inputs
+(`build/t6-dma-probe.bin`, SHA-256
+`3b3cf2fae6387b8288aae558b945e79b40517e380217d1d6cecff16cd512e9cf`),
+loads a private copy of the pinned library and runs the workload in its
+own process. `--dma-once` repeats preflight and creates the exclusive,
+synced `/var/lib/ane-t6-dma.log` before swapping. Never remove this marker.
+The PID restriction does not protect against PID reuse after a crash;
+reboot if rollback is uncertain. Failed pre-push checks after enqueue deliberately
 retain mappings and require reboot. Host tests execute the guard functions
 using a fake `readq`; they cannot model a stalled bus or firmware.
 
@@ -99,7 +107,8 @@ The config result at offset zero only establishes that one transaction.
 Apple can reach Read before Start programming under its own power flags;
 Read can also return cached data. Neither that call nor the shared page
 proves Linux descriptor safety. The PMGR parent mapping does not establish
-the counter clock or firmware state. Resolve these gates before a live run.
+the counter clock or firmware state. These remain open gates for all
+further experiments beyond the explicitly approved exception.
 
 ### Required sequence and abort paths
 
