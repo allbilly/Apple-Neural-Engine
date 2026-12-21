@@ -18,10 +18,6 @@ from runtime performance and counter access, which are tracked in
 - [ ] **Verify native M1 normalization rounding.** The measured square
   table's effect on RMSNorm is currently only a simulation (`norm_probe`).
   See [RMSNorm and softmax traces](docs/freeane.md#offline-rmsnorm-and-softmax-traces).
-- [ ] **Resolve equal-variance LayerNorm gradient scale.** Identical input
-  multisets produced different scales; centering, variance reduction and
-  gradient corrections remain hidden.
-  See [equal-variance gradient controls](docs/freeane.md#equal-variance-gradient-controls).
 
 ## Physical FPGA
 

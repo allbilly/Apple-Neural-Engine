@@ -3237,8 +3237,12 @@ word exactly under a second frozen prediction. Fixed row effects missed
 
 Identical multisets produce different scales. A deterministic rsqrt
 approximation applied to exact variance plus fixed epsilon cannot alone
-explain this. The graph still hides centering, variance reduction and
-gradient corrections, so the responsible operation remains unresolved.
+explain this: the variance itself is rounded. The chained RTL replay
+(`make test-h13-rows`, mode 9) reproduces all three LayerNorm captures
+bit-exactly, including rows 20 and 28, through centering, the folded
+fixed-point mean-square reduction (`h13_reduce`) and the rsqrt stage.
+The scale difference therefore comes from order-sensitive rounding in
+that reduction, not from an unidentified graph operation.
 
 #### Equal-variance forward replay
 
