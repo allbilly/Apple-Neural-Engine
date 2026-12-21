@@ -15,7 +15,9 @@ All must be true before a trial build is made:
 
 - [ ] A reviewed Linux mapping covers the counter page. The T8103 macOS tree
       places it at `0x26b90c000` inside the ANE aperture at `0x26a000000`
-      ([decode](../silicon/adt_ane.py)); no current Linux node maps it.
+      ([decode](../silicon/adt_ane.py)); no current Linux node maps it. This
+      host has no runtime device-tree overlay support, so the mapping is
+      either a boot-time overlay or the trial-only ioremap below.
 - [ ] ANE clock readiness is established. The macOS node names clock IDs
       `0x140`–`0x142` and clock gate `0x12e`; this kernel has no verified
       mapping for them.
@@ -73,6 +75,48 @@ The `perf` page covers config `0x190c000` and every descriptor through
 `0x190c0c8`. It does not overlap any current Linux resource, but the overlay
 must be reviewed against the full address map first.
 
+### Trial-only ioremap fallback
+
+Not approved. This host has no `device-tree` configfs overlay, and `ane_dt`
+cannot be unloaded, so a boot-time overlay costs another reboot with a
+modified `ane_dt`. The alternative is a compile-time fallback in the trial
+build:
+
+```diff
+--- a/ane_tm.c
++++ b/ane_tm.c
+@@
+-#define ANE_PERF_MMIO_VERIFIED 0
++#define ANE_PERF_MMIO_VERIFIED 1   /* approved trial only */
+--- a/ane_drv.c
++++ b/ane_drv.c
+@@
+ 		dev_info(dev, "perf counter window: %pR\n", res);
+ 	}
++#ifdef ANE_PERF_TRIAL_IOREMAP
++	else {
++		/* Trial only: no Linux node covers the counter page. The
++		 * physical address comes from the macOS ADT decode and is a
++		 * compile-time constant, never a module parameter. */
++		ane->perf_base = devm_ioremap(dev, ANE_PERF_TRIAL_IOREMAP,
++					     ANE_PERF_WINDOW_SIZE);
++		if (!ane->perf_base) {
++			err = -ENOMEM;
++			goto detach_genpd;
++		}
++		dev_info(dev, "perf counter window: trial ioremap %#lx\n",
++			 (unsigned long)ANE_PERF_TRIAL_IOREMAP);
++	}
++#endif
+```
+
+Build with `KCFLAGS=-DANE_PERF_TRIAL_IOREMAP=0x26b90c000` and the gate
+flipped. The address is the ADT-decoded counter page, not a runtime
+parameter. A 7.3.8+ build from `2dd3891` plus this diff compiled without
+warnings (sha256
+`9b776e2fc0538c6993a888e1ff7150af6fc5758d84d92eae9b9edd669f9d4cac`) but has
+not been loaded.
+
 ## Frozen predictions
 
 Recorded before any counter data. A miss is reported, never widened.
@@ -128,6 +172,18 @@ stop and return to offline analysis. Adding a config write needs a new access
 review, not a trial parameter.
 
 ## Build identity
+
+Current host state (2026-12-21, after the wedge-clearing reboot):
+
+- Kernel `7.3.8+`; the `7.3.9-400.asahi` audit elsewhere in the docs is now
+  historical. Headers for 7.3.8+ are installed and the collector builds.
+- Installed baseline `/lib/modules/7.3.8+/extra/ane.ko`, sha256
+  `c9eb50596b2edc56b5fa07ae3a40200bb3e2be670457f978fde48aba080ae851`;
+  loaded build ID `cd09b7fd8759cb78923dfe7e04f44b23609347a5`.
+- The loaded baseline exposes TM telemetry but not `perf_snapshot` or
+  `perf_mask`, so it cannot collect H13 counters.
+- `sudo` requires a password; no trial module has been loaded.
+- The ANE hardware smoke test passes, so the previous wedge is gone.
 
 Record in the trial log, filled at build time:
 
