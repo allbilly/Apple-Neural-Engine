@@ -4,27 +4,25 @@ Keep the **64 MiB padded FP16 weight cap** until the slowdown is explained.
 
 ## T6 attribution blockers
 
-Use the [verification steps and test cases](docs/t6-verification.md) to
-track pass/fail evidence. The previously prepared trial binary is rejected;
-driver `d001333` fixes the read ordering and needs a new trial build.
+Follow the [verification gates](docs/t6-verification.md). Keep
+`ANE_PERF_MMIO_VERIFIED=0` in normal builds. No config writes.
 
-- [ ] **Verify access offline.** Resolve [clock and firmware prerequisites](docs/freeane-driver-scope.md#counter-access-review)
-  for the H13 counter window at `0x26b90c000`, and verify Apple's two-word
-  config readback. Keep `ANE_PERF_MMIO_VERIFIED=0`.
-- [ ] **Review a replacement [trial build](docs/ane-counter-trial.md).**
-  Verify kernel, module hashes and rollback. Obtain explicit approval before
-  loading. Start config-only (`perf_mask=0`); no config writes.
-- [ ] **[Calibrate on Linux](asahi-run.md#3-join-and-calibrate).** Check idle
-  behavior, units, width, resets, clearing, scaling and collection overhead.
-  Join each sample to its TM submission and retain split tile IDs.
-- [ ] **Add the [weight controls](docs/freeane-driver-scope.md#counter-measurement-matrix)
-  to a versioned [Batch E](silicon/timing_audit.py) plan.** Freeze numerical
-  bounds and holdouts before capture. Compare 64 MiB, 72 MiB, 64+8 MiB,
-  matched compute and reshaped weights.
-- [ ] **[Test attribution](asahi-run.md#4-run-batch-e).** Require the same
-  event to explain onset above 64 MiB and recovery after splitting on holdouts.
-  Report misses without widening bounds. Require synchronized evidence for
-  overlap or a specific stall mechanism.
+- [ ] **Prove the first read is safe.** Resolve H13 clocks, firmware, config
+  width and pre-Start access. Verify the full 16 KiB mapping and kernel
+  power/lock failure paths.
+- [ ] **Validate capture offline.** Close the build-ID override, check the
+  reviewed plan and settings before submission, and reject mixed TM/counter
+  archives. Test the full path through scoring.
+- [ ] **Prepare Batch E.** Implement the [matched controls](docs/t6-verification.md#5-attribute-the-slowdown--pending-calibration)
+  and freeze bounds, order, holdouts and rejection rules before capture.
+- [ ] **[Review a replacement trial](docs/ane-counter-trial.md).** Verify
+  kernel, hashes and rollback. Obtain explicit approval and privileged access
+  before loading. Start config-only (`perf_mask=0`).
+- [ ] **[Calibrate on Linux](asahi-run.md#3-join-and-calibrate).** Establish
+  units, scope, reset/clear behavior and overhead per event.
+- [ ] **[Test attribution](asahi-run.md#4-run-batch-e).** Require one event
+  to predict both onset above 64 MiB and split recovery on holdouts. Report
+  misses without widening bounds.
 
 ## Physical FPGA
 

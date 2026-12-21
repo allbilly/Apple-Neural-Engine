@@ -1,7 +1,7 @@
 # T6 counter verification: base M1 Linux
 
-**Stop before hardware.** Review baseline: driver `94c894b`, analysis through
-this commit, kernel `7.3.8+`. No Linux counter samples exist. Keep the 64 MiB padded FP16
+**Stop before hardware.** Review baseline: driver `94c894b`, analysis
+`d06cd2f`, kernel `7.3.8+`. No Linux counter samples exist. Keep the 64 MiB padded FP16
 limit in normal use. The [trial package](ane-counter-trial.md) records a
 rejected binary and the original predictions. This checklist does not
 authorize a module load, register write or read.
@@ -63,7 +63,7 @@ read width (Apple reads two 32-bit words) remains unverified until gate 1.
 
 Verify the H13 resource starts at `0x26b90c000`, spans at least `0x1000`
 bytes and never aliases `engine`. `getconf PAGESIZE` reports 16384 here.
-Review the entire page `0x26b90c000`–`0x26b90ffff` for mapping conflicts;
+Review the entire 16 KiB page `0x26b90c000`–`0x26b90ffff` for mapping conflicts;
 keep software bounds at `0x1000`. Require the same checks on any fallback.
 Keep the normal compile-time gate at zero. Rebuild and identify a new trial
 only after review; the old hash is not an approval target.
@@ -78,45 +78,33 @@ make -C "$HOME/ane_driver" test
 .venv/bin/python -m pytest -q oracle/
 ```
 
-**Reproduced blockers and acceptance tests:**
+**Open findings in [tm_calibrate.py](../silicon/tm_calibrate.py):**
 
-1. `trial_manifest()` and `verify_trial_manifest()` bind driver build ID,
-   module SHA-256, kernel, runtime hashes, settings, shapes and a plan digest,
-   with every field compared exactly (`test_trial_manifest`). The versioned
-   `analyze_trial()` entry point verifies that manifest, then analyzes with
-   the manifest's build ID and tags the result with the manifest digest
-   (`test_trial_analysis_entry_point`). `analyze_attribution()` and
-   `analyze_sweep()` keep the historical `T6_BUILD_ID` `c1af35e1…` pin and
-   still reject another build; the test checks both paths. `capture_attribution()`
-   takes an optional manifest and verifies it before returning an archive,
-   but that hardware capture path is not exercised offline.
-2. `stats` defaults off and is read-only after load. `host_state()` only
-   proves the `ane_stats` attribute exists, so the trial must be loaded with
-   `stats=1 profile_submit=1 poll_sleep_us=1`; the load procedure now says so.
-   The two local runtime hashes matched `RUNTIME_LIBRARIES`.
-3. The attribution capture now reads the counter ring before and after the
-   run and archives both dumps with the TM text. `verify_archive()` accepts
-   the four-file layout, and `join_perf_archive()` parses both, requires an
-   empty pre-run ring and joins by the archived TM hash
-   (`test_perf_archive_join` covers a valid join, stale pre-run samples and a
-   tampered dump). The capture stops recording before the dumps; the
-   documented procedure holds the exclusive lock. Passing a caller-supplied
-   TM hash to `parse_perf_dump()`
-   alone still cannot establish provenance; use the archive helper.
-4. `analyze_sweep()` results now join: `join_telemetry()` accepts both the
-   validated attribution and sweep schemas, and the sweep test joins its
-   tiles. An unrelated schema is still rejected.
-5. TM holds 256 records, normally 11 per job, hence at most **23** measured
-   jobs; perf holds 64 samples. `MAX_RECORDED_JOBS` and `MAX_PERF_SAMPLES`
-   are both enforced in the capture, and `join_perf_archive()` rejects a
-   nonempty pre-run counter ring. Reading does not clear the rings, so budget
-   the smoke command too; lost or stale records still abort. No automatic
-   module reloads.
-6. `test_perf_config_only` exercises zero, Stop and Start, and rejects stray
-   descriptors. `test_perf_weight_controls` replays 14 synthetic jobs with
-   nonzero baselines, idle increments and either zero or 16 MiB extra whole-call
-   traffic. Both preserve `unverified`. These fixtures assume 64-byte units
-   solely to test arithmetic. They cannot establish Linux units.
+1. `analyze_attribution(..., expected_build_id=...)` accepted a synthetic
+   build ID of 40 `f` characters without a manifest. Move the override into
+   a private helper. Test that the historical public entry points always
+   enforce `T6_BUILD_ID` and only `analyze_trial()` accepts a reviewed ID.
+2. `capture_attribution()` verifies the full manifest **after** submissions.
+   Before any warmup, check the reviewed module artifact, loaded build ID,
+   kernel, runtime hashes, settings and planned work. Bind execution order
+   explicitly: the plan digest sorts cases. Verify `stats=1` and working
+   stats, `profile_submit=1`, `poll_sleep_us=1`, snapshot state and mask.
+   A mismatch must cause zero submissions. Recheck the actual run afterward.
+3. `join_perf_archive()` accepted all 16 synthetic tiles after replacing
+   `files.events` with unrelated text and recomputing archive hashes. It
+   copies the analysis hash into the counter stream. Require all four dumps,
+   compare the archived TM digest to the analysis, and bind both rings to
+   one capture record retained independently of the mutable archive. Test
+   swapped dumps with reused IDs. Preserve TM-only capture for historical
+   drivers: the current capture unconditionally opens `PERF_RING`.
+4. Both rings must start empty and reads do not clear them. A recorded smoke
+   job prevents a subsequent fresh capture even with spare capacity. Plan
+   separate approved sessions or validate bounded extraction. Allow at most
+   23 measured jobs (256 TM records at 11 per job; 64 perf slots). Reject
+   loss, stale records and unmatched tiles. No automatic module reloads.
+
+Existing synthetic tests cover manifest mutations, joins, config-only dumps
+and whole/split arithmetic. The 64-byte unit in the fixtures is hypothetical.
 
 **Pass:** a synthetic archive goes through the intended trial entry point,
 including the manifest, raw dumps, plan, join and scoring. A green parser suite

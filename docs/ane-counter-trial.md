@@ -30,9 +30,8 @@ All must be true before loading a trial module:
 - [ ] Verify config access width against Apple's two-word readback and the
       kernel-side readiness/PM path around the pair dump.
 - [ ] The collector commit and gate flip are reviewed together.
-- [x] Synthetic capture, join and rejection tests pass offline
-      (`test_trial_manifest`, `test_perf_archive_join`,
-      `test_perf_config_only`, `test_perf_weight_controls`).
+- [ ] Close the [capture review findings](t6-verification.md#3-rehearse-capture-and-analysis-without-hardware--partial)
+      and replay a complete synthetic trial through scoring.
 - [ ] The baseline module, matching kernel and rollback image are verified.
 
 If any box is unchecked, stop: a trial would produce untrustworthy values or
@@ -40,8 +39,9 @@ hang the ANE.
 
 ## Remaining diff
 
-One line of driver code changes; the gate stays `0` except in the approved
-trial commit.
+The gate stays `0` except in an approved trial commit. The following
+historical diff is incomplete: resolve config access and mapping safety
+before preparing a replacement.
 
 `ane_tm.c`:
 
@@ -85,7 +85,10 @@ must be reviewed against the full address map first.
 
 ### Trial-only ioremap fallback
 
-Not approved. This host has no `device-tree` configfs overlay, and `ane_dt`
+**Rejected as written.** The fallback below bypasses resource validation
+and reservation. A replacement must check the exact T8103 address, exclude
+conflicts across the full 16 KiB page and limit access to the 4 KiB window.
+This host has no `device-tree` configfs overlay, and `ane_dt`
 cannot be unloaded, so a boot-time overlay costs another reboot with a
 modified `ane_dt`. The alternative is a compile-time fallback in the trial
 build:
@@ -118,8 +121,8 @@ build:
 +#endif
 ```
 
-Build with `KCFLAGS=-DANE_PERF_TRIAL_IOREMAP=0x26b90c000` and the gate
-flipped. The address is the ADT-decoded counter page, not a runtime
+The rejected build used `KCFLAGS=-DANE_PERF_TRIAL_IOREMAP=0x26b90c000` and
+the gate flipped. The address is the ADT-decoded counter page, not a runtime
 parameter. A 7.3.8+ build from `eb44896` plus this diff compiled without
 warnings (sha256
 `fcf3a736b75d4202e56a8907e48f70631c71dce2b0ce5a58f03123c2c2ca7021`) but has
