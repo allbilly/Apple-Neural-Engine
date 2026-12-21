@@ -6,18 +6,16 @@ These improve the RTL's fidelity to measured M1 behavior. They are separate
 from runtime performance and counter access, which are tracked in
 `~/freeane` and `~/ane_driver`.
 
-- [ ] **Capture a native width-64 FP16 sum.** No independently reviewable
-  T8103 trace exists. Record the descriptor, placement events and raw
+- [ ] **Independently verify native width-64 FP16 sum.** Batch B already
+  replays 1,098 Apple HWX sum rows from `silicon/m1_reduce_w64.npz`.
+  Obtain an independently reviewed trace with descriptor, placement events and raw
   input/output bits with two destination fills. Matmul against ones is a
   useful control and cannot establish native `reduce_sum` behavior. See
   [width-64 sum traces](docs/freeane.md#independent-width-64-sum-traces).
-- [ ] **Capture standalone and fused M1 SiLU.** Only a composed
-  sigmoid-times-input operation is measured, and it disagrees with the M2
-  standalone table. Independent captures would separate the two.
+- [ ] **Verify fused M1 SiLU.** Batch C covers standalone SiLU and two
+  matmul → SiLU graphs. Establish fusion from the compiled descriptors
+  or capture a verified fused graph and compare against the standalone table.
   See [activation probes](docs/freeane.md#exhaustive-fp16-activation-probes).
-- [ ] **Verify native M1 normalization rounding.** The measured square
-  table's effect on RMSNorm is currently only a simulation (`norm_probe`).
-  See [RMSNorm and softmax traces](docs/freeane.md#offline-rmsnorm-and-softmax-traces).
 
 ## Physical FPGA
 

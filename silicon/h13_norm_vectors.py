@@ -3,11 +3,38 @@ from pathlib import Path
 import numpy as np
 
 from silicon.h13_reduction import ROOT
+from silicon.norm_probe import inputs, trace
+
+
+def check_rounding(data):
+    """Bind the offline probe to both compiled variants on identical raw inputs."""
+    with np.load(ROOT / 'm1_elementwise.npz') as controls:
+        np.testing.assert_array_equal(controls['x'], np.arange(65536, dtype='<u2'))
+        table = controls['sq']
+    words = square_delta = 0
+    differences = dict(rmsnorm=0, softmax=0)
+    for case, x in inputs():
+        words += x.size
+        for op in differences:
+            prefix = f'D_{op}_{case}_'
+            staged, whole = (prefix + variant + '__' for variant in ('staged', 'whole'))
+            for key in (staged, whole):
+                np.testing.assert_array_equal(data[key+'x'].ravel(), x.view('<u2').ravel(),
+                                              err_msg=key)
+            a, b = (data[key+op].reshape(x.shape) for key in (staged, whole))
+            differences[op] += np.count_nonzero(a != b)
+        square = data[f'D_rmsnorm_{case}_staged__square'].reshape(x.shape)
+        np.testing.assert_array_equal(square, table[x.view('<u2')], err_msg=case)
+        square_delta += np.count_nonzero(square != trace(x, True)['square'])
+    np.testing.assert_equal((words, square_delta, differences),
+                            (197432, 1225, dict(rmsnorm=62932, softmax=44936)))
+    print(f'M1 staged square PASS: {words} words; staged/whole differences: {differences}')
 
 
 def export(out):
     count = 0
     with np.load(ROOT / 'm1_norm_batch_d.npz') as data, (out/'norm.hex').open('w') as fp:
+        check_rounding(data)
         def emit(op, x, b, y):
             nonlocal count
             a, b = np.broadcast_arrays(x, np.asarray(b, '<u2'))

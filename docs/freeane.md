@@ -2844,12 +2844,23 @@ only this table into the half-buffer RMSNorm model. On 32 seeded rows
 per width, 46, 170 and 997 square words changed at widths 192, 768 and
 4096. Only width 4096 changed the rounded mean square (2 of 32 rows)
 and final RMSNorm (8,192 of 131,072 words). This is a simulation of how
-square rounding propagates, pending native normalization measurements.
+square rounding propagates. The later Batch D captures cover all 15 probe
+inputs. `make test-h13-norm` checks that all 197,432 staged RMSNorm
+squares match the M1 elementwise table; 1,225 differ from the host FP16
+square prediction. With identical input bits, staged and whole graphs
+differ on 62,932 RMSNorm and 44,936 softmax output words. These counts
+include special values. Changing graph layout can also change reduction
+order, so the final differences cannot be attributed solely to square
+rounding. `make test-h13-rows` checks both variants against RTL.
 
 Multiplying `x` by the saved M1 sigmoid output on the ANE differed from
 host FP16 multiplication on 16,170 inputs and from M2 standalone SiLU on
 36,118. This measures a composed operation with a stored intermediate.
-Standalone and fused M1 SiLU still need independent captures.
+Batch C subsequently captured standalone C64 and C512 SiLU and identity
+matmul followed by SiLU at K=1 and K=256. `make test-h13-activation`
+checks all 65,536 FP16 encodings per graph. The standalone table indexed
+by the matmul control predicts both chained outputs exactly. Both chains
+have two task descriptors; numerical agreement does not establish fusion.
 
 ##### Additional H13 compiler probes
 
