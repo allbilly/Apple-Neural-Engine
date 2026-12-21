@@ -68,6 +68,13 @@ test-h13-activation:
 	verilator --binary --timing -j $(JOBS) --Mdir build/activation --top-module h13_activation_tb sim/h13_activation_tb.sv rtl/m1/h13_activation.sv
 	build/activation/Vh13_activation_tb
 
+.PHONY: test-m2-activation
+test-m2-activation:
+	mkdir -p build
+	python3 -m silicon.m2_activation
+	verilator --binary --timing -j $(JOBS) --Mdir build/m2-activation --top-module m2_activation_tb sim/m2_activation_tb.sv rtl/core/m2_activation_table.sv
+	build/m2-activation/Vm2_activation_tb
+
 .PHONY: test-softmax-raw
 test-softmax-raw:
 	mkdir -p build

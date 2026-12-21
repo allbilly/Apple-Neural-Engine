@@ -22,9 +22,6 @@ from runtime performance and counter access, which are tracked in
   multisets produced different scales; centering, variance reduction and
   gradient corrections remain hidden.
   See [equal-variance gradient controls](docs/freeane.md#equal-variance-gradient-controls).
-- [ ] **Model the measured activation tables in RTL.** The epilogue
-  currently consumes measured tables; no closed-form model has survived
-  testing. See [epilogue rules](docs/numerics.md#epilogue-oraclem2_epiloguepy-measured).
 
 ## Physical FPGA
 

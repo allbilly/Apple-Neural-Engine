@@ -29,7 +29,7 @@ NaN: acts as ±Inf **with its own sign** (the paper's M1 rule "NaN -> +Inf" is w
 | Bias | Rounded to the **2^-16 grid** (ties away) and added **inside** the fixed-point accumulator **before the products** (accumulator starts at the bias; matters for overflow), then one fp16 conversion. fp32 biases are rounded to fp16 first. |
 | Scale (`* s`) | Separate fp16 multiply **after** the conversion, ties away from zero; a zero result is +0. |
 | ReLU | On the fp16 output. |
-| Activations | Fused after a matmul == the standalone op's table, for all 65,536 inputs (relu, sigmoid, tanh, exp, gelu, silu, softplus, erf). Tables are measured (`silicon/vectors/act_*.npz`), not yet modelled. gelu(0) = -0.000754 (paper M1: -0.000543); sigmoid flat below -9.93; exp -> Inf above 11.09. |
+| Activations | Fused after a matmul == the standalone op's table, for all 65,536 inputs (relu, sigmoid, tanh, exp, gelu, silu, softplus, erf). Tables are measured (`silicon/vectors/act_*.npz`) and replayed exactly in RTL (`rtl/core/m2_activation_table.sv`, `make test-m2-activation`); there is no closed-form model. gelu(0) = -0.000754 (paper M1: -0.000543); sigmoid flat below -9.93; exp -> Inf above 11.09. |
 
 Also measured: bias + scale = bias in accumulator, convert, then scale; overflow followed by an opposite-sign Inf gives +0. Not measured yet: a closed-form model of the activation tables (tried and rejected: uniform 33-knot PWL, ~40 ulp; tanh-based sigmoid; bit-segmented tables fit tanh to ~0.75 ulp only). Reproduce with `.venv/bin/python silicon/probe_m2.py`, `probe_m2_step2.py`, `probe_m2_denorm.py`, `probe_m2_epilogue.py`, `probe_m2_epilogue2.py` (needs `pip install aneforge` in `.venv`).
 
