@@ -1,57 +1,28 @@
 # Base M1 ANE: remaining work
 
-**Two independent blockers:** T6 needs safe per-submission telemetry on Linux.
-FPGA validation needs a dedicated board runner. Neither requires a new Mac run.
-Keep the 64 MiB padded FP16 weight cap. On Linux, splitting 72 MiB into
-64 + 8 MiB reduced the summed final task-manager (TM) intervals from
-[4.09 to 1.76 ms](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments)
-(2.32×). The cause remains open.
+Keep the **64 MiB padded FP16 weight cap** until the slowdown is explained.
 
 ## T6 attribution blockers
 
-[Batch E](silicon/oracle_batch.py) is `blocked-telemetry`: zero submissions
-with the required evidence. Host time and final TM intervals alone cannot
-separate DMA, compute and stalls. The [Asahi 7.3.9 inventory](asahi-run.md#asahi-739-inventory)
-found no suitable event. [macOS DMA measurements](docs/macos-measurements.md#paired-results)
-cannot establish Linux overlap or stall timing.
-
-- [x] **Physical mapping:** the T8103 macOS device tree places the H13
-  counters at `0x26b90c000`–`0x26b90c0c8`, inside the ANE's 32 MiB aperture
-  at `0x26a000000` ([decode](silicon/adt_ane.py)). Linux maps only the
-  144 KiB engine subrange, so no Linux mapping covers them.
-- [ ] **Map the aperture on Linux and verify readiness.** The macOS node names
-  ANE clock IDs `0x140`–`0x142` and clock gate `0x12e`; this kernel has no
-  PMGR clock driver for them, and macOS loads firmware through RTBuddy, which
-  Linux lacks. The five power domains do have a genpd equivalent. Keep MMIO
-  disabled until each prerequisite has a verified equivalent and the
-  [mapping, access sequence and predictions](docs/freeane-driver-scope.md#counter-access-review)
-  are reviewed. A supported per-job event on a future kernel could bypass
-  the driver work.
-- [x] **Collector:** the [driver](asahi-run.md#2-if-the-driver-needs-instrumentation)
-  records start and end reads per TM submission, an idle read pair for reset
-  semantics and an unverified status bit. Descriptor offsets are translated
-  into the mapped counter page (at probe the resource must be page-aligned,
-  large enough and outside the engine mapping), the pair holds a runtime-PM
-  reference, the end snapshot precedes the F marker, and the pair dump reads
-  the config register first, so `perf_mask=0` is config-only. The dump parser
-  enforces the descriptor table, 64-bit range and paired/error rules. Host
-  mock tests pass and it builds cleanly for 7.3.9. MMIO stays gated at
-  compile time.
-- [x] **Frozen predictions:** the [trial package](docs/ane-counter-trial.md#frozen-predictions)
-  records pair, config, DMA volume, split-recovery and rate predictions with
-  abort rules before any counter data exists.
-- [ ] **Approve a specific trial.** The [review package](docs/ane-counter-trial.md)
-  records the exact diff, overlay, load procedure and rollback plan. Verify the
-  matching kernel, module hashes, settings and rollback procedure, that dmesg
-  reports the counter block (`0x26b90c000`), and that the first access is
-  config-only (`perf_mask=0`). Obtain explicit approval before loading.
-  Loading the current gated build would yield no counter samples.
-- [ ] **Linux calibration:** [join physical samples to TM](asahi-run.md#3-join-and-calibrate),
-  measure overhead and verify units, resets and scaling against controls.
-- [ ] **Batch E:** choose a [measurable hypothesis](docs/freeane-driver-scope.md#counter-measurement-matrix)
-  and [freeze and test predictions](asahi-run.md#4-run-batch-e).
-  Close T6 only when the same event explains both the onset above 64 MiB
-  and recovery after splitting. Report misses against the original bounds.
+- [ ] **Verify access offline.** Resolve [clock and firmware prerequisites](docs/freeane-driver-scope.md#counter-access-review)
+  for the H13 counter window at `0x26b90c000`. Keep `ANE_PERF_MMIO_VERIFIED=0`.
+- [ ] **Guard the first read.** Check device readiness under the engine lock
+  before config MMIO. Verify the exact window and Apple's config read width.
+  Test that a wedged or removed device causes zero reads.
+- [ ] **Review a replacement [trial build](docs/ane-counter-trial.md).**
+  Verify kernel, module hashes and rollback. Obtain explicit approval before
+  loading. Start config-only (`perf_mask=0`); no config writes.
+- [ ] **[Calibrate on Linux](asahi-run.md#3-join-and-calibrate).** Check idle
+  behavior, units, width, resets, clearing, scaling and collection overhead.
+  Join each sample to its TM submission and retain split tile IDs.
+- [ ] **Add the [weight controls](docs/freeane-driver-scope.md#counter-measurement-matrix)
+  to a versioned [Batch E](silicon/timing_audit.py) plan.** Freeze numerical
+  bounds and holdouts before capture. Compare 64 MiB, 72 MiB, 64+8 MiB,
+  matched compute and reshaped weights.
+- [ ] **[Test attribution](asahi-run.md#4-run-batch-e).** Require the same
+  event to explain onset above 64 MiB and recovery after splitting on holdouts.
+  Report misses without widening bounds. Require synchronized evidence for
+  overlap or a specific stall mechanism.
 
 ## Physical FPGA
 
@@ -60,17 +31,16 @@ cannot establish Linux overlap or stall timing.
   [workflow](.github/workflows/freeane.yml) on `main` with `fpga=true` and
   `hardware` environment approval. Archive timing, utilization, bitstream
   identity and the [VIO result](fpga/ypcb_m1/program_read.tcl):
-  `pass=1`, `done=1`, `test_idx=9`. The Verilator board simulation already
-  passes 9/9 locally (`make test-board`); only the physical run remains.
+  `pass=1`, `done=1`, `test_idx=9`.
 - [ ] Follow the [`feat/fpga` board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification)
   for `freeane-bulk` timing closure, bit-exact JTAG replay, paired Verilator
-  benchmarks and the private layer replay. The smoke test covers nine vectors.
+  benchmarks and the private layer replay.
 
 ## Constraints and pins
 
 Treat `~/ane`, `~/freeane`, `~/coreglass` and `~/llama.cpp` as read-only.
 Limit `~/ane_driver` to T6 research. Preserve historical `92f1005` and the
-[current kernel's rollback module](asahi-run.md#asahi-739-inventory). Keep
+[current kernel's rollback module](docs/ane-counter-trial.md#build-identity). Keep
 `anec_compat.QUALIFIED == frozenset()`. Separate compiler reports, simulation,
 physical measurements and hypotheses. Use hosted macOS CI for compiler work
 and local tools for oracle and Verilator checks.

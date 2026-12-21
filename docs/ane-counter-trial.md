@@ -11,7 +11,7 @@ or enabled.
 
 ## Preconditions
 
-All must be true before a trial build is made:
+All must be true before loading a trial module:
 
 - [ ] A reviewed Linux mapping covers the counter page. The T8103 macOS tree
       places it at `0x26b90c000` inside the ANE aperture at `0x26a000000`
@@ -23,7 +23,8 @@ All must be true before a trial build is made:
       mapping for them.
 - [ ] Firmware readiness is established or shown unnecessary. macOS loads ANE
       firmware through `RTBuddyService`; Linux has no equivalent handshake.
-- [x] Read/reset/width predictions are frozen and recorded below.
+- [ ] Check device readiness before the config read and test that failed
+      readiness prevents all MMIO. Verify config access width and ordering.
 - [ ] The collector commit and gate flip are reviewed together.
 - [ ] The baseline module, matching kernel and rollback image are verified.
 
@@ -115,7 +116,13 @@ flipped. The address is the ADT-decoded counter page, not a runtime
 parameter. A 7.3.8+ build from `eb44896` plus this diff compiled without
 warnings (sha256
 `fcf3a736b75d4202e56a8907e48f70631c71dce2b0ce5a58f03123c2c2ca7021`) but has
-not been loaded.
+not been loaded. **Do not load this build.** In `eb44896`, `ane_tm.c:415`
+reads config before `ane_perf_pair()` checks readiness. A wedged or removed
+device can reach that read. Recheck readiness under `engine_lock` before
+config, then fail closed on any error. The current `readq()` matches Apple's
+descriptor reads; [config readback](freeane-driver-scope.md#counter-access-review)
+needs separate verification because Apple uses two 32-bit words. A runtime-PM
+reference alone cannot establish clock readiness.
 
 ## Frozen predictions
 
@@ -169,6 +176,23 @@ Recorded before any counter data. A miss is reported, never widened.
 Per-descriptor Batch E predictions stay in the
 [measurement matrix](freeane-driver-scope.md#counter-measurement-matrix).
 
+### Review before interpreting results
+
+Keep the predictions above for scoring. Record any replacement model separately
+before capture. Three limits affect interpretation:
+
+- A split still transfers both tiles. Compare `read(S)` to the sum of separate
+  64 and 8 MiB controls. If W streams once, S and W can have similar totals
+  without any re-fetch. Test whether **excess** traffic disappears.
+- Flat cycles over a longer interval can mean a lower effective rate. Establish
+  what nominal cycles count and match the timing and counter windows before
+  making a clock claim. A submission snapshot spans more than the final TM
+  interval.
+- Two idle zeros cannot distinguish inactivity from a disabled block. Stop
+  on an all-zero dump and report it as inconclusive. For a verified clearing
+  counter, discard the initial residual and sum the end reads of disjoint
+  intervals; ignore the parser's arithmetic `delta`.
+
 ## Activation
 
 Reading the config register is in scope; writing it is not. Apple's Start
@@ -208,19 +232,18 @@ Record in the trial log, filled at build time:
 1. Stop ANE clients, confirm the device is idle and take the exclusive
    `~/ane.lock`.
 2. Record the baseline: loaded build ID, parameters, power state, dmesg tail.
-3. Boot or bind the reviewed overlay; confirm the `perf` resource appears
-   and that dmesg shows `perf counter window: [mem 0x26b90c000-0x26b90cfff]`
+3. Confirm the reviewed overlay's `perf` resource or the reviewed fallback.
+   Load the approved replacement with `profile_submit=1 profile_events=1
+   perf_snapshot=0 perf_mask=0`. Keep clients stopped.
+4. Confirm that dmesg shows `perf counter window: [mem 0x26b90c000-0x26b90cfff]`
    (or the trial ioremap message with that address). Any other range means
    the mapping is wrong: unload without reading counters.
-4. Load the trial module with `profile_submit=1 profile_events=1
-   perf_snapshot=0` first and confirm the driver probes without touching the
-   counter page.
-5. Set `perf_snapshot=1` and `perf_mask=0` first: the pair dump then performs
-   exactly one MMIO read (config) with no descriptor access. Record `cfg`
-   against the frozen predictions. Only if that returns cleanly, set
-   `perf_mask=0x3ff` and read `ane_perf_pair_<device>` twice. Record each
-   verdict and each increment. Stop on an aborted verdict or all-zero
-   counters with the config high bits clear.
+5. Verify `perf_mask=0` before enabling `perf_snapshot`. Save a separate
+   config-only dump of `ane_perf_pair_<device>`; a stalled descriptor read
+   can prevent the entire debugfs response from returning. Stop on missing
+   or unexpected config, including clear bits 32–43. Only after the config
+   passes review, set `perf_mask=0x3ff` and read the pair twice. Record each
+   verdict and increment. Stop on an aborted verdict or all-zero counters.
 6. Run one previously qualified command. Read `ane_perf_<device>` and the
    matching `ane_tm_<device>` text. Require bit-exact output, matching IRQ
    lines, `lost=0` and every sample timestamp inside its `[B, F]` marker.
@@ -229,23 +252,24 @@ Record in the trial log, filled at build time:
 
 ## Abort conditions
 
-Unload and stop immediately on: kernel oops or stall, TM wedge, DART fault,
+Stop immediately on: kernel oops or stall, TM wedge, DART fault,
 unexpected reset or overflow status, a pair verdict that is neither
 persistent, clearing nor free-running, a decreasing nonzero counter, all-zero
-readings with the config high bits clear, a `perf counter window` range other
+readings across the block, a `perf counter window` range other
 than the counter block, lost samples, output mismatch, or any value outside
 the frozen predictions. Do not widen a bound, write the config register or
 retry with a different mask to make a run look valid.
 
 ## Rollback
 
+If wedged, reboot into the baseline without attempting unload or reload.
+The driver retains mappings until reboot. Otherwise:
+
 1. Set `perf_snapshot=0`, then `rmmod ane`.
 2. Remove the overlay (or reboot without it) and restore the baseline module.
 3. Verify the loaded build ID, parameters and dmesg against the preflight
    record.
-4. If the ANE is wedged, the driver retains mappings until reboot: reboot,
-   do not reload.
-5. Archive the trial log with the baseline comparison and state which
+4. Archive the trial log with the baseline comparison and state which
    preconditions, if any, failed.
 
 ## What a trial could establish
