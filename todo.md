@@ -1,18 +1,5 @@
 # Remaining work
 
-## Asahi M1 numerical verification
-
-These improve the RTL's fidelity to measured M1 behavior. They are separate
-from runtime performance and counter access, which are tracked in
-`~/freeane` and `~/ane_driver`.
-
-- [ ] **Independently verify native width-64 FP16 sum.** Batch B already
-  replays 1,098 Apple HWX sum rows from `silicon/m1_reduce_w64.npz`.
-  The 7.3.8+ T2 run has a descriptor, both fills and a per-submit syscall
-  trace. Obtain independent review of placement and completion, then
-  import with the reviewer's manifest hash. See
-  [width-64 sum traces](docs/freeane.md#independent-width-64-sum-traces).
-
 ## Physical FPGA
 
 - [ ] Provision an isolated `freeane-ypcb` runner with XC7K480T YPCB, DLC10,

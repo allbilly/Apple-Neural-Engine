@@ -2601,7 +2601,20 @@ directory. Each event refers to a syscall line and the surrounding
 runner markers. The tracer observes the device, ioctl and return;
 the runner supplies buffer contents and request bytes. These are
 process-local identifiers, not hardware job IDs. Driver profiling
-was disabled. Independent review of the binding is still required.
+was disabled.
+
+A separate AI reviewer approved the binding after checking the same-boot
+kernel journal, T8103 device tree, module identity, synchronous submission
+path and trace against the original runner and descriptor. The driver
+ignored an unmanaged DART1 stream-15 `NO_TTBR` latch (`0x8f000001`)
+between the first two submissions. Its origin is unknown; the review
+did not use it as completion evidence.
+
+`silicon.import_sum64` accepted the reviewer-supplied manifest SHA-256
+`9829b589d41cfe69527276f23df0bb8d089e845209c77d2fdc2c9b1bd80d78d3`.
+Both rows matched wide sum. Only `[4096] + [1]*63` distinguished the
+models: the measured `0x6c10` differed from paper MAC's `0x6c0f`.
+These two rows do not establish the internal accumulator precision.
 
 The historical T2 receipt includes four post-submit `profile_last`
 snapshots. With compiler artifact `17326957519` and the original local
