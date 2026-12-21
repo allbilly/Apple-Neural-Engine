@@ -26,14 +26,14 @@ def coefficients():
                             for r in csv.DictReader(stream)])
 
 
-def vectors(n, k):
+def vectors(n, k, *, rows=32, seed=None):
     # Equal absolute row sums keep both tiles on the same scaling path.
-    rng = np.random.default_rng(n*k + k)
+    rng = np.random.default_rng(n*k + k if seed is None else seed)
     w = rng.integers(0, 2, size=(n, k), dtype=np.int8)
     w = (2*w-1).astype('<f2')
-    x = np.zeros((32, k), '<f4')
-    expected = np.empty((32, n), '<f4')
-    for row in range(32):
+    x = np.zeros((rows, k), '<f4')
+    expected = np.empty((rows, n), '<f4')
+    for row in range(rows):
         cols = rng.choice(k, 31, replace=False)
         x[row, cols] = 1
         expected[row] = w[:, cols].sum(axis=1, dtype='<f4')

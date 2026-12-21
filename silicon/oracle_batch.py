@@ -348,7 +348,10 @@ def _batch_d_normalization():
 
 
 def _batch_e_timing():
+    from silicon.t6_controls import plan
+
     exps = timing_audit.experiments()
+    controls = plan()
     return dict(
         id='E',
         area='T6-performance',
@@ -357,6 +360,8 @@ def _batch_e_timing():
         independent_of_numerical_fitting=True,
         plan_sha256=_canonical_sha256(exps),
         experiments=exps,
+        weight_controls=controls,
+        weight_controls_sha256=_canonical_sha256(controls),
     )
 
 

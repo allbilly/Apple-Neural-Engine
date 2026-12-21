@@ -13,9 +13,9 @@ for each gate. Reopen a passed gate only if its inputs change or a test fails.
 
 ## 1. Establish when a read is safe — blocked
 
-1. Trace both `EnableANEClocksAndPower` branches through the calls at
-   `0x9276280` and `0x9276c90` and the shutdown path through `0x9276ffc` in
-   25G83. Start with the [existing decode](freeane-driver-scope.md#counter-access-review).
+1. Compare the [25G83 power and activation sequence](freeane-driver-scope.md#counter-access-review)
+   with the target guest. Both Start sites and the final Stop path have
+   been inspected offline. Verify whether optional indirect calls run.
    For each prerequisite record the operation, ordering, success check,
    Linux equivalent and evidence after resume. Distinguish cached Apple flags
    from hardware status.
@@ -128,8 +128,11 @@ rescue an inactive block. If wedged, reboot to baseline; do not try to unload.
 
 ## 5. Attribute the slowdown — pending calibration
 
-Create a versioned plan alongside `silicon/timing_audit.py`; its current
-DMA/banking/tile shapes do not implement this matrix. Below, dimensions are
+The [v1 supplemental plan](../silicon/t6_controls.py) is included in Batch E
+as `weight_controls`, independently of the original DMA/banking/tile digest.
+SHA-256 `c31ac5de1466b4bb24213e7146d49b6853d6e37fe0882725e8ff02209314d6e5`.
+Reproduce with `python3 -m silicon.t6_controls --fixtures discovery` or
+`--fixtures holdout`. This generates CPU fixtures only. Below, dimensions are
 `M × N × K`. Use actual padded bytes and submission counts.
 
 | Case | Dimensions | Check |
@@ -138,20 +141,33 @@ DMA/banking/tile shapes do not implement this matrix. Below, dimensions are
 | T | 32 × 1024 × 4096 | Isolated 8 MiB tail |
 | W | 32 × 9216 × 4096 | 72 MiB whole, one submission |
 | S | W split at column 8192 | Two submissions, identical output to W; retain both IDs |
-| C | 36 × 8192 × 4096 | Same logical MACs and output count as W; verify actual row padding and tile plan |
+| C | 36 × 8192 × 4096 | Same logical MACs and output count as W; rejected as an executed-work match |
 | F | 32 × 12288 × 3072 | Same weight bytes and MACs as W; different geometry and activation traffic |
+| L, H | 32 × {8064,8320} × 4096 | 63 and 65 MiB slices bracketing B |
+| D | Same as W | Single active row; density only |
 
-`weight_split.vectors()` seeds by shape and fixes 32 rows. For B, T, W and S,
-generate W once, reuse exactly the same input and slice its weights and expected
-output. Hash each slice. Extend case identity to include M. If C executes
-extra padded rows or submissions, reject it as a matched executed-work
-control until that difference is accounted for. One active row in a 32-row
-buffer is a density control. It does not establish lower executed work.
+The pinned FreeANE `2fb6952:src/freeane.cpp:181–222` loops over 32-row
+batches, padding inputs and issuing a submission for each. C therefore
+executes batches of 32 and 4 valid rows. Confirm both IDs; exclude C from
+matched execution comparisons. B, T, W and S share inputs, sliced weights
+and reference outputs. The plan pins SHA-256 hashes for both fixture sets.
 
-Freeze separate discovery and withheld inputs, numerical bounds, repetitions,
-order and rejection rules **before capture**. Include points below and just
-above 64 MiB (for example 63 and 65 MiB). Preserve every original prediction
-and report misses. The following comparisons are additional diagnostics:
+Use one archive per family. Run B,L,H,W,S,T,C,F,D then reverse, one
+unrecorded warmup per call, 22 measured jobs per family. Reject overhead
+above 5% in either paired host or B–F duration medians. The new DMA
+diagnostic uses an absolute 1 MiB tolerance **after** independent
+calibration and subtraction of non-weight traffic. Require L and B within
+tolerance, H and W above it, and recovery within tolerance for S, S−B−T
+and both corresponding split tiles. Score each round separately. A miss
+stays a miss; this diagnostic cannot override the earlier predictions.
+Both proposed limits are prospective experiment choices. They have no
+physical validation yet. The current TM capture matrix cannot schedule
+case-specific runtime selection and row batches; do not run it as Batch E.
+Add `--schedule` to the fixture command to export the expected submission
+identities. `score_family()` checks those identities, increasing job IDs,
+whole-call output hashes and both rounds of corrected read bytes. It assumes
+an independent join to verified raw captures and calibration. Its result
+alone cannot establish attribution or detect omitted unrelated jobs.
 
 - Compute per-call counts from validated tile intervals. Compare W with B
   and S with B + T. For once-through weights alone, both W and S represent

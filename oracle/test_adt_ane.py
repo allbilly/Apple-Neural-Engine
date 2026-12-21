@@ -22,6 +22,7 @@ def u32(*values):
 
 def tree(reg=None, ranges=None):
     ane = node([('name', b'ane\0'),
+                ('ane-type', u32(0x40)),
                 ('reg', reg if reg is not None else
                  struct.pack('<QQQQ', 0x6a000000, 0x2000000, 0x3b700000, 0x8c000)),
                 ('clock-ids', u32(0x140, 0x141, 0x142)),
@@ -39,6 +40,7 @@ def test_parse_paths_and_translation():
     assert set(parsed) == {'/device-tree', '/device-tree/arm-io',
                            '/device-tree/arm-io/ane'}
     mapping = adt_ane.ane_map(parsed)
+    assert mapping['ane_type'] == 0x40
     assert mapping['aperture'] == dict(base=0x26A000000, size=0x2000000)
     assert mapping['counter']['config'] == 0x26B90C000
     assert mapping['counter']['descriptors'][0] == 0x26B90C080

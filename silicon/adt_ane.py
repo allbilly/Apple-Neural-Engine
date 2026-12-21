@@ -119,6 +119,7 @@ def ane_map(tree):
              for name in ('clock-gates', 'power-gates') if name in props}
     return dict(
         node=path,
+        ane_type=_cells(props['ane-type'])[0] if 'ane-type' in props else None,
         aperture=dict(base=base, size=aperture[1]),
         regions=[dict(base=address, size=size) for address, size in regions],
         counter=dict(config=base + COUNTER_CONFIG,

@@ -344,7 +344,18 @@ the request passes its flag checks. These offsets are fields of Apple's
 device object; the hardware access is `MMIO_base + offset`, where
 `MMIO_base` is `[[device + 0xe0e0] + 8]`.
 
-On the base-M1 branch (`aneType 0x20`), `StartPerformanceCounters` writes only
+Both archived j313 and j274 ADTs contain `ane-type = 0x40` (`40 00 00 00`).
+The previous `0x20` identification conflated the `h13` and `h13g` paths.
+`initializeANESoCConfig` reads the `ane-type` property (`0x92afd0c–84`).
+With no override, the comparison at `0x92affa4` selects `0x92b1550`,
+stores `0x40` at device `+0xe030` and selects `h13g`. At `0x92b15cc–ec`
+it installs the same H13 config and descriptor tables as the `0x20`
+branch, with counts 1 and 10. Verify against a decompressed ADT with
+`python3 -m silicon.h13_perfcounter build/t8103-25G83 --adt PAYLOAD`.
+The verifier pins the three segment hashes and checks instruction sites;
+it cannot observe a runtime override.
+
+For that config table, `StartPerformanceCounters` writes
 the sole `ANEH13_PerfCtrConfig` entry: `0x190c000 ← 0x00000fff00000fff`
 (64-bit); `StopPerformanceCounters` writes `0x190c000 ← 0x0000000000000fff`.
 Both use **one 64-bit readback**. In the 25G83 `__DATA` entry at
@@ -356,7 +367,8 @@ loads at `0x92bbec4–c8` require `w3=0`. This corrects the earlier width
 interpretation. Neither site demonstrates a standalone pre-Start read.
 The per-instance programming at
 `0x1c09000 + 0x300 × i + 0x54 … 0x78` belongs to the `[+0x372c] & 1` path,
-which the M1 branch does not select: `[+0x372c]` is 2 there. The 8-byte
+which the decoded initialization leaves clear: `0x92af2ac` stores zero
+at `0x3598 + 404 = 0x372c`. The 8-byte
 constant at `+0x3718` packs the config-entry count (low word, 1) and the
 descriptor count (high word, 10); the high word is also the Read loop bound
 at `+0x371c`. The conditional instance-sum path uses the instance count
@@ -368,17 +380,25 @@ plain 64-bit read at `0x92bbd8c`, not the high-word-agreement helper at
 independent raw unit and a verified path from that read to the client, it
 cannot establish reset behavior. The control-field meanings remain undecoded.
 
-No power, clock or firmware-handshake call occurs in Start, Stop or Read:
-every gate is a cached software byte. Besides `0x372d` these include
-`[+0x372c]`, the flag bytes `[+0x3764–0x3766]` and the running flag `[+0x3767]`.
-`[+0x3764]` is zero in the static image and only read: a query at `0x92794f0`
-returns `[+0x3764] & 1`, and no writer of that byte was found in the text. At
-`0x9276b2c` the clock/power enable path executes `sturh 0x0101, [x24, #1]` with
-`x24 = x + 0x3764`, so it sets `[+0x3765]` and `[+0x3766]` (not `[+0x3764]`);
-later start paths test each with `tbz #0`. `[+0x3767]` is set and cleared by
-Start and Stop. That the
-macOS service returns counter values is then consistent with this
-power-transition arming.
+The following are **software state in Apple's driver**, never register
+addresses. The earlier review missed the writer of `+0x3764`:
+
+| Transition | 25G83 evidence |
+|---|---|
+| Initialize | `0x92af3bc` clears `0x3598 + 460 = 0x3764`; `0x92af714` sets `+0x372d`. |
+| First enable | `0x9276214–18` forms `x24 = device + 0x3764`. After optional subblock enable at `0x9276a78`, the success path increments the reference count at `+0x3760` and stores **one** through `[x24]` at `0x9276bfc`. Two optional indirect calls precede the conditional Start. |
+| Failed enable | `0x9276b20–38` sets the count to one, writes `0x0101` at `+0x3765` and calls Disable. This is cleanup, not successful activation. |
+| Nested enable | `0x927622c–80` increments a nonzero count. If requested, the subblock path accepts zero or `0xe00002dd` before the optional Start. |
+| Start | Checks running (`+0x3767`), `+0x372d` and `+0x3764`. Calls Read with `w5=1` before config; after programming, sets running at `0x92bab34` and calls Read with `w5=0`. |
+| Final disable | `0x9276d1c–28` decrements a nonzero count; `0x9276db4–dc0` skips teardown while references remain. Stop runs at `0x9276ffc`; `0x9277420` clears `0x3706 + 94 = 0x3764`. |
+| Stop | For `+0xe030 = 0x40`, signed `> 0x3f` at `0x92bb1f0–f4` takes the config branch. With both guards set it uses the Stop entry, calls Read at `0x92bb49c`, then clears running via `0x92bb5a0 → 0x92bb230`. The older `0x92bb218` path skips the config write. |
+
+Read can return cached data. At `0x92bac18–78` a zero reference count,
+clear `+0x3764`, or `w6 & 1` selects the fallback at `0x92baf5c`.
+Otherwise `w5` or the running flag must have bit zero set. Consequently
+Start can reach descriptor MMIO **before** programming, while the Read
+called by Stop after the last reference drops can skip hardware entirely.
+These call sites alone cannot establish an observed descriptor sequence.
 
 The 25G83 symbol table places both Start calls in `EnableANEClocksAndPower`
 (`0x92761dc`). At `0x9276200` it saves the second boolean argument in
@@ -517,7 +537,10 @@ not move DMA, L2 or stall counters. The full frozen set and decision rules
 are in the [trial package](ane-counter-trial.md#frozen-predictions). These
 predictions are recorded, not tested.
 
-Access remains forbidden while the counter block has no Linux mapping or any
+The [single Linux experiment](ane-counter-trial.md#single-config-experiment)
+completed a config read with runtime power forced on and returned `0xfff`.
+It did not exercise any descriptor or write. Further access remains blocked
+while the counter block has no Linux mapping or any
 clock or firmware prerequisite lacks a verified Linux equivalent. The
 snapshot collector in the driver is therefore gated at compile time
 (`ANE_PERF_MMIO_VERIFIED = 0`) and exercises only mock registers.
@@ -995,10 +1018,13 @@ included in its totals.
 ### Counter measurement matrix
 
 Proposed controls (not yet run): B = 64 MiB padded weights, W = 72 MiB,
-S = 64+8 split, C = compute-matched 64 MiB at 36 rows (same MACs and outputs
+S = 64+8 split, C = 64 MiB at 36 rows (same logical MACs and output count
 as W, 12.5% more input bytes), F = 72 MiB reshaped to the same bytes and MACs
-as W, D = 72 MiB with one active row. All are 32-row FP16 projections at
-K = 4096. Predictions are relative to the measured 4.09 ms (W) and 1.76 ms
+as W, D = 72 MiB with one active row. Except for C's row count and F's
+K = 3072, these are 32-row FP16 projections at K = 4096. The [v1 plan](../silicon/t6_controls.py)
+excludes C from matched execution because it takes two row batches. Keep
+the original C predictions below as untestable under that execution plan.
+Predictions are relative to the measured 4.09 ms (W) and 1.76 ms
 (S) final-interval totals and the 80 → 344–394 µs/MiB whole-call rise.
 
 | Descriptors | Hypothesis | Frozen prediction | Needs interval? | Cannot support |

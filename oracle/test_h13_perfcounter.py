@@ -37,6 +37,15 @@ def test_decode_archive(tmp_path):
     assert [e['register'] for e in result['entries']][:2] == [0x190c080, 0x190c088]
 
 
+def test_activation_requires_h13g_and_exact_image(tmp_path):
+    root = archive(tmp_path, entries())
+    with pytest.raises(ValueError, match='ane-type'):
+        pc.activation(root, 0x20)
+    (root / '__TEXT_EXEC').write_bytes(b'other build')
+    with pytest.raises(ValueError, match='wrong 25G83 segment'):
+        pc.activation(root, 0x40)
+
+
 def test_rejects_duplicate_ids(tmp_path):
     bad = entries()
     bad[1] = ('DUP', bad[0][1], bad[1][2], 0)
