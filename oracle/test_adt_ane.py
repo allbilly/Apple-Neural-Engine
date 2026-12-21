@@ -48,6 +48,29 @@ def test_parse_paths_and_translation():
     assert dict(base=0x23B700000, size=0x8C000) in mapping['regions']
 
 
+def test_pmgr_gate_and_clock_namespaces():
+    parsed = adt_ane.parse(tree())
+    def device(key, parent, name, index=0):
+        return struct.pack('<4xH4xBB14xH4x16s', parent, index, 0, key, name)
+
+    virtual = device(0x12e, 0x68, b'ANE-SYS-V')
+    system = device(0x68, 0, b'ANE_SYS', 14)
+    pmgr = parsed['/device-tree/arm-io/pmgr'] = dict(
+        devices=virtual + system + device(0x141, 0, b'OTHER'),
+        clocks=struct.pack('<BBBBI16s', 0x41, 1, 3, 12, 0, b'PLL2'),
+        reg=struct.pack('<QQ', 0x3b700000, 0x8c000))
+    pmgr['ps-regs'] = u32(0, 0x400, 0x7fff)
+    result = adt_ane.t8103_pmgr(parsed)
+    assert result['parent_ps'] == 0x23b700470
+    assert result['clock_candidates'] == [dict(selector=0x141, clock_id=12, name='PLL2')]
+    pmgr['devices'] = virtual + system + system
+    with pytest.raises(ValueError, match='duplicate'):
+        adt_ane.t8103_pmgr(parsed)
+    pmgr['devices'] = device(0x12e, 0x141, b'ANE-SYS-V') + system
+    with pytest.raises(ValueError, match='parent'):
+        adt_ane.t8103_pmgr(parsed)
+
+
 def test_parse_rejects_truncation_and_trailing_bytes():
     with pytest.raises(ValueError, match='truncated'):
         adt_ane.parse(b'\x01\x00')

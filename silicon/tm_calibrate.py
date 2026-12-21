@@ -18,6 +18,7 @@ import math
 from pathlib import Path
 import platform
 import re
+import subprocess
 import time
 from hashlib import sha256
 from statistics import median
@@ -37,7 +38,7 @@ ATTRIBUTION_ARCHIVE_SCHEMA = 'freeane-m1-tm-attribution-archive-v1'
 JOINABLE_ANALYSIS_SCHEMAS = ('freeane-m1-tm-attribution-analysis-v1',
                              'freeane-m1-tm-sweep-analysis-v1',
                              'freeane-m1-tm-trial-analysis-v1')
-TRIAL_MANIFEST_SCHEMA = 'freeane-m1-t6-trial-manifest-v1'
+TRIAL_MANIFEST_SCHEMA = 'freeane-m1-t6-trial-manifest-v2'
 TRIAL_ANALYSIS_SCHEMA = 'freeane-m1-tm-trial-analysis-v1'
 RING = Path('/sys/kernel/debug/ane_tm_26bc04000.ane')
 PERF_RING = Path('/sys/kernel/debug/ane_perf_26bc04000.ane')
@@ -592,12 +593,14 @@ def interleaved_schedule(shapes, reference):
 def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
                         repeats=ATTRIBUTION_REPEATS, warmups=ATTRIBUTION_WARMUPS,
                         runtimes=ATTRIBUTION_RUNTIMES,
-                        input_modes=('default',), expected_build_id=T6_BUILD_ID):
-    """Validate a capture; the build pin defaults to the historical module.
+                        input_modes=('default',)):
+    """Historical attribution always requires the original telemetry build."""
+    return _analyze_attribution(capture, before_text, events_text, shapes, repeats,
+                                warmups, runtimes, input_modes, T6_BUILD_ID, False)
 
-    Only analyze_trial passes another ID, and only after verifying the trial
-    manifest that authorizes it.
-    """
+
+def _analyze_attribution(capture, before_text, events_text, shapes, repeats,
+                         warmups, runtimes, input_modes, expected_build_id, trial):
     shapes = tuple(tuple(shape) for shape in shapes)
     runtimes = tuple(runtimes)
     input_modes = tuple(input_modes)
@@ -620,9 +623,10 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
     for label in runtimes:
         require(capture['libraries'][label]['library_sha256'] ==
                 RUNTIME_LIBRARIES[label][1], 'runtime hash')
-    require(parse_records(before_text) == [], 'ring not empty at start')
-    jobs = parse_records(events_text)
+    jobs = _new_jobs(before_text, events_text, trial)
     cases = sorted(capture['cases'], key=lambda case: case['call']['host_start_ns'])
+    if trial:
+        require(cases == capture['cases'], 'trial execution order')
     slots = capture_slots(shapes, repeats, capture.get('schedule'))
     expected_order = [
         (n, k, label, iteration, mode)
@@ -725,7 +729,8 @@ def analyze_attribution(capture, before_text, events_text, shapes=SHAPES,
     return dict(schema='freeane-m1-tm-attribution-analysis-v1',
                 jobs=len(jobs), stale_records=sum(len(j['stale']) for j in jobs),
                  kernel=capture['kernel'], clock=clock,
-                 events_sha256=sha256(events_text.encode()).hexdigest(),
+                events_sha256=sha256(events_text.encode()).hexdigest(),
+                capture_sha256=_digest(capture),
                 stats=dict(jobs=stats_after['jobs'] - stats_before['jobs'],
                            busy_ns=stats_after['busy_ns'] - stats_before['busy_ns']),
                 event_lines=event_line_distribution(jobs),
@@ -953,10 +958,10 @@ def analyze_trial(capture, before_text, events_text, manifest, module_sha256,
     every bound field, and tags the result with the manifest digest.
     """
     verify_trial_manifest(manifest, capture, module_sha256)
-    result = analyze_attribution(
+    result = _analyze_attribution(
         capture, before_text, events_text, shapes=shapes, repeats=repeats,
         warmups=warmups, runtimes=runtimes, input_modes=input_modes,
-        expected_build_id=manifest['driver_build_id'])
+        expected_build_id=manifest['driver_build_id'], trial=True)
     result['trial_manifest_sha256'] = sha256(
         json.dumps(manifest, sort_keys=True, separators=(',', ':')).encode()
     ).hexdigest()
@@ -1390,24 +1395,65 @@ def verify_archive(archive, schema, capture_schema):
     return capture, files['before'], files['events']
 
 
-def join_perf_archive(analysis, archive):
-    """Parse the archived counter ring and join it to validated TM tiles.
+def _digest(value):
+    return sha256(json.dumps(value, sort_keys=True, separators=(',', ':'),
+                             allow_nan=False).encode()).hexdigest()
 
-    Both dumps are bound by the archive digest, and the pre-run ring must be
-    empty: reading does not clear it, so stale samples would otherwise be
-    indistinguishable from this run's.
-    """
-    files = archive.get('files')
-    require(isinstance(files, dict) and
-            {'perf_before', 'perf_after'} <= set(files), 'no counter dumps')
-    require(archive.get('sha256') ==
-            {name: sha256(text.encode()).hexdigest() for name, text in files.items()},
-            'archive file digest')
-    before = parse_perf_dump(files['perf_before'])
-    require(before['captured'] == 0 and not before['samples'],
-            'counter ring not empty at start')
-    return join_telemetry(analysis, parse_perf_dump(
-        files['perf_after'], events_sha256=analysis['events_sha256']))
+
+def _new_jobs(before, after, trial):
+    prior = parse_records(before)
+    require(trial or not prior, 'ring not empty at start')
+    jobs = parse_records(after)
+    prefix = parse_header(before)[2:]
+    require(parse_header(after)[2:2 + len(prefix)] == prefix, 'TM prefix changed')
+    return jobs[len(prior):]
+
+
+def _check_prefix(before, perf_before, expected):
+    """Budget already recorded smoke jobs without resetting either ring."""
+    jobs = parse_records(before)
+    ring = parse_perf_dump(perf_before)
+    require(len(parse_header(before)) - 2 + expected * RECORDS_PER_JOB <= TM_SLOTS,
+            'remaining TM capacity')
+    require(ring['capacity'] == MAX_PERF_SAMPLES and not ring['lost'] and
+            ring['head'] + expected <= ring['capacity'], 'remaining perf capacity')
+    require(len(jobs) == len(ring['samples']), 'unmatched pre-run counters')
+    for job, sample in zip(jobs, ring['samples']):
+        span = job_spans('prior', job)
+        require(span['lines_agree_first'] and span['lines_agree_terminal'],
+                'pre-run IRQ disagreement')
+        require(job['id'] == sample['id'] and job['b_ns'] <= sample['ns'] <= job['f_ns']
+                and sample['paired'] and sample['raw'] and not sample['reset']
+                and not sample['overflow'] and not sample['read_error'],
+                'invalid pre-run sample')
+    return len(jobs)
+
+
+def join_perf_archive(analysis, archive, receipt_sha256):
+    """Use the independently retained capture receipt, never a rehashed input."""
+    capture, before, events = verify_archive(
+        archive, ATTRIBUTION_ARCHIVE_SCHEMA, ATTRIBUTION_SCHEMA)
+    files = archive['files']
+    require('perf_before' in files, 'no counter dumps')
+    require(archive['sha256']['events'] == analysis['events_sha256'], 'wrong TM trace')
+    require(_digest(capture) == analysis['capture_sha256'], 'wrong capture')
+    require(_digest(archive) == receipt_sha256, 'capture receipt')
+    trial = analysis['schema'] == TRIAL_ANALYSIS_SCHEMA
+    jobs = _new_jobs(before, events, trial)
+    require(len(jobs) == analysis['jobs'], 'TM job count')
+    prior = _check_prefix(before, files['perf_before'], len(jobs))
+    prefix = files['perf_before'].splitlines()[1:]
+    require(files['perf_after'].splitlines()[1:1 + len(prefix)] == prefix,
+            'counter prefix changed')
+    stream = parse_perf_dump(files['perf_after'], archive['sha256']['events'])
+    require(stream['capacity'] == MAX_PERF_SAMPLES, 'counter capacity')
+    stream['samples'] = stream['samples'][prior:]
+    if trial:
+        mask = capture['perf_mask']
+        names = {name for i, name in enumerate(PERF_NAMES) if mask >> i & 1}
+        require(all(s['raw'].keys() == names for s in stream['samples']),
+                'trial counter mask')
+    return join_telemetry(analysis, stream)
 
 
 def trial_manifest(capture, module_sha256):
@@ -1418,36 +1464,49 @@ def trial_manifest(capture, module_sha256):
     plans = [dict(n=case['n'], k=case['k'], runtime=case['runtime'],
                   iteration=case['iteration'],
                   input=case.get('input', 'default'), plan=case['plan'])
-             for case in sorted(capture['cases'],
-                                key=lambda c: (c['n'], c['k'], c['runtime'],
-                                               c['iteration'],
-                                               c.get('input', 'default')))]
+             for case in capture['cases']]
+    require(capture.get('stats') is True and capture.get('perf_snapshot') is True and
+            type(capture.get('perf_mask')) is int and
+            0 < capture['perf_mask'] < 1 << len(PERF_NAMES) and
+            capture['warmups'] == 1 and capture['poll_sleep_us'] == 1 and
+            capture['profile_submit'] == 'enabled' and
+            re.fullmatch('[0-9a-f]{40}', capture['driver_build_id'] or ''),
+            'trial settings')
     return dict(
         schema=TRIAL_MANIFEST_SCHEMA,
         driver_build_id=capture['driver_build_id'],
         module_sha256=module_sha256,
         kernel=capture['kernel'],
+        stats=capture['stats'], perf_snapshot=capture['perf_snapshot'],
+        perf_mask=capture['perf_mask'],
+        schedule=([list(shape) for shape in capture['schedule']]
+                  if 'schedule' in capture else None),
         profile_submit=capture['profile_submit'],
         poll_sleep_us=capture['poll_sleep_us'],
         libraries={label: info['library_sha256']
                    for label, info in capture['libraries'].items()},
-        shapes=capture['shapes'], repeats=capture['repeats'],
+        shapes=[list(shape) for shape in capture['shapes']], repeats=capture['repeats'],
         warmups=capture['warmups'],
-        input_modes=capture.get('input_modes', ['default']),
-        plan_sha256=sha256(json.dumps(plans, sort_keys=True,
-                                     separators=(',', ':')).encode()).hexdigest(),
+        input_modes=list(capture.get('input_modes', ['default'])),
+        plan_sha256=_digest(plans),
     )
 
 
-def verify_trial_manifest(manifest, capture, module_sha256):
-    """Require an exact reviewed trial identity; nothing is defaulted."""
+def _check_manifest(manifest, capture, module_sha256, *, include_plan):
     require(isinstance(manifest, dict) and
             manifest.get('schema') == TRIAL_MANIFEST_SCHEMA, 'trial manifest schema')
     expected = trial_manifest(capture, module_sha256)
     require(set(manifest) == set(expected), 'trial manifest fields')
     for key, value in expected.items():
-        require(manifest[key] == value, f'trial manifest {key}')
+        if not include_plan and key == 'plan_sha256':
+            continue
+        require(_digest(manifest[key]) == _digest(value), f'trial manifest {key}')
     return manifest
+
+
+def verify_trial_manifest(manifest, capture, module_sha256):
+    """Require an exact reviewed trial identity including ordered tile plans."""
+    return _check_manifest(manifest, capture, module_sha256, include_plan=True)
 
 
 def power_value(name):
@@ -1666,11 +1725,56 @@ def planned_submissions(label, n, k):
     return total
 
 
+def _trial_settings(module_path, module_sha256, build_id):
+    require(file_sha256(module_path) == module_sha256, 'trial module artifact')
+    notes = subprocess.check_output(['readelf', '-n', '--', str(module_path)],
+                                    text=True, env={'LC_ALL': 'C'})
+    require(re.findall(r'Build ID: ([0-9a-f]+)', notes) == [build_id],
+            'trial module build ID')
+    return dict(stats=bool(bool_parameter(PARAMS / 'stats')),
+                perf_snapshot=bool(bool_parameter(PARAMS / 'perf_snapshot')),
+                perf_mask=int((PARAMS / 'perf_mask').read_text().strip(), 0))
+
+
+def _preflight_plans(instances, slots, runtimes, modes):
+    """Inspect each distinct plan without submitting or retaining all weights."""
+    plans, cases = {}, []
+    for n, k, iteration in slots:
+        if (n, k) not in plans:
+            weights, _, _ = vectors(n, k)
+            plans[n, k] = {}
+            for label, runtime in instances.items():
+                plan = runtime.prepare(n, k, weights)
+                try:
+                    info = validate_plan(label, runtime.plan_info(plan, n, k), n, k)
+                    require(info['tile_count'] == planned_submissions(label, n, k),
+                            'unexpected trial tile count')
+                    plans[n, k][label] = info
+                finally:
+                    runtime.free_plan(plan)
+            del weights
+        for label in (runtimes if iteration % 2 == 0 else reversed(runtimes)):
+            for mode in modes:
+                cases.append(dict(n=n, k=k, iteration=iteration, runtime=label,
+                                  input=mode, plan=plans[n, k][label]))
+    return plans, cases
+
+
+def analyze_trial_archive(archive, manifest, module_sha256, receipt_sha256, **matrix):
+    capture, before, events = verify_archive(
+        archive, ATTRIBUTION_ARCHIVE_SCHEMA, ATTRIBUTION_SCHEMA)
+    result = analyze_trial(capture, before, events, manifest, module_sha256, **matrix)
+    result['tiles'] = join_perf_archive(result, archive, receipt_sha256)
+    result['predictions'] = check_predictions(shape_summary(result['tiles']))
+    return result
+
+
 def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
                         warmups=ATTRIBUTION_WARMUPS,
                         runtimes=ATTRIBUTION_RUNTIMES,
                         input_modes=('default',), schedule=None,
-                        trial_manifest=None, module_sha256=None):
+                        trial_manifest=None, module_sha256=None,
+                        module_path=None, receipt_path=None):
     shapes = tuple(tuple(shape) for shape in shapes)
     runtimes = tuple(runtimes)
     input_modes = tuple(input_modes)
@@ -1689,8 +1793,16 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
             f'counter ring: {expected_submissions} measured submissions exceed '
             f'{MAX_PERF_SAMPLES}; split the experiment across module reloads')
     state = host_state(PARAMS)
-    approved = (T6_BUILD_ID if trial_manifest is None
-                else trial_manifest.get('driver_build_id'))
+    trial = trial_manifest is not None
+    if trial:
+        require(isinstance(trial_manifest, dict) and
+                trial_manifest.get('schema') == TRIAL_MANIFEST_SCHEMA and
+                module_path and receipt_path and not Path(receipt_path).exists(),
+                'trial requires reviewed manifest, module and new receipt path')
+    else:
+        require(module_path is module_sha256 is receipt_path is None,
+                'missing trial manifest')
+    approved = trial_manifest.get('driver_build_id') if trial else T6_BUILD_ID
     require(state['module_build_id'] == approved and
             state['profile_events_parameter'] and state['ane_stats_attribute'],
             'telemetry module is not loaded with stats')
@@ -1701,8 +1813,6 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
         require(file_sha256(path) == digest, f'{label} library hash')
         libraries[label] = path
     original_events = bool_parameter(PARAMS / 'profile_events')
-    instances = {label: Runtime(label, libraries[label], PARAMS)
-                 for label in runtimes}
     report = dict(
         schema=ATTRIBUTION_SCHEMA, kernel=platform.release(), device='apple,t8103',
         driver_build_id=state['module_build_id'], profile_submit=state['profile_submit'],
@@ -1714,17 +1824,35 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
     )
     if schedule is not None:
         report['schedule'] = [list(shape) for shape in schedule]
+    if trial:
+        settings = _trial_settings(module_path, module_sha256, approved)
+        report.update(settings)
+        require(expected_submissions >= 3, 'clock calibration needs three jobs')
+        report['libraries'] = {label: dict(library_sha256=RUNTIME_LIBRARIES[label][1])
+                               for label in runtimes}
+        # Check everything available before opening a device. Only the tile
+        # digest requires runtime plan inspection, before the first warmup.
+        _check_manifest(trial_manifest, report, module_sha256, include_plan=False)
+    instances = {label: Runtime(label, libraries[label], PARAMS)
+                 for label in runtimes}
     try:
         for label, runtime in instances.items():
             runtime.open()
             report['libraries'][label] = runtime.describe()
         set_profile_events(0)
         before_text = RING.read_text()
-        perf_before_text = PERF_RING.read_text()
-        require(parse_records(before_text) == [], 'ring not empty before capture')
-        require(parse_perf_dump(perf_before_text)['captured'] == 0,
-                'counter ring not empty before capture')
+        if trial:
+            perf_before_text = PERF_RING.read_text()
+            _check_prefix(before_text, perf_before_text, expected_submissions)
+            reviewed, cases = _preflight_plans(instances, slots, runtimes, input_modes)
+            verify_trial_manifest(trial_manifest, dict(report, cases=cases), module_sha256)
+            require(host_state(PARAMS) == state and
+                    _trial_settings(module_path, module_sha256, approved) == settings,
+                    'trial state changed before submission')
+        else:
+            require(parse_records(before_text) == [], 'ring not empty before capture')
         report['stats_before'] = STATS.read_text()
+        require(parse_stats(report['stats_before'])['in_flight'] == 0, 'device busy')
         for n, k, iteration in slots:
             weights, x, expected = vectors(n, k)
             inputs = {mode: input_vectors(weights, x, expected, mode)
@@ -1736,6 +1864,8 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
                     outputs[label] = np.empty_like(expected)
                     infos[label] = validate_plan(
                         label, instances[label].plan_info(plans[label], n, k), n, k)
+                    if trial:
+                        require(infos[label] == reviewed[n, k][label], 'trial plan changed')
                 del weights
                 order = (runtimes if iteration % 2 == 0
                          else tuple(reversed(runtimes)))
@@ -1771,24 +1901,31 @@ def capture_attribution(shapes=SHAPES, repeats=ATTRIBUTION_REPEATS,
         set_profile_events(0)
         report['stats_after'] = STATS.read_text()
         events_text = RING.read_text()
-        perf_after_text = PERF_RING.read_text()
+        if trial:
+            perf_after_text = PERF_RING.read_text()
+            require(_trial_settings(module_path, module_sha256, approved) == settings,
+                    'trial settings changed')
         recorded = sum(case['call']['submissions'] for case in report['cases'])
         require(recorded <= MAX_RECORDED_JOBS, 'ring capacity exceeded')
-        require(len(parse_records(events_text)) == recorded,
+        require(len(_new_jobs(before_text, events_text, trial)) == recorded,
                 'unexpected attribution job count')
         require(host_state(PARAMS) == state, 'driver state changed during capture')
     finally:
         for runtime in instances.values():
             runtime.close()
         set_profile_events(original_events)
-    # The manifest covers the full case plan, so verify it once the run is
-    # complete and before returning any archive.
-    if trial_manifest is not None:
-        verify_trial_manifest(trial_manifest, report, module_sha256)
-    return make_archive(ATTRIBUTION_ARCHIVE_SCHEMA, report,
-                        {'before': before_text, 'events': events_text,
-                         'perf_before': perf_before_text,
-                         'perf_after': perf_after_text})
+    files = dict(before=before_text, events=events_text)
+    if trial:
+        files.update(perf_before=perf_before_text, perf_after=perf_after_text)
+    archive = make_archive(ATTRIBUTION_ARCHIVE_SCHEMA, report, files)
+    if trial:
+        receipt = _digest(archive)
+        analyze_trial_archive(archive, trial_manifest, module_sha256, receipt,
+                              shapes=shapes, repeats=repeats, warmups=warmups,
+                              runtimes=runtimes, input_modes=input_modes)
+        with Path(receipt_path).open('x') as out:
+            out.write(receipt + '\n')
+    return archive
 
 
 def shape_argument(text):

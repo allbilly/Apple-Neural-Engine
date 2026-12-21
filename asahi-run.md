@@ -131,14 +131,18 @@ own reviewed identity checks and rollback path. Never bypass the hash checks.
 
 ## 3. Join and calibrate
 
-In [tm_calibrate.py](silicon/tm_calibrate.py), `join_telemetry` takes the
-validated `analyze_attribution` result and a stream with `events_sha256`
+For a reviewed counter trial use the Python API in
+[tm_calibrate.py](silicon/tm_calibrate.py). Follow the
+[v2 manifest and receipt procedure](docs/t6-verification.md#3-rehearse-capture-and-analysis-without-hardware).
+Keep the receipt outside the archive and use `analyze_trial_archive()` to
+verify both rings and score timing. The historical capture CLI remains TM-only.
+
+Internally `join_telemetry` takes a validated analysis and a stream with `events_sha256`
 (exact TM text), `lost` and `samples`. `parse_perf_dump` parses the driver's
 `ane_perf` debugfs text, checks descriptor identities and unsigned 64-bit
 values, and preserves unpaired samples and read errors for diagnosis.
 The join rejects those records. Treat arithmetic deltas as provisional until
-calibration. `events_sha256` is supplied by the caller; preserve both raw
-dumps together as described in the [verification plan](docs/t6-verification.md).
+calibration. A caller-supplied `events_sha256` alone cannot prove provenance.
 Each sample needs the ring job `id`,
 host `ns` between B and F, `reset` and `overflow` flags and a `raw` counter
 dictionary. The synthetic tests cover split tiles and invalid joins. This

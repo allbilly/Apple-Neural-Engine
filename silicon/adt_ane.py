@@ -129,6 +129,50 @@ def ane_map(tree):
     )
 
 
+def t8103_pmgr(tree):
+    """Resolve the virtual ANE gate and candidate clock records, never live state.
+
+    Layouts: m1n1 proxyclient/m1n1/adt.py PMGRDevices (u16 IDs),
+    PMGRPSRegs and PMGRClocks. Clock perf selectors are distinct from device IDs.
+    """
+    mapping = ane_map(tree)
+    parent = mapping['node'].rsplit('/', 1)[0]
+    pmgr = tree[parent + '/pmgr']
+    gate = mapping['clock_gates']
+    if gate != 0x12e or gate != mapping['power_gates']:
+        raise ValueError('unexpected T8103 gate')
+    devices = {}
+    for row, in struct.iter_unpack('<48s', pmgr['devices']):
+        key, = struct.unpack_from('<H', row, 26)
+        if key in (gate, 0x68):
+            if key in devices:
+                raise ValueError('duplicate PMGR device')
+            devices[key] = row
+    virtual, system = devices.get(gate), devices.get(0x68)
+    if (not virtual or not system or virtual[32:].rstrip(b'\0') != b'ANE-SYS-V'
+            or virtual[4:8] != struct.pack('<HH', 0x68, 0)
+            or system[32:].rstrip(b'\0') != b'ANE_SYS'):
+        raise ValueError('unexpected ANE gate parent')
+    index, bank = system[10:12]
+    groups = list(struct.iter_unpack('<III', pmgr['ps-regs']))
+    if bank >= len(groups):
+        raise ValueError('missing PMGR group')
+    reg, offset, _ = groups[bank]
+    regions = reg_entries(pmgr['reg'])
+    offset += 8 * index
+    if reg >= len(regions) or offset + 4 > regions[reg][1]:
+        raise ValueError('PMGR register outside region')
+    address = translate(regions[reg][0] + offset, ranges_entries(tree[parent]['ranges']))
+    candidates = []
+    for idx, block, _, clock_id, _, name in struct.iter_unpack('<BBBBI16s', pmgr['clocks']):
+        selector = block << 8 | idx
+        if selector in mapping['clock_ids']:
+            candidates.append(dict(selector=selector, clock_id=clock_id,
+                                   name=name.rstrip(b'\0').decode('ascii')))
+    return dict(gate=gate, parent=0x68, parent_ps=address,
+                clock_candidates=candidates)
+
+
 def _hex(value):
     if isinstance(value, dict):
         return {key: _hex(item) for key, item in value.items()}
@@ -141,8 +185,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('adt', type=Path, help='extracted ADT payload')
     parser.add_argument('--json', type=Path, help='write the decoded map here')
+    parser.add_argument('--t8103-pmgr', action='store_true', help='include PMGR gate and clock candidates')
     args = parser.parse_args(argv)
-    mapping = ane_map(parse(args.adt.read_bytes()))
+    tree = parse(args.adt.read_bytes())
+    mapping = ane_map(tree)
+    if args.t8103_pmgr:
+        mapping['pmgr'] = t8103_pmgr(tree)
     text = json.dumps(_hex(mapping), indent=2) + '\n'
     if args.json:
         args.json.write_text(text)

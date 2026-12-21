@@ -7,12 +7,9 @@ Keep the **64 MiB padded FP16 weight cap** until the slowdown is explained.
 Follow the [verification gates](docs/t6-verification.md). Keep
 `ANE_PERF_MMIO_VERIFIED=0` in normal builds. No config writes.
 
-- [ ] **Prove the first read is safe.** Resolve H13 clocks, firmware, config
-  width and pre-Start access. Verify the full 16 KiB mapping and kernel
+- [ ] **Prove the first read is safe.** Confirm the H13 counter clock source,
+  firmware prerequisites and pre-Start access. Verify the full 16 KiB mapping and kernel
   power/lock failure paths.
-- [ ] **Validate capture offline.** Close the build-ID override, check the
-  reviewed plan and settings before submission, and reject mixed TM/counter
-  archives. Test the full path through scoring.
 - [ ] **Prepare Batch E.** Implement the [matched controls](docs/t6-verification.md#5-attribute-the-slowdown--pending-calibration)
   and freeze bounds, order, holdouts and rejection rules before capture.
 - [ ] **[Review a replacement trial](docs/ane-counter-trial.md).** Verify

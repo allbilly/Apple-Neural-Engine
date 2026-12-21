@@ -1,7 +1,7 @@
 # T6 counter verification: base M1 Linux
 
-**Stop before hardware.** Review baseline: driver `94c894b`, analysis
-`d06cd2f`, kernel `7.3.8+`. No Linux counter samples exist. Keep the 64 MiB padded FP16
+**Stop before hardware.** Driver `94c894b`, v2 trial manifest, kernel
+`7.3.8+`. No Linux counter samples exist. Keep the 64 MiB padded FP16
 limit in normal use. The [trial package](ane-counter-trial.md) records a
 rejected binary and the original predictions. This checklist does not
 authorize a module load, register write or read.
@@ -18,15 +18,15 @@ for each gate. Reopen a passed gate only if its inputs change or a test fails.
    For each prerequisite record the operation, ordering, success check,
    Linux equivalent and evidence after resume. Distinguish cached Apple flags
    from hardware status.
-2. Resolve PMGR clock IDs `0x140`–`0x142` and gate `0x12e` against the T8103
-   device tree and power sequence. Identify which supply the counter block.
+2. Confirm the candidate PLL1–3 mapping for `0x140`–`0x142` and identify
+   which supply the counter block. Gate `0x12e` resolves to a virtual
+   device with parent `ANE_SYS` at PMGR offset `0x470`.
    Five active power domains and a passing projection do not prove this.
 3. Trace the firmware-ready checks back to their writers. Require evidence of
    the corresponding Linux state, or evidence that the block is accessible
    without firmware. Absence of a firmware call inside Read is insufficient.
-4. Confirm width and order of config readback at `0x190c000` from the actual
-   instructions. Apple reads two 32-bit words after programming config; the
-   driver uses `readq()` for both config and descriptors. Verify whether an
+4. Apple's H13 Start and Stop each issue a single 64-bit readback after
+   programming config. The driver uses `readq()`. Verify whether an
    independent read **before** programming is supported. Verify the ten
    descriptor reads separately.
 
@@ -45,10 +45,11 @@ derived from the engine resource. Host tests cover config-first ordering,
 config failure with no descriptor reads, mask 0, mask `0x100` (two DMA-read
 reads), full masks and not-ready doing no reads.
 
-Still open: `ane_perf_pair_show`'s PM/lock path is kernel code, not exercised
-by host tests; D01-D06 (gate, snapshot, mapping, PM error, wedged, removed)
-live in `ane_perf_ready` and need inspection or a kernel-side test. Config
-read width (Apple reads two 32-bit words) remains unverified until gate 1.
+Inspection of `ane_tm.c:394–418`: gate and snapshot checks precede PM get;
+a failed get returns immediately. Under `engine_lock`, the pair helper
+rechecks readiness including mapping, removed, wedged and active PM. Both
+success and failure release the lock and PM reference. Host tests do not
+exercise kernel PM or concurrent removal. Test those paths before a trial.
 
 | Fixture | Required result |
 |---|---|
@@ -68,7 +69,7 @@ keep software bounds at `0x1000`. Require the same checks on any fallback.
 Keep the normal compile-time gate at zero. Rebuild and identify a new trial
 only after review; the old hash is not an approval target.
 
-## 3. Rehearse capture and analysis without hardware — partial
+## 3. Rehearse capture and analysis without hardware
 
 Run from the repository root:
 
@@ -78,37 +79,28 @@ make -C "$HOME/ane_driver" test
 .venv/bin/python -m pytest -q oracle/
 ```
 
-**Open findings in [tm_calibrate.py](../silicon/tm_calibrate.py):**
+The [capture code](../silicon/tm_calibrate.py) keeps historical attribution
+and sweeps pinned to `T6_BUILD_ID`. They need only TM. For a reviewed trial:
 
-1. `analyze_attribution(..., expected_build_id=...)` accepted a synthetic
-   build ID of 40 `f` characters without a manifest. Move the override into
-   a private helper. Test that the historical public entry points always
-   enforce `T6_BUILD_ID` and only `analyze_trial()` accepts a reviewed ID.
-2. `capture_attribution()` verifies the full manifest **after** submissions.
-   Before any warmup, check the reviewed module artifact, loaded build ID,
-   kernel, runtime hashes, settings and planned work. Bind execution order
-   explicitly: the plan digest sorts cases. Verify `stats=1` and working
-   stats, `profile_submit=1`, `poll_sleep_us=1`, snapshot state and mask.
-   A mismatch must cause zero submissions. Recheck the actual run afterward.
-3. `join_perf_archive()` accepted all 16 synthetic tiles after replacing
-   `files.events` with unrelated text and recomputing archive hashes. It
-   copies the analysis hash into the counter stream. Require all four dumps,
-   compare the archived TM digest to the analysis, and bind both rings to
-   one capture record retained independently of the mutable archive. Test
-   swapped dumps with reused IDs. Preserve TM-only capture for historical
-   drivers: the current capture unconditionally opens `PERF_RING`.
-4. Both rings must start empty and reads do not clear them. A recorded smoke
-   job prevents a subsequent fresh capture even with spare capacity. Plan
-   separate approved sessions or validate bounded extraction. Allow at most
-   23 measured jobs (256 TM records at 11 per job; 64 perf slots). Reject
-   loss, stale records and unmatched tiles. No automatic module reloads.
+1. Freeze `trial_manifest()` v2 using the reviewed settings, schedule and
+   ordered plans before measurement. Under the exclusive lock pass that
+   manifest, `module_path`, `module_sha256` and a fresh `receipt_path` to
+   `capture_attribution()`. The module is an uncompressed ELF. Its build ID
+   must match the loaded module. Plan inspection uses prepare/free before
+   warmup. `test_capture_preflight` exercises successful capture and verifies
+   zero submissions on mismatches with a simulated runtime.
+2. Both rings retain earlier jobs. An intact matched smoke prefix is allowed;
+   capacity includes it (256 TM records at 11 per job, 64 perf slots).
+   `test_trial_smoke_prefix` checks extraction, capacity, changed prefixes
+   and scoring against the original timing bounds. Keep all four raw dumps.
+3. Store the receipt separately from the archive. Pass the original digest
+   to `analyze_trial_archive()` along with the reviewed manifest, module
+   hash and matrix. Never regenerate it from an archive under review.
+   `test_perf_archive_join` rejects mixed traces and rehashed mutations.
+   Anyone able to replace both files can replace this evidence.
 
-Existing synthetic tests cover manifest mutations, joins, config-only dumps
-and whole/split arithmetic. The 64-byte unit in the fixtures is hypothetical.
-
-**Pass:** a synthetic archive goes through the intended trial entry point,
-including the manifest, raw dumps, plan, join and scoring. A green parser suite
-alone does not satisfy this gate.
+These tests exercise the offline path through timing scoring. Counter units
+and physical attribution remain unverified.
 
 ## 4. Approved read-only calibration — pending gates 1–3
 

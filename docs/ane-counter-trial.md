@@ -27,11 +27,11 @@ All must be true before loading a trial module:
       mapping for them.
 - [ ] Firmware readiness is established or shown unnecessary. macOS loads ANE
       firmware through `RTBuddyService`; Linux has no equivalent handshake.
-- [ ] Verify config access width against Apple's two-word readback and the
-      kernel-side readiness/PM path around the pair dump.
+- [ ] Establish standalone pre-Start config access and verify the kernel-side
+      readiness/PM path around the pair dump.
 - [ ] The collector commit and gate flip are reviewed together.
-- [ ] Close the [capture review findings](t6-verification.md#3-rehearse-capture-and-analysis-without-hardware--partial)
-      and replay a complete synthetic trial through scoring.
+- [ ] Freeze a v2 manifest for the exact build and ordered plans. Reserve
+      independent storage for the capture receipt.
 - [ ] The baseline module, matching kernel and rollback image are verified.
 
 If any box is unchecked, stop: a trial would produce untrustworthy values or
@@ -129,9 +129,9 @@ warnings (sha256
 not been loaded. **Do not load this build:** it predates `d001333`, which
 moved readiness ahead of every read and the config read into the checked pair
 path. Rebuild from the current driver before any trial. The current `readq()`
-matches Apple's descriptor reads;
-[config readback](freeane-driver-scope.md#counter-access-review) still needs
-separate verification because Apple uses two 32-bit words. A runtime-PM
+matches Apple's descriptor reads and the width of its post-write
+[config readback](freeane-driver-scope.md#counter-access-review).
+Standalone pre-Start access remains unverified. A runtime-PM
 reference alone cannot establish clock readiness.
 
 ## Frozen predictions

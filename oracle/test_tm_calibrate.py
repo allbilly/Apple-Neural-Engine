@@ -423,7 +423,7 @@ def tile_dump(result):
                     status=0, values={name: d + 1
                                       for d, name in enumerate(PERF_NAMES)})
                for i, tile in enumerate(result['tiles'])]
-    return perf_dump(samples, len(samples), len(samples), 0)
+    return perf_dump(samples, 64, len(samples), 0)
 
 
 def test_perf_dump_round_trip():
@@ -578,7 +578,7 @@ def test_perf_dump_rejects():
         attribution_archive(), tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA))
     good = tile_dump(result)
     bad = [good.splitlines()[0] + '\n',  # no samples
-           good.replace('capacity=16 head=16', 'capacity=16 head=17'),
+           good.replace('head=16', 'head=17'),
            good.replace('lost=0', 'lost=1'),
            good.replace('mask 0x3ff', 'mask 0x400', 1),
            good.replace('status 0 paired', 'status 0x10 paired', 1),
@@ -606,26 +606,37 @@ def test_perf_archive_join():
                             perf_after=tile_dump(result))
     archive['sha256'] = {name: sha256(text.encode()).hexdigest()
                          for name, text in archive['files'].items()}
-    joined = tm.join_perf_archive(result, archive)
+    receipt = tm._digest(archive)
+    joined = tm.join_perf_archive(result, archive, receipt)
     assert len(joined) == len(result['tiles'])
     assert all(t['telemetry']['paired'] for t in joined)
-    # A nonempty pre-run ring cannot be distinguished from this run's samples.
+    for name, value, error in [
+            ('events', 'unrelated TM text\n', 'wrong TM trace'),
+            ('perf_after', tile_dump(result).replace('status 0 paired',
+                                                     'status 0x8 paired', 1),
+             'capture receipt')]:
+        mixed = deepcopy(archive)
+        mixed['files'][name] = value
+        mixed['sha256'][name] = sha256(value.encode()).hexdigest()
+        with pytest.raises(ValueError, match=error):
+            tm.join_perf_archive(result, mixed, receipt)
     stale = json.loads(json.dumps(archive))
     stale['files']['perf_before'] = tile_dump(result)
     stale['sha256']['perf_before'] = sha256(
         stale['files']['perf_before'].encode()).hexdigest()
-    with pytest.raises(ValueError, match='counter ring not empty'):
-        tm.join_perf_archive(result, stale)
+    with pytest.raises(ValueError, match='unmatched pre-run'):
+        tm.join_perf_archive(result, stale, tm._digest(stale))
     tampered = json.loads(json.dumps(archive))
     tampered['files']['perf_after'] = tile_dump(result).replace(
         'status 0 paired', 'status 0x8 paired', 1)
     with pytest.raises(ValueError, match='archive file digest'):
-        tm.join_perf_archive(result, tampered)
+        tm.join_perf_archive(result, tampered, receipt)
 
 
 def test_trial_manifest():
     capture, _, _ = tm.verify_archive(
         attribution_archive(), tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
+    capture.update(stats=True, perf_mask=1023, perf_snapshot=True)
     module = 'a' * 64
     manifest = tm.trial_manifest(capture, module)
     assert manifest['schema'] == tm.TRIAL_MANIFEST_SCHEMA
@@ -635,7 +646,9 @@ def test_trial_manifest():
                        ('kernel', 'other'), ('profile_submit', 'disabled'),
                        ('poll_sleep_us', 0), ('libraries', {}),
                        ('shapes', [[1, 1]]), ('repeats', 3), ('warmups', 0),
-                       ('input_modes', []), ('plan_sha256', 'c' * 64)]:
+                       ('input_modes', []), ('plan_sha256', 'c' * 64),
+                       ('stats', 1), ('perf_mask', 256), ('perf_snapshot', False),
+                       ('schedule', capture['shapes'])]:
         with pytest.raises(ValueError):
             tm.verify_trial_manifest(manifest | {key: value}, capture, module)
     with pytest.raises(ValueError):
@@ -650,6 +663,7 @@ def test_trial_analysis_entry_point():
     archive = attribution_archive()
     capture, before, events = tm.verify_archive(
         archive, tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
+    capture.update(stats=True, perf_mask=1023, perf_snapshot=True)
     module = 'a' * 64
     manifest = tm.trial_manifest(capture, module)
     result = tm.analyze_trial(capture, before, events, manifest, module)
@@ -669,7 +683,143 @@ def test_trial_analysis_entry_point():
     other = dict(capture, driver_build_id='f' * 40)
     with pytest.raises(ValueError, match='capture identity'):
         tm.analyze_attribution(other, before, events)
+    with pytest.raises(ValueError, match='capture identity'):
+        tm.analyze_sweep(other, before, events)
+    with pytest.raises(TypeError):
+        tm.analyze_attribution(other, before, events, expected_build_id='f' * 40)
     tm.analyze_trial(other, before, events, tm.trial_manifest(other, module), module)
+
+
+def test_trial_smoke_prefix():
+    original = attribution_archive()
+    capture, _, events = tm.verify_archive(
+        original, tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
+    capture.update(stats=True, perf_mask=1023, perf_snapshot=True)
+    module = 'a' * 64
+    manifest = tm.trial_manifest(capture, module)
+    smoke = Ring()
+    smoke.add_job(BASE_NS - 200_000)
+    before = ring_text(smoke.records)
+    for line in events.splitlines()[2:]:
+        _, job, ns, nid, tasks, kind, *fields = line.split()
+        smoke.records.append((int(job)+1, int(ns), int(nid), int(tasks), kind,
+                              *map(int, fields)))
+    events = ring_text(smoke.records)
+    tiles = [dict(ring=dict(id=j['id']), finish_ns=j['f_ns'])
+             for j in tm.parse_records(events)]
+    files = dict(before=before, events=events, perf_before=tile_dump(dict(tiles=tiles[:1])),
+                 perf_after=tile_dump(dict(tiles=tiles)))
+    archive = tm.make_archive(tm.ATTRIBUTION_ARCHIVE_SCHEMA, capture, files)
+    result = tm.analyze_trial_archive(archive, manifest, module, tm._digest(archive))
+    assert result['tiles'][0]['ring']['id'] == 2
+    assert len(result['tiles']) == len(tiles) - 1
+    assert result['predictions'] and not any(p['within_range'] for p in result['predictions'])
+    with pytest.raises(ValueError, match='remaining TM capacity'):
+        tm._check_prefix(before, files['perf_before'], tm.MAX_RECORDED_JOBS)
+    for key, changed, error in [
+            ('before', before.replace('999801000', '999801001'), 'TM prefix changed'),
+            ('perf_after', files['perf_after'].replace('status 0 ', 'status 8 ', 1),
+             'counter prefix changed')]:
+        bad = tm.make_archive(tm.ATTRIBUTION_ARCHIVE_SCHEMA, capture, files | {key: changed})
+        with pytest.raises(ValueError, match=error):
+            tm.analyze_trial_archive(bad, manifest, module, tm._digest(bad))
+
+
+@pytest.mark.parametrize('fault', ['plan', 'order', 'mask', 'stats', 'snapshot',
+                                   'artifact', 'build', 'busy', 'kernel', 'historical', None])
+def test_capture_preflight(monkeypatch, tmp_path, fault):
+    original = attribution_archive()
+    capture, before, events = tm.verify_archive(
+        original, tm.ATTRIBUTION_ARCHIVE_SCHEMA, tm.ATTRIBUTION_SCHEMA)
+    result = tm.analyze_attribution(capture, before, events)
+    capture.update(stats=True, perf_snapshot=True, perf_mask=1023)
+    module = tmp_path / 'ane.ko'
+    module.write_bytes(b'trial')
+    digest = tm.file_sha256(module)
+    manifest = tm.trial_manifest(capture, digest)
+    receipt = tmp_path / 'receipt'
+    calls = []
+
+    class Runtime:
+        def __init__(self, label, *args):
+            self.label = label
+
+        def describe(self):
+            return capture['libraries'][self.label]
+
+        def open(self):
+            pass
+
+        def close(self):
+            pass
+
+        def prepare(self, n, k, weights):
+            return plan_for(self.label, n, k)
+
+        def plan_info(self, plan, n, k):
+            return plan
+
+        def free_plan(self, plan):
+            pass
+
+    def run(*args):
+        case = capture['cases'][len(calls) // 2]
+        calls.append(case)
+        return case['call']
+
+    class Reads:
+        def __init__(self, *values):
+            self.values = iter(values)
+
+        def read_text(self):
+            return next(self.values)
+
+    monkeypatch.setattr(tm, 'Runtime', Runtime)
+    monkeypatch.setattr(tm, 'PARAMS', tmp_path)
+    monkeypatch.setattr(tm, 'RING', Reads(before, events))
+    monkeypatch.setattr(tm, 'PERF_RING', Reads(*([] if fault == 'historical' else
+                                              [perf_dump([], 64, 0, 0), tile_dump(result)])))
+    stats = capture['stats_before'].replace('in_flight 0', 'in_flight 1') if fault == 'busy' else capture['stats_before']
+    monkeypatch.setattr(tm, 'STATS', Reads(stats, capture['stats_after']))
+    monkeypatch.setattr(tm, 'host_state', lambda _: dict(
+        module_build_id=tm.T6_BUILD_ID, profile_submit='enabled', poll_sleep_us=1,
+        profile_events_parameter=True, ane_stats_attribute=True))
+    monkeypatch.setattr(tm.platform, 'release', lambda: 'test-kernel')
+    monkeypatch.setattr(tm, 'call_runtime', run)
+    monkeypatch.setattr(tm, 'vectors', lambda n, k: (None, None, np.zeros(1)))
+    hashes = {tm.REPO / path: h for path, h in tm.RUNTIME_LIBRARIES.values()}
+    hashes[module] = digest
+    monkeypatch.setattr(tm, 'file_sha256', hashes.__getitem__)
+    monkeypatch.setattr(tm.subprocess, 'check_output', lambda *args, **kw:
+                        'Build ID: ' + ('f'*40 if fault == 'build' else tm.T6_BUILD_ID))
+    for key, value in dict(profile_events=1, stats=int(fault != 'stats'),
+                           perf_snapshot=int(fault != 'snapshot'),
+                           perf_mask=256 if fault == 'mask' else 1023).items():
+        (tmp_path / key).write_text(str(value))
+    if fault == 'historical':
+        assert set(tm.capture_attribution()['files']) == {'before', 'events'}
+        return
+    if fault == 'artifact':
+        hashes[module] = 'b' * 64
+    if fault == 'plan':
+        manifest['plan_sha256'] = 'a' * 64
+    if fault == 'order':
+        capture['cases'].reverse()
+        manifest = tm.trial_manifest(capture, digest)
+    if fault == 'kernel':
+        manifest['kernel'] = 'wrong'
+    options = dict(trial_manifest=manifest, module_path=module,
+                   module_sha256=digest, receipt_path=receipt)
+    if fault:
+        with pytest.raises(ValueError):
+            tm.capture_attribution(**options)
+        assert not calls and not receipt.exists()
+    else:
+        archive = tm.capture_attribution(**options)
+        assert len(calls) == 2 * len(capture['cases'])
+        assert tm.analyze_trial_archive(archive, manifest, digest,
+                                        receipt.read_text().strip())['jobs'] == 16
+    assert tm.bool_parameter(tmp_path / 'profile_events') == 1
 
 
 def test_physical_final_phase_cost_per_mib_cliffs_at_64():

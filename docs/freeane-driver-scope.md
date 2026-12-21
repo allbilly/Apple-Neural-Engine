@@ -346,8 +346,15 @@ device object; the hardware access is `MMIO_base + offset`, where
 
 On the base-M1 branch (`aneType 0x20`), `StartPerformanceCounters` writes only
 the sole `ANEH13_PerfCtrConfig` entry: `0x190c000 ← 0x00000fff00000fff`
-(64-bit, read back as two 32-bit words); `StopPerformanceCounters` writes
-`0x190c000 ← 0x0000000000000fff`. The per-instance programming at
+(64-bit); `StopPerformanceCounters` writes `0x190c000 ← 0x0000000000000fff`.
+Both use **one 64-bit readback**. In the 25G83 `__DATA` entry at
+`0xc5c7d48`, byte 25 is zero. Start (`0x92baa10–14`) and Stop
+(`0x92bb2b4–b8`) therefore branch to `0x92baa80` and `0x92bb324`.
+Both pass `w3=1` to `0x92bbe9c`. The helper stores `x2` at `0x92bbea8`,
+falls through `cbz w3` and reads `xzr` at `0x92bbeb4`. The two `wzr`
+loads at `0x92bbec4–c8` require `w3=0`. This corrects the earlier width
+interpretation. Neither site demonstrates a standalone pre-Start read.
+The per-instance programming at
 `0x1c09000 + 0x300 × i + 0x54 … 0x78` belongs to the `[+0x372c] & 1` path,
 which the M1 branch does not select: `[+0x372c]` is 2 there. The 8-byte
 constant at `+0x3718` packs the config-entry count (low word, 1) and the
@@ -468,6 +475,21 @@ aperture `0x26a000000`–`0x26c000000` plus the PMGR window
 counter block. The same node names clock IDs `0x140`–`0x142`, clock gate
 `0x12e` and power gate `0x12e`.
 
+The separate j313 and j274 ADT payloads (SHA-256
+`034062451d346f4347b494fa88cc215bbd0b8f2a806152b4517c923814d68908` and
+`58e42e096f72c30083bd4c8d0a401cd3e068e9e88b51b63d09153d0344c17a42`)
+agree under `python -m silicon.adt_ane PAYLOAD --t8103-pmgr`. Using the
+[m1n1 PMGR layouts](https://github.com/AsahiLinux/m1n1/blob/main/proxyclient/m1n1/adt.py),
+device `0x12e` (`ANE-SYS-V`) has parent `0x68` (`ANE_SYS`), group 12,
+index 14: PMGR region 0 + `0x400 + 14 × 8` = `0x23b700470`. The live
+Linux device tree links `ane_set1…5` through `ane_base`, `ane_sys_cpu`
+and `ane_sys` at offset `0x470`. This identifies a power dependency.
+
+In `pmgr.clocks`, treating `clock-ids` as `(perf_block << 8) | perf_idx`
+matches PLL1, PLL2 and PLL3 (clock IDs 11–13). These are candidates:
+the encoding and the counter block's source still need confirmation.
+Using the same numbers as `pmgr.devices` IDs would select unrelated devices.
+
 The Linux comparison is decisive for now:
 
 - **Not mapped.** The Asahi driver's `engine` mapping is `0x24000` bytes
@@ -479,8 +501,8 @@ The Linux comparison is decisive for now:
   the PMGR power-state registers at `0xc000`–`0xc038`, the same registers
   Linux's genpd provider manages, so the five power domains have a
   register-level Linux equivalent. The macOS node's clock IDs `0x140`–`0x142`
-  and clock gate `0x12e` have no Linux clock driver, and the node declares no
-  clocks; no verified gate-ID-to-register mapping exists.
+  still have no verified Linux clock control sequence. The Linux node declares
+  no clocks. The parent power controller alone cannot certify PLL readiness.
 - **No firmware handshake.** macOS loads ANE firmware through
   `RTBuddyService::loadFirmware`. The Linux driver has no RTBuddy service,
   loads no ANE firmware and has no ready protocol, so Apple's cached
