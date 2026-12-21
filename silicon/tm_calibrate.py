@@ -33,11 +33,12 @@ CALIBRATION_SCHEMA = 'freeane-m1-tm-calibration-capture-v1'
 ATTRIBUTION_SCHEMA = 'freeane-m1-tm-attribution-capture-v1'
 CALIBRATION_ARCHIVE_SCHEMA = 'freeane-m1-tm-calibration-archive-v1'
 ATTRIBUTION_ARCHIVE_SCHEMA = 'freeane-m1-tm-attribution-archive-v1'
+BATCH_E_ANALYSIS_SCHEMA = 'freeane-m1-tm-batch-e-analysis-v1'
 # Analyses whose tiles carry the ring identity and B..F bounds join_telemetry
 # needs. The sweep schema is a validated attribution result plus summaries.
 JOINABLE_ANALYSIS_SCHEMAS = ('freeane-m1-tm-attribution-analysis-v1',
                              'freeane-m1-tm-sweep-analysis-v1',
-                             'freeane-m1-tm-trial-analysis-v1')
+                             'freeane-m1-tm-trial-analysis-v1', BATCH_E_ANALYSIS_SCHEMA)
 TRIAL_MANIFEST_SCHEMA = 'freeane-m1-t6-trial-manifest-v2'
 TRIAL_ANALYSIS_SCHEMA = 'freeane-m1-tm-trial-analysis-v1'
 RING = Path('/sys/kernel/debug/ane_tm_26bc04000.ane')
@@ -1439,6 +1440,13 @@ def join_perf_archive(analysis, archive, receipt_sha256):
     require(_digest(capture) == analysis['capture_sha256'], 'wrong capture')
     require(_digest(archive) == receipt_sha256, 'capture receipt')
     trial = analysis['schema'] == TRIAL_ANALYSIS_SCHEMA
+    return _join_raw_rings(analysis, archive, trial)
+
+
+def _join_raw_rings(analysis, archive, trial):
+    """Shared suffix and mask checks after archive and receipt verification."""
+    files = archive['files']
+    before, events = files['before'], files['events']
     jobs = _new_jobs(before, events, trial)
     require(len(jobs) == analysis['jobs'], 'TM job count')
     prior = _check_prefix(before, files['perf_before'], len(jobs))
@@ -1449,22 +1457,17 @@ def join_perf_archive(analysis, archive, receipt_sha256):
     require(stream['capacity'] == MAX_PERF_SAMPLES, 'counter capacity')
     stream['samples'] = stream['samples'][prior:]
     if trial:
-        mask = capture['perf_mask']
+        mask = archive['capture']['perf_mask']
         names = {name for i, name in enumerate(PERF_NAMES) if mask >> i & 1}
         require(all(s['raw'].keys() == names for s in stream['samples']),
                 'trial counter mask')
     return join_telemetry(analysis, stream)
 
 
-def trial_manifest(capture, module_sha256):
-    """Build the exact identity a reviewed T6 trial capture must match."""
+def _manifest_settings(capture, module_sha256):
     require(isinstance(module_sha256, str) and len(module_sha256) == 64 and
             all(c in '0123456789abcdef' for c in module_sha256),
             'trial module hash')
-    plans = [dict(n=case['n'], k=case['k'], runtime=case['runtime'],
-                  iteration=case['iteration'],
-                  input=case.get('input', 'default'), plan=case['plan'])
-             for case in capture['cases']]
     require(capture.get('stats') is True and capture.get('perf_snapshot') is True and
             type(capture.get('perf_mask')) is int and
             0 < capture['perf_mask'] < 1 << len(PERF_NAMES) and
@@ -1473,20 +1476,31 @@ def trial_manifest(capture, module_sha256):
             re.fullmatch('[0-9a-f]{40}', capture['driver_build_id'] or ''),
             'trial settings')
     return dict(
-        schema=TRIAL_MANIFEST_SCHEMA,
         driver_build_id=capture['driver_build_id'],
         module_sha256=module_sha256,
         kernel=capture['kernel'],
         stats=capture['stats'], perf_snapshot=capture['perf_snapshot'],
         perf_mask=capture['perf_mask'],
-        schedule=([list(shape) for shape in capture['schedule']]
-                  if 'schedule' in capture else None),
         profile_submit=capture['profile_submit'],
         poll_sleep_us=capture['poll_sleep_us'],
         libraries={label: info['library_sha256']
                    for label, info in capture['libraries'].items()},
-        shapes=[list(shape) for shape in capture['shapes']], repeats=capture['repeats'],
         warmups=capture['warmups'],
+    )
+
+
+def trial_manifest(capture, module_sha256):
+    """Build the exact identity a reviewed T6 trial capture must match."""
+    plans = [dict(n=case['n'], k=case['k'], runtime=case['runtime'],
+                  iteration=case['iteration'],
+                  input=case.get('input', 'default'), plan=case['plan'])
+             for case in capture['cases']]
+    return dict(
+        _manifest_settings(capture, module_sha256),
+        schema=TRIAL_MANIFEST_SCHEMA,
+        schedule=([list(shape) for shape in capture['schedule']]
+                  if 'schedule' in capture else None),
+        shapes=[list(shape) for shape in capture['shapes']], repeats=capture['repeats'],
         input_modes=list(capture.get('input_modes', ['default'])),
         plan_sha256=_digest(plans),
     )

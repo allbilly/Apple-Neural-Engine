@@ -597,6 +597,70 @@ def test_perf_dump_rejects():
             tm.parse_perf_dump(dump)
 
 
+@pytest.mark.parametrize('family', ['discovery', 'holdout'])
+def test_batch_e_offline_join(family):
+    from silicon import t6_batch_e as batch
+
+    plans = {key: plan_for(c['runtime'], c['n'], c['k'])
+             for key, c in batch.controls.plan()['cases'].items()}
+    specs = batch.calls(family, plans)
+    assert len(specs) == 18
+    capture = dict(schema=batch.CAPTURE, family=family, kernel='synthetic', device='apple,t8103',
+                   stats=True, perf_snapshot=True, perf_mask=0x100, driver_build_id='a'*40,
+                   profile_submit='enabled', poll_sleep_us=1, warmups=1,
+                   libraries={r: dict(library_sha256=tm.RUNTIME_LIBRARIES[r][1])
+                              for r in tm.ATTRIBUTION_RUNTIMES},
+                   cases=[dict(spec=s) for s in specs])
+    module = 'b'*64
+    reviewed = batch.manifest(capture, module)
+    files = dict(before=empty_ring(), perf_before=perf_dump([], 64, 0, 0))
+    assert batch.preflight(capture, reviewed, module, **files) == 22
+    ring, samples = Ring(), []
+    for entry in capture['cases']:
+        spec = entry['spec']
+        count = len(spec['submissions'])
+        start = ring.ns
+        for _ in range(count):
+            ring.add_job(ring.ns)
+            samples.append(dict(seq=len(samples), id=ring.id, ns=ring.ns + 80_000,
+                                mask=0x100, status=8, values={PERF_NAMES[8]: ring.id*10}))
+            ring.ns += 100_000
+        entry.update(warmup_submissions=count, output_verified=True,
+                     output_sha256=spec['fixture']['output'],
+                     call=dict(host_start_ns=start, host_end_ns=ring.ns, submissions=count,
+                               run_ns=ring.ns-start, profile=[profile_record() for _ in range(count)]))
+        ring.ns += 200_000
+    capture.update(stats_before=stats_text(0, 0), stats_after=stats_text(44, 44000))
+    files.update(events=ring_text(ring.records), perf_after=perf_dump(samples, 64, 22, 0))
+    archive = tm.make_archive(batch.ARCHIVE, capture, files)
+    receipt = tm._digest(archive)
+    result = batch.analyze(archive, reviewed, module, receipt)
+    assert not result['calibrated'] and result['jobs'] == 22
+    for t in result['tiles']:
+        assert t['telemetry']['raw'][PERF_NAMES[8]] == t['job_id']*10
+        assert t['telemetry']['unverified']
+    split, rows = [[t['identity'] for t in result['tiles'] if t['identity']['case'] == key]
+                   for key in ('S', 'C')]
+    assert [(s['runtime'], s['col'], s['width']) for s in split] == [
+        ('capped', 0, 8192), ('capped', 8192, 1024)]*2
+    assert [(s['runtime'], s['row'], s['rows'], s['tile']) for s in rows] == [
+        ('matched-uncapped', 0, 32, 0), ('matched-uncapped', 32, 4, 0)]*2
+    for index in (4, 6):
+        wrong = deepcopy(archive)
+        wrong['capture']['cases'][index]['spec']['submissions'].reverse()
+        with pytest.raises(ValueError, match='schedule'):
+            batch.analyze(wrong, reviewed, module, tm._digest(wrong))
+    with pytest.raises(ValueError, match='manifest'):
+        batch.analyze(archive, reviewed, 'c'*64, receipt)
+    samples[5]['id'], samples[7]['id'] = samples[7]['id'], samples[5]['id']
+    files['perf_after'] = perf_dump(samples, 64, 22, 0)
+    mixed = tm.make_archive(batch.ARCHIVE, capture, files)
+    with pytest.raises(ValueError, match='receipt'):
+        batch.analyze(mixed, reviewed, module, receipt)
+    with pytest.raises(ValueError, match='outside submission|sample id'):
+        batch.analyze(mixed, reviewed, module, tm._digest(mixed))
+
+
 def test_perf_archive_join():
     archive = attribution_archive()
     capture, before, events = tm.verify_archive(

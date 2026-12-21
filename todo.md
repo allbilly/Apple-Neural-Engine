@@ -11,9 +11,9 @@ Follow the [verification gates](docs/t6-verification.md). Keep
   returned Stop-like `0xfff`. Do not repeat it. [Trace Apple's accesses](mac-run.md#observe-apples-h13-accesses-with-m1n1)
   to identify clock, firmware and Start/Stop requirements. Verify Linux
   equivalents, PM failure paths and restoration before proposing any write.
-- [ ] **Connect Batch E to capture.** Bind the [frozen v1 controls](docs/t6-verification.md#5-attribute-the-slowdown--pending-calibration)
-  to per-case runtimes, row batches and calibrated tile intervals. Exclude
-  the two-batch 36-row case from matched execution.
+- [ ] **Connect live Batch E capture** to the [offline preflight and raw join](docs/t6-verification.md#5-attribute-the-slowdown--pending-calibration)
+  after access review. Convert joined intervals using independently verified
+  calibration before scoring. Keep C excluded from matched execution.
 - [ ] **[Review a new trial](docs/ane-counter-trial.md).** Verify the exact
   access sequence, kernel, hashes and rollback. Obtain separate approval
   before loading or accessing any additional registers.

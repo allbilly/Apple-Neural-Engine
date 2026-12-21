@@ -161,8 +161,24 @@ tolerance, H and W above it, and recovery within tolerance for S, S−B−T
 and both corresponding split tiles. Score each round separately. A miss
 stays a miss; this diagnostic cannot override the earlier predictions.
 Both proposed limits are prospective experiment choices. They have no
-physical validation yet. The current TM capture matrix cannot schedule
-case-specific runtime selection and row batches; do not run it as Batch E.
+physical validation yet. The standard Cartesian TM runner remains unsuitable
+for live Batch E. The [offline adapter](../silicon/t6_batch_e.py) uses
+separate capture, manifest and archive schemas:
+
+1. `calls(family, plans)` accepts `plan_info` snapshots keyed by case and
+   produces 18 ordered call specs. Store each as `{'spec': spec}` in
+   `capture['cases']`. S uses two tiles; C repeats tile zero for rows 0–31
+   and 32–35. These identities come from the reviewed schedule, not TM fields.
+2. `manifest(capture, module_sha256)` builds a review candidate. Supply an
+   independently reviewed copy to `preflight()` with both starting dumps.
+   It checks the frozen fixtures, runtime hashes, plans and room for 22 jobs.
+3. `analyze(archive, reviewed, module_sha256, receipt_sha256)` requires the
+   independent receipt, both raw rings, per-call output hashes, profiles and
+   44 jobs in the stats delta including warmups. It returns raw paired samples
+   with `calibrated=False`. Never substitute `delta` for corrected bytes.
+
+Offline example: `python3 -m pytest -q oracle/test_tm_calibrate.py -k batch_e`.
+
 Add `--schedule` to the fixture command to export the expected submission
 identities. `score_family()` checks those identities, increasing job IDs,
 whole-call output hashes and both rounds of corrected read bytes. It assumes
