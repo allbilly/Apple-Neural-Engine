@@ -480,12 +480,60 @@ def pair_dump(pairs, mask=None, status=0, config=None):
     return '\n'.join(lines) + '\n'
 
 
+@pytest.mark.parametrize('config', [0, 0xfff, 0x00000fff00000fff])
+def test_perf_config_only(config):
+    # Kernel %#x prints a bare zero. Parsing config never authorizes a read.
+    text = f'# mask=0 status=0x8\ncfg ANE_PERF_CONFIG {config:x}\n'
+    parsed = tm.parse_perf_pair(text)
+    assert parsed['config'] == config and parsed['unverified']
+    assert parsed['mask'] == 0 and parsed['counters'] == {}
+    with pytest.raises(ValueError, match='pair identity'):
+        tm.parse_perf_pair(text + 'a0 ANE_NE_NOMINAL_CYCLES 1\n')
+
+
+@pytest.mark.parametrize('extra_mib', [0, 16])
+def test_perf_weight_controls(extra_mib):
+    """Synthetic cumulative counts only. Check tile accounting, not Linux units."""
+    shapes = ((8192, 4096), (1024, 4096), (9216, 4096))
+    result = tm.analyze_attribution(*tm.verify_archive(
+        attribution_archive(shapes=shapes), tm.ATTRIBUTION_ARCHIVE_SCHEMA,
+        tm.ATTRIBUTION_SCHEMA), shapes=shapes)
+    assert result['jobs'] == 14 <= tm.MAX_RECORDED_JOBS
+    name = PERF_NAMES[8]
+    assert name == 'ANE_DMA_READ_BYTES'
+    samples = []
+    counter = 1 << 33
+    for i, row in enumerate(result['tiles']):
+        whole = row['runtime'] == 'matched-uncapped' and row['n'] == 9216
+        amount = row['padded_weight_bytes'] + (extra_mib << 20 if whole else 0)
+        end = counter + amount // 64
+        samples.append(dict(seq=i, id=row['ring']['id'], ns=row['finish_ns'],
+                            mask=0x100, status=8, start={name: counter},
+                            values={name: end}))
+        counter = end + 17  # Between-job increments must stay out of each tile.
+    dump = perf_dump(samples, 64, len(samples), 0)
+    joined = tm.join_telemetry(result, tm.parse_perf_dump(dump, result['events_sha256']))
+    assert all(t['telemetry']['unverified'] for t in joined)
+    for iteration in range(2):
+        def counts(runtime, n):
+            return [(t['col'], t['telemetry']['delta'][name] * 64)
+                    for t in joined if (t['iteration'], t['runtime'], t['n']) ==
+                    (iteration, runtime, n)]
+
+        base, = counts('matched-uncapped', 8192)
+        tail, = counts('matched-uncapped', 1024)
+        whole, = counts('matched-uncapped', 9216)
+        split = counts('capped', 9216)
+        assert split == [base, (8192, tail[1])] == [(0, 64 << 20), (8192, 8 << 20)]
+        assert whole[1] - sum(value for _, value in split) == extra_mib << 20
+
+
 def test_perf_pair_verdicts():
     parsed = tm.parse_perf_pair(pair_dump({0: (5, 5), 1: (7, 0)},
-                                         config=0xfff0000fff))
+                                         config=0x00000fff00000fff))
     assert parsed['counters'][PERF_NAMES[0]]['verdict'] == 'persistent'
     assert parsed['counters'][PERF_NAMES[1]]['verdict'] == 'clears'
-    assert parsed['config'] == 0xfff0000fff
+    assert parsed['config'] == 0x00000fff00000fff
     assert not parsed['unverified'] and not parsed['read_error']
     parsed = tm.parse_perf_pair(pair_dump({0: (0, 0)}))
     assert parsed['counters'][PERF_NAMES[0]]['verdict'] == 'inconclusive'

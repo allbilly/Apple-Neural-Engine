@@ -11,6 +11,9 @@ or enabled.
 
 ## Preconditions
 
+See the [verification steps and test cases](t6-verification.md) for the
+required evidence. The previous trial binary fails the driver review.
+
 All must be true before loading a trial module:
 
 - [ ] A reviewed Linux mapping covers the counter page. The T8103 macOS tree
@@ -26,6 +29,7 @@ All must be true before loading a trial module:
 - [ ] Check device readiness before the config read and test that failed
       readiness prevents all MMIO. Verify config access width and ordering.
 - [ ] The collector commit and gate flip are reviewed together.
+- [ ] A synthetic trial archive passes the capture, join and rejection tests.
 - [ ] The baseline module, matching kernel and rollback image are verified.
 
 If any box is unchecked, stop: a trial would produce untrustworthy values or
@@ -224,7 +228,7 @@ Record in the trial log, filled at build time:
 - Trial source commit and `sha256sum ane.ko`
 - Baseline module path, build ID and `sha256sum`
 - Overlay source and `sha256sum` of the compiled DTBO
-- Module parameters: `profile_submit`, `profile_events`, `perf_snapshot`,
+- Module parameters: `stats`, `profile_submit`, `profile_events`, `perf_snapshot`,
   `perf_mask`, `poll_sleep_us`
 
 ## Load and capture
@@ -233,8 +237,8 @@ Record in the trial log, filled at build time:
    `~/ane.lock`.
 2. Record the baseline: loaded build ID, parameters, power state, dmesg tail.
 3. Confirm the reviewed overlay's `perf` resource or the reviewed fallback.
-   Load the approved replacement with `profile_submit=1 profile_events=1
-   perf_snapshot=0 perf_mask=0`. Keep clients stopped.
+   Load the approved replacement with `stats=1 profile_submit=1 profile_events=1
+   poll_sleep_us=1 perf_snapshot=0 perf_mask=0`. Keep clients stopped.
 4. Confirm that dmesg shows `perf counter window: [mem 0x26b90c000-0x26b90cfff]`
    (or the trial ioremap message with that address). Any other range means
    the mapping is wrong: unload without reading counters.

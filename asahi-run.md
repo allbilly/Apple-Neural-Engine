@@ -134,10 +134,12 @@ own reviewed identity checks and rollback path. Never bypass the hash checks.
 In [tm_calibrate.py](silicon/tm_calibrate.py), `join_telemetry` takes the
 validated `analyze_attribution` result and a stream with `events_sha256`
 (exact TM text), `lost` and `samples`. `parse_perf_dump` parses the driver's
-`ane_perf` debugfs text, enforces the descriptor order and name table and
-unsigned 64-bit values, rejects unpaired or failed reads, and computes a delta
-only for non-decreasing paired samples. Pass `events_sha256` to bind the dump
-to the exact TM text. Each sample needs the ring job `id`,
+`ane_perf` debugfs text, checks descriptor identities and unsigned 64-bit
+values, and preserves unpaired samples and read errors for diagnosis.
+The join rejects those records. Treat arithmetic deltas as provisional until
+calibration. `events_sha256` is supplied by the caller; preserve both raw
+dumps together as described in the [verification plan](docs/t6-verification.md).
+Each sample needs the ring job `id`,
 host `ns` between B and F, `reset` and `overflow` flags and a `raw` counter
 dictionary. The synthetic tests cover split tiles and invalid joins. This
 checks sample identity only. A physical collector must establish counter
