@@ -12,10 +12,6 @@ from runtime performance and counter access, which are tracked in
   input/output bits with two destination fills. Matmul against ones is a
   useful control and cannot establish native `reduce_sum` behavior. See
   [width-64 sum traces](docs/freeane.md#independent-width-64-sum-traces).
-- [ ] **Verify fused M1 SiLU.** Batch C covers standalone SiLU and two
-  matmul → SiLU graphs. Establish fusion from the compiled descriptors
-  or capture a verified fused graph and compare against the standalone table.
-  See [activation probes](docs/freeane.md#exhaustive-fp16-activation-probes).
 
 ## Physical FPGA
 

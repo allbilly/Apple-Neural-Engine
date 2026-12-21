@@ -2859,8 +2859,18 @@ host FP16 multiplication on 16,170 inputs and from M2 standalone SiLU on
 Batch C subsequently captured standalone C64 and C512 SiLU and identity
 matmul followed by SiLU at K=1 and K=256. `make test-h13-activation`
 checks all 65,536 FP16 encodings per graph. The standalone table indexed
-by the matmul control predicts both chained outputs exactly. Both chains
-have two task descriptors; numerical agreement does not establish fusion.
+by the matmul control predicts both chained outputs exactly.
+
+Run `python3 -m silicon.h13_silu_review /path/to/artifact.zip` on the
+original ZIP from [run 50530535184](https://github.com/allbilly/Apple-Neural-Engine/actions/runs/50530535184)
+(artifact `17326957519`). The check binds the ZIP and HWX hashes to Batch C.
+Both controls and SiLU graphs have two tasks. The first task's decoded
+registers are unchanged. In the second, `0xc804` gains bit `0x20000` and
+only kernel DMA offsets and lengths otherwise change. Each weight bank
+now starts with the standalone C64 SiLU LUT (128 bytes), followed by the
+unchanged control weights: one 64-byte bank at K=1 or sixteen 8,192-byte
+banks at K=256. This establishes compiler fusion into the weight-bearing
+task for these graphs. It does not determine internal pipeline precision.
 
 ##### Additional H13 compiler probes
 
