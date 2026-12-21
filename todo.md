@@ -30,9 +30,10 @@ cannot establish Linux overlap or stall timing.
 - [x] **Collector:** the [driver](asahi-run.md#2-if-the-driver-needs-instrumentation)
   records start and end reads per TM submission, an idle read pair for reset
   semantics and an unverified status bit. Descriptor offsets are translated
-  into the mapped counter page (resource size checked at probe), the pair
-  holds a runtime-PM reference, the end snapshot precedes the F marker, and
-  the pair dump includes the read-only config register. The dump parser
+  into the mapped counter page (at probe the resource must be page-aligned,
+  large enough and outside the engine mapping), the pair holds a runtime-PM
+  reference, the end snapshot precedes the F marker, and the pair dump reads
+  the config register first, so `perf_mask=0` is config-only. The dump parser
   enforces the descriptor table, 64-bit range and paired/error rules. Host
   mock tests pass and it builds cleanly for 7.3.9. MMIO stays gated at
   compile time.
@@ -41,9 +42,10 @@ cannot establish Linux overlap or stall timing.
   abort rules before any counter data exists.
 - [ ] **Approve a specific trial.** The [review package](docs/ane-counter-trial.md)
   records the exact diff, overlay, load procedure and rollback plan. Verify the
-  matching kernel, module hashes, settings and rollback procedure. Obtain
-  explicit approval before loading. Loading the current gated build would
-  yield no counter samples.
+  matching kernel, module hashes, settings and rollback procedure, that dmesg
+  reports the counter block (`0x26b90c000`), and that the first access is
+  config-only (`perf_mask=0`). Obtain explicit approval before loading.
+  Loading the current gated build would yield no counter samples.
 - [ ] **Linux calibration:** [join physical samples to TM](asahi-run.md#3-join-and-calibrate),
   measure overhead and verify units, resets and scaling against controls.
 - [ ] **Batch E:** choose a [measurable hypothesis](docs/freeane-driver-scope.md#counter-measurement-matrix)

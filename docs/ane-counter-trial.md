@@ -112,9 +112,9 @@ build:
 
 Build with `KCFLAGS=-DANE_PERF_TRIAL_IOREMAP=0x26b90c000` and the gate
 flipped. The address is the ADT-decoded counter page, not a runtime
-parameter. A 7.3.8+ build from `2dd3891` plus this diff compiled without
+parameter. A 7.3.8+ build from `eb44896` plus this diff compiled without
 warnings (sha256
-`9b776e2fc0538c6993a888e1ff7150af6fc5758d84d92eae9b9edd669f9d4cac`) but has
+`fcf3a736b75d4202e56a8907e48f70631c71dce2b0ce5a58f03123c2c2ca7021`) but has
 not been loaded.
 
 ## Frozen predictions
@@ -128,13 +128,19 @@ Recorded before any counter data. A miss is reported, never widened.
   a miss and aborts.
   Two zeros are inconclusive. A second pair must repeat equal increments for
   a free-running counter before it is treated as cumulative.
-- **Config.** Apple's Start writes `0xfff0000fff` and Stop writes `0xfff`, so
-  an enabled block is expected to show nonzero low bits. If every counter
-  reads zero and the config has no enable bits, stop: the counters are not
-  running. If the config has enable bits but every counter is zero, suspect
-  clock or firmware gating and stop. A nonzero counter with zero config
-  refutes the config-gates-counting assumption and is reported, not
-  interpreted.
+- **Config.** Apple's Start writes `0x00000fff00000fff` and Stop writes
+  `0x0000000000000fff`: the low `0xfff` bits are set in both, so they are not
+  evidence of enablement. Only bits 32-43 differ and are the activation
+  candidates; their meaning is unverified. If every counter reads zero and
+  the high bits are clear, stop: the counters are not running. If the high
+  bits are set but every counter is zero, suspect clock or firmware gating
+  and stop. A nonzero counter with the high bits clear refutes the
+  config-gates-counting assumption and is reported, not interpreted.
+- **Clear-on-read counters.** If a counter clears on read, end-minus-start is
+  not a workload delta: each read consumes the value. Only paired interval
+  reads whose deltas are summed are interpretable, and an interval's first
+  read captures residual idle value. Persistent and free-running counters use
+  ordinary end-minus-start.
 - **DMA volume.** After unit calibration, a 64 MiB FP16 projection that
   streams its weights once predicts at least 64 MiB of DMA read traffic;
   72 MiB predicts at least 72 MiB. In macOS's 64-byte beats that is
@@ -149,12 +155,13 @@ Recorded before any counter data. A miss is reported, never widened.
 - **Rate.** Nominal cycles grow with the final TM interval across cases. A
   2.3x longer interval with flat nominal cycles rejects the clock-rate
   explanation.
-- **Compute.** Compute cycles are MAC-proportional: flat for the same shape
-  (B vs W) and equal at matched MACs (C vs W).
-- **Footprint controls.** L2 throttle grows with the weight footprint, and
-  `L2(C)` is near `L2(W)` if capacity pressure rather than MACs drives it.
-  Input stall grows with the 72 MiB footprint; flat rejects weight
-  starvation.
+- **Compute.** Compute cycles are MAC-proportional: equal at matched MACs
+  (C vs W), and `compute(W)` about 12.5% above `compute(B)` because W has
+  12.5% more MACs. A value that tracks time instead of MACs points to stalls.
+- **Footprint controls.** L2 throttle grows with the weight footprint, so
+  `L2(C)` is near `L2(B)` (both 64 MiB) if capacity pressure drives it, and
+  near `L2(W)` if MACs do. Input stall grows with the 72 MiB footprint; flat
+  rejects weight starvation.
 - **Idle control.** With no submission, DMA, L2 and stall counters do not
   increase between two reads. Cycle counters may tick; that alone does not
   make them workload counters.
@@ -165,11 +172,13 @@ Per-descriptor Batch E predictions stay in the
 ## Activation
 
 Reading the config register is in scope; writing it is not. Apple's Start
-and Stop program `0x190c000`, but no Linux sequence for those writes is
-validated (ordering, required power state and interaction with Stop are
-open). If the pair reads zero without enable bits, or stays zero with them,
-stop and return to offline analysis. Adding a config write needs a new access
-review, not a trial parameter.
+and Stop program `0x190c000` with values that differ only in bits 32-43, but
+no Linux sequence for those writes is validated (ordering, required power
+state and interaction with Stop are open). Begin with `perf_mask=0`, which
+reads only the config register: the smallest possible first MMIO exposure.
+If the high bits are clear, or counters stay zero with them set, stop and
+return to offline analysis. Adding a config write needs a new access review,
+not a trial parameter.
 
 ## Build identity
 
@@ -199,14 +208,19 @@ Record in the trial log, filled at build time:
 1. Stop ANE clients, confirm the device is idle and take the exclusive
    `~/ane.lock`.
 2. Record the baseline: loaded build ID, parameters, power state, dmesg tail.
-3. Boot or bind the reviewed overlay; confirm the `perf` resource appears.
+3. Boot or bind the reviewed overlay; confirm the `perf` resource appears
+   and that dmesg shows `perf counter window: [mem 0x26b90c000-0x26b90cfff]`
+   (or the trial ioremap message with that address). Any other range means
+   the mapping is wrong: unload without reading counters.
 4. Load the trial module with `profile_submit=1 profile_events=1
    perf_snapshot=0` first and confirm the driver probes without touching the
    counter page.
-5. Set `perf_snapshot=1` and `perf_mask=0x3ff`. Read
-   `ane_perf_pair_<device>` twice. Record `cfg`, each verdict and each
-   increment against the frozen predictions. Stop on an aborted verdict or a
-   zero config with all-zero counters.
+5. Set `perf_snapshot=1` and `perf_mask=0` first: the pair dump then performs
+   exactly one MMIO read (config) with no descriptor access. Record `cfg`
+   against the frozen predictions. Only if that returns cleanly, set
+   `perf_mask=0x3ff` and read `ane_perf_pair_<device>` twice. Record each
+   verdict and each increment. Stop on an aborted verdict or all-zero
+   counters with the config high bits clear.
 6. Run one previously qualified command. Read `ane_perf_<device>` and the
    matching `ane_tm_<device>` text. Require bit-exact output, matching IRQ
    lines, `lost=0` and every sample timestamp inside its `[B, F]` marker.
@@ -218,9 +232,10 @@ Record in the trial log, filled at build time:
 Unload and stop immediately on: kernel oops or stall, TM wedge, DART fault,
 unexpected reset or overflow status, a pair verdict that is neither
 persistent, clearing nor free-running, a decreasing nonzero counter, all-zero
-readings with no config enable bits, lost samples, output mismatch, or any
-value outside the frozen predictions. Do not widen a bound, write the config
-register or retry with a different mask to make a run look valid.
+readings with the config high bits clear, a `perf counter window` range other
+than the counter block, lost samples, output mismatch, or any value outside
+the frozen predictions. Do not widen a bound, write the config register or
+retry with a different mask to make a run look valid.
 
 ## Rollback
 

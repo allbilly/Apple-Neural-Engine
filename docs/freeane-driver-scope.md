@@ -453,7 +453,9 @@ sixteen-instance sum needs them set). All counter I/O goes through
 `[[device + 0xe0e0] + 8]` plus a table offset. The descriptor registers are
 `0x190c080`–`0x190c0c8` in table order (nominal, throttle, compute, input
 stall, output stall, kernel stall, L2 throttle, DMA read/write, DMA read, DPE
-energy); `0x190c000` is the config register.
+energy); `0x190c000` is the config register. Start and Stop values share the
+low `0xfff` bits; the difference is bits 32-43, whose meaning is undecoded.
+The low bits are therefore not evidence that counting is enabled.
 
 The physical mapping is resolved offline from the T8103 macOS device tree
 (25G83 `DeviceTree.mac13g`, ADT payload SHA-256
@@ -984,7 +986,7 @@ K = 4096. Predictions are relative to the measured 4.09 ms (W) and 1.76 ms
 | input stall | weight starvation | ≥ B per MiB if weights starve the array; flat rejects a weight-side signature | sync to final interval | the missing resource |
 | kernel stall | tile dependency, reload, banks | ≥ B per MiB if dominant; flat rejects | sync, per tile ideally | stall reason |
 | output stall | writeback pressure (control) | output(W)/output(B) ≈ 1.125 from output elements | aggregate | proves little if flat |
-| L2 throttle | L2 capacity, thrash or bandwidth | grows with the weight footprint; L2(C) ≈ L2(W) supports footprint | sync for overlap | capacity vs bandwidth vs banks |
+| L2 throttle | L2 capacity, thrash or bandwidth | grows with the weight footprint; L2(C) ≈ L2(B) supports footprint (C keeps 64 MiB of weights but has W's MACs), L2(C) ≈ L2(W) supports MACs | sync for overlap | capacity vs bandwidth vs banks |
 | DMA read, read/write | re-fetch vs proportional streaming | proportional: read(W)/read(B) ≈ 1.125; re-fetch: a larger multiple; read(S) ≈ read(B)+read(8) if recovery is per tile | aggregate per tile | overlap, memory tier, or that bytes are weights |
 | DPE energy | real extra work vs waiting | grows with re-fetch or MACs; flat while time rises indicates waiting | aggregate; sync for average power | power of a specific unit |
 

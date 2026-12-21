@@ -97,9 +97,10 @@ Do not probe unverified MMIO. Limit work in `~/ane_driver` to T6 telemetry.
    64-bit value per selected descriptor for each TM submission, keyed by TM
    id, and counts overwritten samples. The end read precedes the F marker, so
    a joined sample stays inside the submission window.
-   `ane_perf_pair_<device>` performs two reads with no intervening work for
-   reset-semantics calibration, holds a runtime-PM reference, and prints the
-   read-only config register. Samples carry an unverified bit until counter
+   `ane_perf_pair_<device>` reads the config register first, then performs
+   two reads with no intervening work for reset-semantics calibration, and
+   holds a runtime-PM reference; `perf_mask=0` is therefore config-only and is
+   the smallest first access. Samples carry an unverified bit until counter
    width and reset behavior are established, and read failures are explicit.
    Descriptor offsets are translated into the mapped counter page. Host mock
    tests cover masks, wrap, failures, unpaired samples, clear-on-read pairs
