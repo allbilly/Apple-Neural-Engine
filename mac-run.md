@@ -3,7 +3,7 @@
 The [Asahi inventory](asahi-run.md#asahi-739-inventory) found no suitable
 event on 7.3.9. The offline review resolved the physical register mapping
 from the macOS device tree; a Linux mapping for the ANE aperture and hardware
-readiness still block access. No macOS workload run is pending. See the
+readiness still block access. See the
 [measurement archive](docs/macos-measurements.md) for results and
 reproduction commands.
 
@@ -40,3 +40,54 @@ engine subrange. Linux also has no ANE clock driver and no equivalent of
 Apple's firmware-ready handshake. MMIO therefore stays disabled. Reopen only
 after a reviewed platform mapping change and evidence for each clock and
 firmware prerequisite, then repeat steps 3–4 with the driver reviewer.
+
+## Observe Apple's H13 accesses with m1n1
+
+This experiment needs a second Linux or macOS computer running the proxy
+client. Ordinary Asahi boot and native Linux measurements need no second
+computer. For the 2020 M1 MacBook Air use the [DFU port](https://support.apple.com/en-us/120694)
+(leftmost when facing the left side), connected directly by a USB data
+cable. Use that connector for proxy mode; no DFU restore is involved.
+
+Follow Asahi's [hypervisor guide](https://asahilinux.org/docs/sw/m1n1-hypervisor/)
+on a separate test installation. It lists M1 guests 13.5 and 14.8.3.
+The archived 25G83 disassembly is a comparison point. Record the actual
+guest build; kernel addresses and private APIs can differ. Boot policy
+changes require separate approval. Leave the primary OS and Asahi boot
+configuration alone.
+
+On the host, after proxy setup, select the first proxy serial device
+(`M1N1DEVICE`, see [proxy mode](https://asahilinux.org/docs/sw/m1n1-user-guide/#proxy-mode)).
+Use matching m1n1 and proxyclient builds. The script targets the
+[upstream tracer API](https://github.com/AsahiLinux/m1n1/blob/1c6e5d8914628250709350418546f6bdc426f8cd/proxyclient/m1n1/hv/__init__.py).
+From the m1n1 checkout, with `ANE_REPO`, `GUEST_BUILD` and `KERNEL` set
+to the repository path, test OS build and matching extracted kernel path:
+
+```sh
+export H13_TRACE="$PWD/h13-$(date +%Y%m%d-%H%M%S).jsonl"
+export H13_GUEST="$GUEST_BUILD $(shasum -a 256 "$KERNEL")"
+python3 proxyclient/tools/chainload.py build/m1n1.macho
+python3 proxyclient/tools/run_guest.py -m "$ANE_REPO/silicon/h13_m1n1.py" \
+  "$KERNEL" -- "debug=0x14e serial=3 apcie=0xfffffffe -enable-kprintf-spam wdt=-1 clpc=0"
+```
+
+Require `H13 trace registered` before guest startup. Stop on script errors,
+mapping conflicts or guest faults. Preserve the console log. Establish
+that the guest ANE actually works, then compare idle, a known
+[counter workload](docs/macos-measurements.md#calibration-outcome) and
+idle again. Save the guest output and build identity alongside the trace.
+If the guest lacks the ANE service or the workload fails, report that
+failure. After capture, on the host:
+
+```sh
+python3 "$ANE_REPO/silicon/h13_m1n1.py" "$H13_TRACE"
+```
+
+Inspect the first config access, widths, Start/Stop values, descriptor
+reads at offset `0xc0` and surrounding `ane_sys` and `ane_power` records.
+The script registers asynchronous observers only. It cannot see firmware
+internal transactions or identify every PLL dependency. Sequence numbers
+and timestamps reflect host delivery; USB loss, cross-CPU ordering and
+hypervisor overhead preclude timing attribution. A missing event is
+inconclusive. A post-write readback does not establish that Linux can
+safely read an uninitialized block. Never replay the trace as register writes.

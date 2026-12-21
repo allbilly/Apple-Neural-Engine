@@ -7,7 +7,8 @@ Keep the **64 MiB padded FP16 weight cap** until the slowdown is explained.
 Follow the [verification gates](docs/t6-verification.md). Keep
 `ANE_PERF_MMIO_VERIFIED=0` in normal builds. No config writes.
 
-- [ ] **Prove the first read is safe.** Confirm the H13 counter clock source,
+- [ ] **Prove the first read is safe.** [Trace Apple's accesses](mac-run.md#observe-apples-h13-accesses-with-m1n1)
+  on a supported test guest. Confirm the H13 counter clock source,
   firmware prerequisites and pre-Start access. Verify the full 16 KiB mapping and kernel
   power/lock failure paths.
 - [ ] **Prepare Batch E.** Implement the [matched controls](docs/t6-verification.md#5-attribute-the-slowdown--pending-calibration)
