@@ -7,8 +7,10 @@ this repository may and may not claim from them.
   `388a6e689c13ac64e3b7ce9c60b2bb941270c252` (`/tmp/opencode/ane-ref`).
 - `~/openTPU`: YPCB-00338 reference at commit
   `6552db7bea67f06017e441faad2801661476efc6`.
+- `allbilly/freeane`: shallow, read-only checkout of commit
+  `fa0fcf07cd99188a1b09c1e0e444d636b68ad094` (`/tmp/opencode/freeane-ref`).
 
-Neither reference is vendored into this repository.
+None of the references is vendored into this repository.
 
 ## allbilly/ane: native ANE register programming
 
@@ -53,6 +55,11 @@ useful leads, not authoritative semantics.
 - The local replay ABI in `docs/rknpu_lessons.md` remains the only command
   format accepted by this repository's DMA.
 
+The decoder covers the legacy BTSP buffer layout above.  Newer ANECompiler
+outputs use a compact task descriptor (magic `0x4401f800`, `0x1f8` bytes);
+the GPT-2 training dumps in that repository are in the compact form and are
+not decoded here.
+
 One field conflict is recorded rather than hidden: `REGISTER_PROGRMMING.md`
 masks W8 `wbase` as six bits, but its own example comments pack `wbase=4`
 and `wbe=1` at bits 12 and 17.  The decoder uses the five-bit field plus the
@@ -82,3 +89,37 @@ command semantics.
 The DDR image and its qualification receipt are produced by
 `fpga/ypcb_m1/build.tcl -tclargs ddr`, `program_ddr.tcl` and
 `replay_ddr.tcl`.
+
+## allbilly/freeane: host runtime and RTL integration
+
+FreeANE is the C/C++ host runtime for `Y = X W^T` on the ANE.  Its RTL
+backend compiles this repository's `rtl/freeane/linear_engine.sv` and
+`rtl/core/*.sv` into a Verilated engine, so it is also an integration check
+for this tree.
+
+Engineering points adopted or confirmed here:
+
+- Tiling: rows in 32s, reduction chunks up to 4096 terms, output stripes up
+  to 16384 columns, and the padded FP16 weight buffer capped at 64 MiB
+  because a measured 2x cliff starts above it.
+- Row scaling by exact powers of two before FP16 conversion, with each
+  partial reversed and added in FP32.  Tiny weight channels are lifted
+  separately.
+- The M1 accumulator is a signed Q16.16 running sum with a separate product
+  overflow check; the FP16 readout preserves finite exponent 30 and the
+  accumulator's sticky infinity.  `32752 + 8` rounds to `32768` and reads
+  out as `+Inf`.  A split pass targets a conservative 32736.
+- The N=K=768 schedule is four linked tasks at byte offsets `0x000`,
+  `0x200`, `0x500` and `0x700`; each packet header is
+  `(count-1)<<26 | address`, the encoding `silicon/ane_task.py` decodes.
+- The RTL command decoder follows task links, checks register blocks and
+  requires the row count, N and K to agree across stages before running the
+  engine from the command's geometry.  This repository's `m1_dma` applies
+  the same principle to the local replay ABI: it validates the descriptor
+  completely before feeding the engine.
+
+Cross-check run on 2026-12-22 against commit `fa0fcf0`: the ORACLE suite and
+the RTL suite both pass 8/8.  The RTL build compiles this checkout
+(`FREEANE_RTL_ROOT`) and its `simulation-RTL` test passed in 86.44 s, so the
+`rtl/freeane/linear_engine.sv` wrapper and `rtl/core` MAC agree with
+FreeANE's host scaling and readout model.

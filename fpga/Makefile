@@ -126,10 +126,11 @@ ypcb-dma-program:
 	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/program_dma.tcl
 
 ypcb-dma-repeat:
-	$(PYTHON) -m silicon.dma_jtag --commands build/dma.commands
+	mkdir -p build
+	PYTHONPATH=.. $(PYTHON) -m silicon.dma_jtag --commands build/dma.commands
 	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/replay_dma.tcl \
 	    -tclargs build/dma.commands build/dma.readback
-	$(PYTHON) -m silicon.dma_jtag --check build/dma.readback
+	PYTHONPATH=.. $(PYTHON) -m silicon.dma_jtag --check build/dma.readback
 
 .PHONY: freeane-smoke freeane-read
 freeane-smoke:

@@ -142,6 +142,41 @@ make -C fpga ypcb-dma-program
 make -C fpga ypcb-dma-repeat     # generate commands, replay, check
 ```
 
+Measured on 2026-12-22 (bitstream sha256
+`93cb6744614a25d5f6ce350bc05ef9fb43bfb714e98ad4d945770c1ebcf317f7`,
+WNS +19.217 ns at 12.5 MHz): the two-dot batch completed with
+`status=2` (done, no fault), `committed=4` and physical-surface sha256
+`d068a5071dac73105bf4cf3979451f13716875eace4ff36ac3f5d0f777bfee44`,
+matching the host expectation including guards.
+
+## External DDR3
+
+`ypcb_ddr.sv` instantiates the openTPU YPCB LiteDRAM core (both DDR3
+channels, ECC, per-channel BIST and the self-calibration CPU) and exposes its
+CSR port over JTAG AXI.  The generated core and its pin/clock constraints come
+from `~/openTPU` (`OPENTPU` overrides the path).
+
+```bash
+make -C fpga ypcb-ddr-smoke      # build build/ddr/ypcb_ddr.bit
+make -C fpga ypcb-ddr-program
+make -C fpga ypcb-ddr-check      # selfcal + BIST, optional beats argument
+```
+
+Measured on 2026-12-22 with the PHY-placement-constrained image
+(bitstream sha256 `d5a01fca4b43b345257b0a623c73aa93018dc766bfe4a28b7a8f116ead0d0bf7`):
+
+- Self-calibration reported both channels ok (`selfcal_state=0x8a`) and
+  both `cal_ready` bits set.
+- Channel 1 passed 8192-beat random and address-data BIST with zero errors.
+- Channel 0 passed the random pattern but the address pattern produced 100
+  byte errors, all in DQ lane 6.  Recalibration sometimes removes them and
+  sometimes fails with "no CK phase common to every lane", so this lane is
+  marginal.  It is reported, not hidden, and no qualification receipt is
+  written for a failing run.
+- WNS is -3.652 ns, confined to LiteDRAM's CSR crossing between its
+  133.333 MHz system clock and the 50 MHz control clock.  Every DDR PHY
+  clock meets timing.
+
 ## Qualification scope
 
 Following the configuration-specific evidence practice in `~/rknpu-fpga/docs/ACCEPTED_IMAGE.md`,
