@@ -20,7 +20,7 @@ Measured implementation:
 ```text
 WNS = +19.217 ns (12.5 MHz core, 50 MHz SYS_CLK input)
 Slice LUTs      1,951 / 298,600
-Slice Registers 1,189 / 597,200
+Slice Registers 1,190 / 597,200
 DSP48               5 / 1,920
 ```
 
@@ -45,6 +45,14 @@ The nine vectors cover positive/negative products, M1 bias-after-conversion,
 scaling, accumulator overflow, bias overflow, ReLU, and negative gain.  Test 2
 expects `0x4200` (3.0) because M1 does `(x * gain) + bias`; the M2 smoke test
 expects `0x4100` for that case.
+
+`mac_engine.cfg_error` is a sticky rejection flag for unsupported encodings:
+`weight_fmt=3` or `act_mode=3`.  Supported values are weight format 0 (fp16),
+1 (int4 LUT), 2 (sparse), and activation 0 (bypass), 1 (ReLU), 2 (33-knot LUT).
+An invalid beat is not silently treated as zero weights or bypass; the flag
+stays set until reset and clears the wrapper's pass bit. Outside sparse
+format, the keep mask must be `0xf`. Reset after a configuration error:
+subsequent beats are discarded until reset.
 
 ## openTPU YPCB reference flow
 
@@ -72,14 +80,96 @@ the VIO probes over JTAG.  Unlike openTPU, the M1 smoke test has no PCIe,
 LiteDRAM or BPI-flash image; a volatile JTAG SRAM load is all it needs.
 
 Verified 2026-12-22 with `make -C fpga ypcb-m1-smoke` /
-`make -C fpga ypcb-m1-read`:
+`make -C fpga ypcb-m1-read` after loading the DLC10 boot/overlay firmware:
 
 ```text
 WNS = +19.217 ns
-Slice LUTs 1,951; Slice Registers 1,189; DSP48E1 5
-bitstream sha256 7475b593...e6788c7c7b8
+Slice LUTs 1,951; Slice Registers 1,190; DSP48E1 5
+Hold slack +0.046 ns; pulse width slack +9.600 ns
+bitstream sha256 28c7b1367af78456650418ec185e525bd6dea865059fa16272021ca6c680f29a
+ltx sha256 29053234e3da2b11d08053eb6d631a8c14320809bb0c8c07ac0cffca0b8dc341
+TARGET: localhost:3121/xilinx_tcf/Xilinx/80802026a77a01
+DEVICE: xc7k480t_0
+PROBE done = 1
+PROBE last_result = c900
+PROBE pass = 1
+PROBE test_idx = 9
 HARDWARE PASS: 9/9 M1 vectors matched on xc7k480t_0
 ```
+
+The local receipt is `fpga/ypcb_m1/build/ypcb_m1.runs/impl_1/qualification.json`
+with timestamp `2026-12-21T18:22:01Z`.  This supersedes the earlier
+pre-`cfg_error` image `7475b593…`.
+
+## Bulk replay over JTAG
+
+`rtl/freeane/bulk_axi.sv` exposes the FreeANE matrix replay engine as an
+AXI4-Lite slave; `ypcb_bulk.sv` drives it from the JTAG-to-AXI master.
+
+```bash
+make -C fpga ypcb-bulk-check      # Verilator board wiring test (simulation)
+make -C fpga ypcb-bulk-smoke      # build build/bulk/ypcb_bulk.bit
+make -C fpga ypcb-bulk-program    # volatile JTAG load
+.venv/bin/python -m silicon.bulk_axi build/bulk.bin --commands build/bulk.commands
+vivado -mode batch -nolog -nojournal -source fpga/ypcb_m1/replay_axi.tcl \
+    -tclargs build/bulk.commands build/bulk.readback
+.venv/bin/python -m silicon.bulk_axi build/bulk.bin --check build/bulk.readback
+```
+
+Measured on 2026-12-22 with the XC7K480T: one `k192` tile (17,288 AXI
+transactions) replayed in 8m10s including connection setup, and all 384
+outputs matched the Verilator expectation (`failed=0`, equal output digest).
+Reusing a single `hw_axi` transaction for every access (`REPLAY_FAST=1`)
+measured 10m14s for the same tile, so the default recreates it per access.
+The DLC10 JTAG clock is 6 MHz; hw_server round-trip overhead, not JTAG
+shifting, dominates each transaction. The burst-capable AXI4 front end
+(`rtl/freeane/bulk_axi4.sv`, `ypcb_bulk4.sv`) sends whole bank rows per
+transaction, and it is *not* faster: the same tile took 12m35s through
+125 burst transactions with the identical 384/384 readback. The cost is per
+AXI beat inside the JTAG mailbox, so burst framing only adds overhead.
+
+## M1 DMA board image
+
+`ypcb_dma.sv` puts `m1_dma` and the M1 datapath on the YPCB with a 512 KiB
+dual-port memory: the JTAG AXI-Lite host port loads descriptors, X, W and
+the initial destination surface, then starts the DMA and reads the surface
+back.
+
+```bash
+make -C fpga ypcb-dma-check      # Verilator integration test (simulation)
+make -C fpga ypcb-dma-smoke      # build build/dma/ypcb_dma.bit
+make -C fpga ypcb-dma-program
+make -C fpga ypcb-dma-repeat     # generate commands, replay, check
+```
+
+## Qualification scope
+
+Following the configuration-specific evidence practice in `~/rknpu-fpga/docs/ACCEPTED_IMAGE.md`,
+the board result above covers only the 12.5 MHz M1 smoke image. Requalify
+each new build separately. Save the `ypcb-m1-read` log: it prints both file
+hashes before programming and writes `qualification.json` next to the
+bitstream with the timestamp, JTAG target, device, part, hashes and probe
+values. These identify local files; they do not authenticate the device. The
+reader requires a single VIO, all four probes, completion at
+index 9, the sticky pass bit and the profile's final word (`c900` for M1,
+`7c00` for FreeANE). Only the last word is visible to the host.
+
+Run `make -C fpga ypcb-m1-check` offline with Tcl and Icarus. It tests malformed
+snapshots and receipt writing, simulates the M1 board wrapper with the real MAC
+and stubs for BUFG and VIO, and drives `mac_engine` with invalid encodings to
+check that rejection is sticky and reset-cleared. It checks reset, known
+control signals and each valid result. The expected words come from the
+wrapper; keep the independent oracle tests.
+
+For a future DDR path, qualify memory separately: start with one outstanding
+transaction, stall address and data independently, and inject response errors.
+Require successful write responses before reporting completion. Compare the
+entire output allocation including padding and guards before checking logical
+tensor values. Derive strides and supported fields from ANE evidence; reject
+unknown modes, window-aliasing inputs, and reset stalled transfers cleanly.
+The local simulation ABI and `rtl/dma/m1_dma.sv` implement these rules and are
+checked by `make -C fpga ypcb-m1-check` plus `oracle/test_m1_dma.py`. The
+smoke image itself exercises no DMA or DDR.
 
 ## M1 vs M2
 

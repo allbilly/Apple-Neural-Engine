@@ -25,7 +25,8 @@ module mac_engine (
     // Downstream accumulated output
     output logic [15:0] mac_result,      // Post-epilogue fp16 output
     output logic        mac_valid,       // High when accumulator updated this cycle
-    output logic        mac_last         // High when `mac_result` is the final dot-product sum
+    output logic        mac_last,        // High when `mac_result` is the final dot-product sum
+    output logic        cfg_error        // Sticky: an unsupported configuration was accepted
 );
 
 
@@ -39,13 +40,36 @@ module mac_engine (
     assign ready_in = &lane_ready_in;
     assign s0_valid = &lane_valid_out;
 
+    // Unsupported encodings must fail explicitly instead of silently executing
+    // as zero weights or a bypass activation.  The flag is sticky until reset.
+    logic cfg_invalid;
+    // A keep mask has no meaning outside sparse format; a caller that supplies
+    // one there expects masking that this engine will not perform.
+    always_comb begin
+        cfg_invalid = 1;
+        case (act_mode)
+            0,1,2: case (weight_fmt)
+                0,1: if (sparse_mask_in == 4'hf) cfg_invalid = 0;
+                2: cfg_invalid = 0;
+                default: cfg_invalid = 1;
+            endcase
+            default: cfg_invalid = 1;
+        endcase
+    end
+    wire issue = valid_in && !cfg_invalid && !cfg_error;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) cfg_error <= 1'b0;
+        else if (valid_in && ready_in && cfg_invalid) cfg_error <= 1'b1;
+    end
+
     genvar i;
     generate
         for (i = 0; i < 4; i++) begin : gen_unpack
             ane_fp16_unpack u_unpack (
                 .clk           (clk),
                 .rst_n         (rst_n),
-                .valid_in      (valid_in),
+                .valid_in      (issue),
                 .ready_in      (lane_ready_in[i]),
                 .x_in          (x_in[16*i +: 16]),
                 .w_fp16_in     (w_fp16_in[16*i +: 16]),
@@ -67,7 +91,7 @@ module mac_engine (
         if (!rst_n) begin
             s0_last <= 1'b0;
         end else if (ready_in) begin
-            s0_last <= valid_in ? in_last : 1'b0;
+            s0_last <= issue && in_last;
         end
     end
 

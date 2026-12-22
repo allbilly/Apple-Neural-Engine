@@ -13,11 +13,12 @@ Nano is only referenced as a cross-check of the raw RTL timing.
 - `ane_wide_accum`/`ane_fp16_adder` synthesis hazards fixed; Vivado synthesis
   is clean (0 errors, 0 critical warnings).
 - 12.5 MHz XC7K480T bitstream rebuilt on 2026-12-22 for
-  `xc7k480tffg1156-2`: `WNS +19.217 ns`, 1,951 LUTs, 1,189 registers,
+  `xc7k480tffg1156-2`: `WNS +19.217 ns`, 1,951 LUTs, 1,190 registers,
   5 DSP48E1.
 - Programmed through DLC10; **9/9 M1 vectors passed** on the YPCB
   (`done=1`, `last_result=c900`, `pass=1`, `test_idx=9`).
-- 25 MHz/50 MHz performance and the bulk ROM/VIO replay remain future work.
+- Bulk matrix replay over JTAG is verified on the YPCB (534/534 outputs);
+  25 MHz/50 MHz ANE-core performance measurement remains future work.
 
 The board setup follows the `~/openTPU` YPCB-00338 reference flow
 (`allbilly/openTPU`): `xc7k480tffg1156-2` part, 50 MHz `SYS_CLK` on `AA28`
