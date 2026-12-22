@@ -123,3 +123,39 @@ the RTL suite both pass 8/8.  The RTL build compiles this checkout
 (`FREEANE_RTL_ROOT`) and its `simulation-RTL` test passed in 86.44 s, so the
 `rtl/freeane/linear_engine.sv` wrapper and `rtl/core` MAC agree with
 FreeANE's host scaling and readout model.
+
+## allbilly/ane_driver: Linux KMD for the real M1 ANE
+
+`allbilly/ane_driver` (checked 2026-12-23 at commit
+`8626092926cd4cb27fffcf9e8641b730006d4b13`, read-only at
+`/tmp/opencode/ane-driver-ref`) is a loadable kernel module plus a runtime
+device-tree overlay that exposes the base-M1 (T8103) ANE on Asahi Linux as
+`/dev/accel/accel0`.  Its README documents hardware revalidation on real
+silicon (all ten operation checks, GPT-2 parity and training against the
+sibling `allbilly/ane` checkout).
+
+What this establishes, and what it does not:
+
+- It corroborates that native ANE command execution exists on real M1
+  silicon under a Linux KMD.  That is the upstream author's hardware, not
+  this FPGA; nothing here changes the deferred "execute the original
+  command stream" disposition in `docs/rknpu_lessons.md`.
+- No driver code, command encoding, register semantics or DART/TM layout is
+  imported.  The FPGA's DMA remains the documented local replay ABI, and
+  native descriptors never reach it.
+
+Engineering practices confirmed by its host-side test suite (`make test`,
+run 2026-12-23: every check PASS except the two optional real-ANE fixture
+SKIPs that require the `ANE_T2_HWX` artifact):
+
+- Validate the submission envelope before touching hardware: first
+  descriptor, minimum chain space, bootstrap capacity and aligned command
+  boundary.  This matches `m1_dma` validating a descriptor completely
+  before feeding the engine.
+- Quarantine rather than reuse on ambiguity: partial map/unmap, failed
+  recovery or uncertain teardown keeps resources retained, and successful
+  retirement never reopens the engine.  The DMA analogue here is that a
+  fault requires a bus reset and earlier writes may persist.
+- Host-testable policy code: the width-64 guard and private-buffer backend
+  are kernel-buildable but run without a device, which is the same
+  separation this repo keeps between `oracle/` model tests and board tests.
