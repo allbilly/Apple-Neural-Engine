@@ -80,7 +80,8 @@ if {$profile in {bulk bulk4 ddr dma}} {
     set cfg [list CONFIG.M_AXI_ADDR_WIDTH {32} CONFIG.M_AXI_DATA_WIDTH {32} \
         CONFIG.SIGNAL_CLOCK.FREQ_HZ {50000000}]
     if {$profile eq "bulk4"} {
-        lappend cfg CONFIG.PROTOCOL {0} CONFIG.M_HAS_BURST {1}
+        lappend cfg CONFIG.PROTOCOL {0} CONFIG.M_HAS_BURST {1} \
+            CONFIG.WR_TXN_QUEUE_LENGTH {16} CONFIG.RD_TXN_QUEUE_LENGTH {16}
     } else {
         lappend cfg CONFIG.PROTOCOL {2}
     }

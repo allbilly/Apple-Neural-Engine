@@ -40,7 +40,7 @@ module ypcb_ddr (
     output wire         ddram1_cs_n,
     output wire         ddram1_odt
 );
-    // Power-on reset for the JTAG AXI master and the LiteDRAM CSR port.
+    // Power-on reset for the board clock domain.
     logic clk;
     BUFG u_bufg (.I(SYS_CLK), .O(clk));
     logic [7:0] por = 8'd0;
@@ -53,6 +53,13 @@ module ypcb_ddr (
             rst_n <= 1'b1;
         end
     end
+
+    // The JTAG AXI master and LiteDRAM's CSR port run on LiteDRAM's own
+    // system clock, so the CSR bridge has no 133 MHz <-> 50 MHz crossing.
+    logic       ld_sys_clk, ld_sys_rst;
+    logic [1:0] rst_sync = 2'b0;
+    always_ff @(posedge ld_sys_clk) rst_sync <= {rst_sync[0], rst_n};
+    wire rst_n_sys = rst_sync[1];
 
     logic [31:0] m_axi_awaddr, m_axi_wdata, m_axi_araddr;
     logic [2:0]  m_axi_awprot, m_axi_arprot;
@@ -67,8 +74,8 @@ module ypcb_ddr (
     logic        m_axi_rvalid,  m_axi_rready;
 
     jtag_axi_0 u_jtag_axi (
-        .aclk           (clk),
-        .aresetn        (rst_n),
+        .aclk           (ld_sys_clk),
+        .aresetn        (rst_n_sys),
         .m_axi_awaddr   (m_axi_awaddr),
         .m_axi_awprot   (m_axi_awprot),
         .m_axi_awvalid  (m_axi_awvalid),
@@ -90,7 +97,6 @@ module ypcb_ddr (
         .m_axi_rready   (m_axi_rready)
     );
 
-    logic          ld_sys_clk, ld_sys_rst;
     logic          ctl_awready, ctl_wready, ctl_bvalid, ctl_arready, ctl_rvalid;
     logic [1:0]    ctl_bresp, ctl_rresp;
     logic [31:0]   ctl_rdata;
@@ -100,8 +106,8 @@ module ypcb_ddr (
         .rst          (1'b0),
         .sys_clk      (ld_sys_clk),
         .sys_rst      (ld_sys_rst),
-        .ctl_clk      (clk),
-        .ctl_rst      (!rst_n),
+        .ctl_clk      (ld_sys_clk),
+        .ctl_rst      (!rst_n_sys),
         .ctl_awaddr   (m_axi_awaddr[15:0]),
         .ctl_awvalid  (m_axi_awvalid),
         .ctl_awready  (ctl_awready),

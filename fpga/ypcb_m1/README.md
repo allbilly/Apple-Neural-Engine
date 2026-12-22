@@ -124,9 +124,11 @@ measured 10m14s for the same tile, so the default recreates it per access.
 The DLC10 JTAG clock is 6 MHz; hw_server round-trip overhead, not JTAG
 shifting, dominates each transaction. The burst-capable AXI4 front end
 (`rtl/freeane/bulk_axi4.sv`, `ypcb_bulk4.sv`) sends whole bank rows per
-transaction, and it is *not* faster: the same tile took 12m35s through
-125 burst transactions with the identical 384/384 readback. The cost is per
-AXI beat inside the JTAG mailbox, so burst framing only adds overhead.
+transaction. The same tile measured 12m35s with the IP's default queue depth
+of 1 and 7m30s with the maximum queue depth of 16 (both 384/384 correct).
+Deeper queueing is the best measured configuration, about 9% faster than the
+single-word path; the cost remains per AXI beat inside the JTAG mailbox, so
+no AXI-level knob approaches the 6 MHz JTAG line rate.
 
 ## M1 DMA board image
 
@@ -144,10 +146,15 @@ make -C fpga ypcb-dma-repeat     # generate commands, replay, check
 
 Measured on 2026-12-22 (bitstream sha256
 `93cb6744614a25d5f6ce350bc05ef9fb43bfb714e98ad4d945770c1ebcf317f7`,
-WNS +19.217 ns at 12.5 MHz): the two-dot batch completed with
-`status=2` (done, no fault), `committed=4` and physical-surface sha256
-`d068a5071dac73105bf4cf3979451f13716875eace4ff36ac3f5d0f777bfee44`,
-matching the host expectation including guards.
+WNS +19.217 ns at 12.5 MHz): three two-dot batches completed with
+`status=2` (done, no fault) and `committed=4`, each matching the host
+expectation including guards:
+
+| `--case` | Result | Physical-surface sha256 |
+|---|---|---|
+| `ones` | 32.0 | `d068a5071dac73105bf4cf3979451f13716875eace4ff36ac3f5d0f777bfee44` |
+| `negative` | -32.0 | `df3a6d24e968d865f5e86a24ec3200a61ef5959dcb513581aede1454e01da7d5` |
+| `cancel` | +0.0 | `43e0861575dfb0df778dd3a4f6ebc82ca5975d23d3ce13981980b5017ee934a1` |
 
 ## External DDR3
 
@@ -162,20 +169,28 @@ make -C fpga ypcb-ddr-program
 make -C fpga ypcb-ddr-check      # selfcal + BIST, optional beats argument
 ```
 
-Measured on 2026-12-22 with the PHY-placement-constrained image
-(bitstream sha256 `d5a01fca4b43b345257b0a623c73aa93018dc766bfe4a28b7a8f116ead0d0bf7`):
+Measured on 2026-12-22 with the PHY-placement-constrained image whose
+JTAG/CSR side runs on LiteDRAM's own system clock (no 133<->50 MHz CSR
+crossing; bitstream sha256 `7691620dfc8fe65ffcb8a4eac8745c7b4595b7911c52450fc0f38fabc879b3f2`):
 
-- Self-calibration reported both channels ok (`selfcal_state=0x8a`) and
-  both `cal_ready` bits set.
-- Channel 1 passed 8192-beat random and address-data BIST with zero errors.
-- Channel 0 passed the random pattern but the address pattern produced 100
-  byte errors, all in DQ lane 6.  Recalibration sometimes removes them and
-  sometimes fails with "no CK phase common to every lane", so this lane is
-  marginal.  It is reported, not hidden, and no qualification receipt is
-  written for a failing run.
-- WNS is -3.652 ns, confined to LiteDRAM's CSR crossing between its
-  133.333 MHz system clock and the 50 MHz control clock.  Every DDR PHY
-  clock meets timing.
+- Self-calibration at power-up reports both channels ok
+  (`selfcal_state=0x8a`) and both `cal_ready` bits set.
+- Channel 1 passed 8192- and 65536-beat random and address-data BIST with
+  zero errors.
+- Channel 0 passed 8192 beats on one power-up and wrote a receipt, but a
+  65536-beat run exposed DQ lane 6 again (256 errors on the random check,
+  5174 on the address check, all lane 6). Shorter/longer runs therefore
+  disagree, and the lane is marginal.  No robust channel-0 pass is claimed.
+- Host-triggered recalibration is unreliable: it sometimes fails with
+  "no CK phase common to every lane" on channel 0.  Power-up calibration is
+  the reliable path.
+- WNS is -3.045 ns; the remaining violated paths are in the JTAG/LiteDRAM
+  debug logic, while every DDR PHY clock meets timing.  The lane-6 failures
+  persisted with and without the CSR crossing, so they are not explained by
+  that timing.
+
+The conclusion is a working external DDR subsystem with one measured
+marginal lane on channel 0, not a clean qualification of both channels.
 
 ## Qualification scope
 

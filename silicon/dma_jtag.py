@@ -13,12 +13,26 @@ from silicon.m1_dma import encode
 CONTROL = 0x40000000
 
 
-def vector():
-    """One 2x2 batch of 32-term dots: every product is 1.0, so each result is 32.0."""
+CASES = ('ones', 'negative', 'cancel')
+
+
+def vector(case='ones'):
+    """One 2x2 batch of 32-term dots with an exactly representable result.
+
+    ones: every product is 1.0, each result 32.0.
+    negative: every product is -1.0, each result -32.0.
+    cancel: alternating +1.0/-1.0 weights, each result +0.0.
+    """
     x = np.ones((2, 32), '<f2')
-    w = np.ones((2, 32), '<f2')
-    expected = np.full((2, 2), 32.0, '<f2').view('<u2')
-    return encode(x, w), expected
+    if case == 'ones':
+        w, value = np.ones((2, 32), '<f2'), 32.0
+    elif case == 'negative':
+        w, value = -np.ones((2, 32), '<f2'), -32.0
+    elif case == 'cancel':
+        w, value = np.tile(np.array([1.0, -1.0]*16, '<f2'), (2, 1)), 0.0
+    else:
+        raise ValueError(f'unknown case {case}')
+    return encode(x, w), np.full((2, 2), value, '<f2').view('<u2')
 
 
 def words(base, data):
@@ -82,8 +96,9 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--commands', type=Path)
     action.add_argument('--check', type=Path, metavar='READBACK')
+    parser.add_argument('--case', choices=CASES, default='ones')
     args = parser.parse_args()
-    batch, expected = vector()
+    batch, expected = vector(args.case)
     if args.commands:
         args.commands.write_text('\n'.join(script(batch))+'\n')
         return
