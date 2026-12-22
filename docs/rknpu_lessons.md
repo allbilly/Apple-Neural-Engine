@@ -38,8 +38,10 @@ the bus on fault or timeout. No watchdog or bus bridge is included.
 
 - Do not import RK arithmetic, layouts or register maps to make ANE results
   easier to compare.  They model different hardware.
-- Do not claim DDR, PCIe or application-level maturity for the M1 image.  Its
-  verified scope is the 12.5 MHz VIO smoke test on the YPCB.
+- Do not claim PCIe or full-application maturity for the M1 image.  Its
+  verified scope on the YPCB is the 12.5 MHz VIO smoke test, the M1 DMA board
+  batches (ones/negative/cancel) and external DDR3 bring-up with its measured
+  marginal lane; a full-model application replay is not claimed.
 - The M1 expected words live in the board wrapper.  That regression catches
   wiring and integration errors, not numerical-model errors; keep the
   independent oracle tests in `sim/m1` and `oracle/` for that.

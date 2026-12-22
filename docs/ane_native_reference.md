@@ -1,6 +1,6 @@
 # Native ANE references checked
 
-This note records what was read from the two external ANE references and what
+This note records what was read from the external ANE references and what
 this repository may and may not claim from them.
 
 - `allbilly/ane`: shallow, read-only checkout of commit
@@ -9,6 +9,8 @@ this repository may and may not claim from them.
   `6552db7bea67f06017e441faad2801661476efc6`.
 - `allbilly/freeane`: shallow, read-only checkout of commit
   `fa0fcf07cd99188a1b09c1e0e444d636b68ad094` (`/tmp/opencode/freeane-ref`).
+- `allbilly/ane_driver`: shallow, read-only checkout of commit
+  `8626092926cd4cb27fffcf9e8641b730006d4b13` (`/tmp/opencode/ane-driver-ref`).
 
 None of the references is vendored into this repository.
 

@@ -1,6 +1,15 @@
-# Base M1 ANE: remaining work
+# Remaining work
 
 Keep the **64 MiB padded FP16 weight cap** until the slowdown is explained.
+
+## Deferred by scope (not actionable on this FPGA)
+
+- Native ANE command execution.  This FPGA is not a native ANE and no
+  descriptor compatibility is claimed (see `docs/rknpu_lessons.md` and
+  `docs/ane_native_reference.md`).  Closing it would require a base M1
+  (T8103) on Asahi Linux with `allbilly/ane_driver`; that route programs the
+  ANE registers directly from Python/numpy and needs no `.hwx` file or
+  compiler.
 
 ## T6 attribution blockers
 
@@ -24,15 +33,20 @@ Follow the [verification gates](docs/t6-verification.md). Keep
 
 ## Physical FPGA
 
+Local YPCB qualification is complete and committed: VIO smoke 9/9 vectors
+(`pass=1 done=1 test_idx=9`), the M1 DMA board batches (`ones`, `negative`,
+`cancel` with matching surface hashes), the 534/534 corpus replay, the
+transport measurements and the DDR BIST receipts
+(`fpga/ypcb_m1/build/`).  What remains is automation only:
+
 - [ ] Provision an isolated `freeane-ypcb` runner with XC7K480T YPCB, DLC10,
   Vivado and `hw_server`. Confirm `xc7k480t_0` on JTAG. Dispatch the
   [workflow](.github/workflows/freeane.yml) on `main` with `fpga=true` and
-  `hardware` environment approval. Archive timing, utilization, bitstream
-  identity and the [VIO result](fpga/ypcb_m1/program_read.tcl):
-  `pass=1`, `done=1`, `test_idx=9`.
-- [ ] Follow the [`feat/fpga` board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification)
-  for `freeane-bulk` timing closure, bit-exact JTAG replay, paired Verilator
-  benchmarks and the private layer replay.
+  `hardware` environment approval, archiving the same evidence the local
+  runs produced.
+- [ ] Private layer replay from the [`feat/fpga` board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification).
+  The other checklist items — `freeane-bulk` timing closure, bit-exact JTAG
+  replay and paired Verilator benchmarks — are done locally.
 
 ## Constraints and pins
 
