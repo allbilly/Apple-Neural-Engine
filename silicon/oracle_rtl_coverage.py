@@ -173,6 +173,9 @@ RTL_PARTIAL_OR_UNRESOLVED = {
         status='timing-data',
         note='T6 physical TM split composition; totals are additive per tile'),
     'm1_sum_comparison.json': dict(status='timing-data', note='GGML CPU, projection and native ioctl'),
+    'm1_t6_dma_once.json': dict(
+        status='timing-data',
+        note='T6 physical DMA probe trial; both counters zero and DART1 stream-15 latch'),
 }
 
 

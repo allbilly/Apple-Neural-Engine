@@ -123,6 +123,7 @@ ARCHIVE_GROUPS = {
         'm1_counters.json',
         'm1_ioreport.json',
         'm1_paired.json',
+        'm1_t6_dma_once.json',
     ),
 }
 

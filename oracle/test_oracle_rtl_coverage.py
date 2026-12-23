@@ -3,10 +3,10 @@ from silicon import oracle_rtl_coverage
 
 def test_oracle_rtl_coverage_audit():
     rep = oracle_rtl_coverage.audit()
-    assert rep['total_archives'] == 76
+    assert rep['total_archives'] == 77
     assert rep['rtl_bit_exact_archives'] == 47
     assert rep['diagnostic_archives'] == 1
-    assert rep['timing_archives'] == 28
+    assert rep['timing_archives'] == 29
     assert rep['verified_bit_exact_words'] == 8867690
     assert rep['captured_batches'] == ['A', 'B', 'C', 'D']
     assert rep['blocked_batches'] == ['E']
