@@ -4,15 +4,11 @@ Keep the **64 MiB padded FP16 weight cap** and the **GGML CPU reduction
 fallback**. The Linux slowdown above the cap and the recovery after splitting
 weights remain unexplained.
 
-**Next:** collect the H13 access trace with a second computer. FPGA runner
-setup can proceed independently.
-
 ## T6 attribution blockers
 
-**Blocked at Gate 1.** The [static H13 analysis](docs/freeane-driver-scope.md#counter-access-review)
-is complete. Offline Gate 2 page review and Gate 3 rehearsal also passed on
-2026-12-23; no Linux counter samples exist. Follow the [verification gates](docs/t6-verification.md)
-in order for hardware. Keep `ANE_PERF_MMIO_VERIFIED=0` in normal builds.
+**Blocked until the m1n1 proxy is available.** Follow the
+[verification gates](docs/t6-verification.md) in order.
+Keep `ANE_PERF_MMIO_VERIFIED=0` in normal builds.
 No unverified MMIO reads or config writes.
 
 - [ ] **Gate 1 · Establish when a read is safe.** Use a supported M1 guest
@@ -20,7 +16,8 @@ No unverified MMIO reads or config writes.
   Trace first power-up, resume, active use and shutdown. Confirm the counter
   clock source, firmware prerequisites and which reads are safe before Start.
 - [ ] **Gate 4 · [Calibrate on Asahi](asahi-run.md#3-join-and-calibrate).**
-  Preflight the approved replacement build: freeze its v2 manifest and exact
+  After Gate 1, prepare the [trial driver](docs/ane-counter-trial.md) with
+  the reviewed counter mapping and access sequence. Freeze its v2 manifest and exact
   hash, verify baseline and rollback identity, and test the kernel
   PM/removal/concurrent-teardown and exclusive-lock paths. Obtain explicit
   approval for the exact build, mapping, access sequence and rollback before
@@ -40,9 +37,7 @@ Batch E plan: `freeane-m1-batch-e-plan-v1` · `plan_sha256`:
 
 ## Physical FPGA
 
-**Local YPCB qualification complete:** VIO smoke 9/9, DMA surface hashes
-matched for `ones`, `negative` and `cancel`, corpus replay 534/534.
-Transport measurements and DDR BIST receipts are in `fpga/ypcb_m1/build/`.
+Runner setup can proceed independently of T6.
 
 - [ ] Provision an isolated `freeane-ypcb` runner with XC7K480T YPCB, DLC10,
   Vivado and `hw_server`. Confirm `xc7k480t_0` on JTAG.
@@ -54,15 +49,6 @@ Transport measurements and DDR BIST receipts are in `fpga/ypcb_m1/build/`.
   corpus replay, transport and DDR BIST evidence to match local qualification.
 - [ ] Run the private layer replay on the YPCB runner using the
   [`feat/fpga` board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification).
-  Timing closure, bit-exact JTAG replay and paired Verilator benchmarks
-  are already complete locally.
-
-## Deferred by scope (not actionable on this FPGA)
-
-Native ANE command execution requires a base M1 running Asahi Linux with
-`allbilly/ane_driver`. The FPGA makes no claim of native descriptor
-compatibility. See [native ANE scope](docs/ane_native_reference.md) and
-[RKNPU lessons](docs/rknpu_lessons.md).
 
 ## Constraints and pins
 
