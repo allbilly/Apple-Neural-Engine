@@ -37,17 +37,20 @@ Batch E plan: `freeane-m1-batch-e-plan-v1` · `plan_sha256`:
 
 ## Physical FPGA
 
-Runner setup can proceed independently of T6.
+No local YPCB/DLC10 job is pending.  Local qualification and its evidence
+archive are complete: M1 VIO 9/9, FreeANE VIO 9/9 with validated receipt
+(bitstream sha256 `52db50b2be124c3f…`), DMA surface hashes for `ones`,
+`negative` and `cancel`, 534/534 corpus replay, transport measurements and
+DDR BIST receipts, archived in `build/qualification-archive.tar.gz`.
 
-- [ ] Provision an isolated `freeane-ypcb` runner with XC7K480T YPCB, DLC10,
-  Vivado and `hw_server`. Confirm `xc7k480t_0` on JTAG.
-- [ ] Dispatch the [workflow](.github/workflows/freeane.yml) on `main` with
-  `fpga=true` and `hardware` environment approval. Verify `freeane-smoke`
-  and `freeane-read` pass.
-- [ ] Verify and retain the `freeane-ypcb` CI artifact (revision, Vivado
-  version, logs and validated VIO receipt). Separately archive DMA hashes,
-  corpus replay, transport and DDR BIST evidence to match local qualification.
-- [ ] Run the private layer replay using the
+The remaining items are not local FPGA hardware work:
+
+- [ ] CI automation: provision an isolated `freeane-ypcb` runner (XC7K480T
+  YPCB, DLC10, Vivado, `hw_server`), dispatch the
+  [workflow](.github/workflows/freeane.yml) on `main` with `fpga=true` and
+  `hardware` approval, and retain the CI artifact.  Requires push and a
+  GitHub self-hosted runner.
+- [ ] Private layer replay using the
   [`feat/fpga` board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification).
   Not runnable on the YPCB: `silicon/replay_layer.py` requires base M1
   (`apple,t8103`) because it captures a live ANE layer through FreeANE.
