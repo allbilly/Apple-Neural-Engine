@@ -115,6 +115,9 @@ module ypcb_m1_smoke (
     logic        valid_in, in_last, ready_in;
     logic [15:0] mac_result;
     logic        mac_valid, mac_last;
+`ifndef FREEANE_SMOKE
+    logic cfg_error;
+`endif
 
     logic [15:0] zero_lut [0:15];
     logic [15:0] zero_knots [0:32];
@@ -147,6 +150,9 @@ module ypcb_m1_smoke (
         .knots          (zero_knots),
         .mac_result     (mac_result),
         .mac_valid      (mac_valid),
+`ifndef FREEANE_SMOKE
+        .cfg_error      (cfg_error),
+`endif
         .mac_last       (mac_last)
     );
 
@@ -162,6 +168,9 @@ module ypcb_m1_smoke (
         end else begin
             valid_in <= 1'b0;
             in_last  <= 1'b0;
+`ifndef FREEANE_SMOKE
+            if (cfg_error) pass <= 0;
+`endif
             case (state)
                 S_IDLE: begin
                     if (test_idx >= 4'd9) begin

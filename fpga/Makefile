@@ -9,6 +9,8 @@
 #                   (3 Mbaud, C=9, works too but the BL616 bridge limits throughput anyway)
 OSS ?= $(HOME)/oss-cad-suite
 VIVADO ?= vivado
+VERILATOR ?= verilator
+PYTHON ?= python3
 C   ?= 18
 B   := impl
 SRC := top.sv $(wildcard ../rtl/core/*.sv)
@@ -59,11 +61,76 @@ ypcb-smoke-read:
 	$(VIVADO) -mode batch -nolog -nojournal -source ypcb/program_read.tcl
 
 # M1/H13 on the XC7K480T YPCB, 12.5 MHz core clock.
+.PHONY: ypcb-m1-check
+ypcb-m1-check:
+	tclsh ypcb_m1/test_smoke.tcl
+	mkdir -p ypcb_m1/build
+	iverilog -g2012 -s tb_smoke -y ../rtl/m1 -Y .sv -o ypcb_m1/build/tb_smoke.vvp \
+	    ../rtl/m1/fp16_to_fp32.sv ypcb_m1/ypcb_m1_smoke.sv ypcb_m1/tb_smoke.sv
+	timeout 15s vvp ypcb_m1/build/tb_smoke.vvp
+	iverilog -g2012 -s tb_mac_config -y ../rtl/m1 -Y .sv -o ypcb_m1/build/tb_mac_config.vvp \
+	    ../rtl/m1/fp16_to_fp32.sv ypcb_m1/tb_mac_config.sv
+	timeout 15s vvp ypcb_m1/build/tb_mac_config.vvp
+	iverilog -g2012 -s tb_dma -y ../rtl/m1 -Y .sv -o ypcb_m1/build/tb_dma.vvp \
+	    ../rtl/m1/fp16_to_fp32.sv ../rtl/dma/m1_dma.sv ../sim/m1/tb_dma.sv
+	timeout 15s vvp ypcb_m1/build/tb_dma.vvp
+	iverilog -g2012 -s tb_axi_native -o ypcb_m1/build/tb_axi_native.vvp \
+	    ../rtl/dma/axi_native.sv ../sim/m1/tb_axi_native.sv
+	timeout 15s vvp ypcb_m1/build/tb_axi_native.vvp
+	iverilog -g2012 -s tb_axi_native_cdc -o ypcb_m1/build/tb_axi_native_cdc.vvp \
+	    ../rtl/dma/axi_native_cdc.sv ../sim/m1/tb_axi_native_cdc.sv
+	timeout 15s vvp ypcb_m1/build/tb_axi_native_cdc.vvp
+
 ypcb-m1-smoke:
 	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/build.tcl
 
 ypcb-m1-read:
 	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/program_read.tcl
+
+# Bulk matrix replay over JTAG-to-AXI on the XC7K480T.
+ypcb-bulk-smoke:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/build.tcl -tclargs bulk
+
+ypcb-bulk-program:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/program_bulk.tcl
+
+ypcb-bulk4-program:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/program_bulk.tcl -tclargs bulk4
+
+ypcb-bulk-check:
+	$(VERILATOR) --binary --timing -j 4 -Wno-fatal --Mdir ypcb_m1/build/tb_bulk_v --top-module tb_bulk \
+	    ypcb_m1/ypcb_bulk.sv ypcb_m1/tb_bulk.sv ../rtl/freeane/bulk_axi.sv ../rtl/freeane/bulk_replay.sv \
+	    ../rtl/freeane/linear_engine.sv ../rtl/core/*.sv
+	ypcb_m1/build/tb_bulk_v/Vtb_bulk
+
+# External DDR3 bring-up (LiteDRAM core from the openTPU YPCB reference).
+ypcb-ddr-smoke:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/build.tcl -tclargs ddr
+
+ypcb-ddr-program:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/program_ddr.tcl
+
+ypcb-ddr-check:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/replay_ddr.tcl
+
+# M1 DMA over JTAG: dual-port memory, descriptor engine, host load/readback.
+ypcb-dma-check:
+	$(VERILATOR) --binary --timing -j 4 -Wno-fatal --Mdir ypcb_m1/build/tb_dma_board_v --top-module tb_dma_board \
+	    ypcb_m1/ypcb_dma.sv ypcb_m1/tb_dma_board.sv ../rtl/dma/m1_dma.sv ../rtl/m1/*.sv
+	ypcb_m1/build/tb_dma_board_v/Vtb_dma_board
+
+ypcb-dma-smoke:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/build.tcl -tclargs dma
+
+ypcb-dma-program:
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/program_dma.tcl
+
+ypcb-dma-repeat:
+	mkdir -p build
+	PYTHONPATH=.. $(PYTHON) -m silicon.dma_jtag --commands build/dma.commands
+	$(VIVADO) -mode batch -nolog -nojournal -source ypcb_m1/replay_dma.tcl \
+	    -tclargs build/dma.commands build/dma.readback
+	PYTHONPATH=.. $(PYTHON) -m silicon.dma_jtag --check build/dma.readback
 
 .PHONY: freeane-smoke freeane-read
 freeane-smoke:
@@ -86,5 +153,5 @@ lint:
 clean:
 	rm -rf $(B)
 
-.PHONY: flash soc-oss flash-soc-oss ypcb-smoke ypcb-smoke-read ypcb-m1-smoke ypcb-m1-read lint clean
+.PHONY: flash soc-oss flash-soc-oss ypcb-smoke ypcb-smoke-read ypcb-m1-smoke ypcb-m1-read ypcb-bulk-smoke ypcb-bulk-program ypcb-bulk4-program ypcb-bulk-check ypcb-ddr-smoke ypcb-ddr-program ypcb-ddr-check ypcb-dma-check ypcb-dma-smoke ypcb-dma-program ypcb-dma-repeat lint clean
 SHELL := /bin/bash

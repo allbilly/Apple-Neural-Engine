@@ -58,6 +58,45 @@ def script(tiles):
             yield f'R {addr:08x}'
 
 
+def write_bursts(transactions, limit=256):
+    """Group contiguous 32-bit writes into (base, words) INCR bursts."""
+    run, base, last = [], None, None
+    for addr, value in transactions:
+        if run and (addr != last + 4 or len(run) == limit):
+            yield base, run
+            run = []
+        if not run:
+            base = addr
+        run.append(value)
+        last = addr
+    if run:
+        yield base, run
+
+
+def read_bursts(addresses, limit=256):
+    """Group contiguous read addresses into (base, count) INCR bursts."""
+    count, base, last = 0, None, None
+    for addr in addresses:
+        if count and (addr != last + 4 or count == limit):
+            yield base, count
+            count = 0
+        if not count:
+            base = addr
+        count += 1
+        last = addr
+    if count:
+        yield base, count
+
+
+def script_burst(tiles):
+    for packet in tiles:
+        for addr, words in write_bursts(writes(packet)):
+            yield f'W {addr:08x} ' + ' '.join(f'{w:08x}' for w in words)
+        yield 'P'
+        for addr, count in read_bursts(reads(packet)):
+            yield f'R {addr:08x} {count}'
+
+
 def readback(tiles, path):
     responses = iter(path.read_text().splitlines())
     results = []
@@ -80,11 +119,13 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--commands', type=Path)
     action.add_argument('--check', type=Path, metavar='READBACK')
+    parser.add_argument('--burst', action='store_true', help='commands: AXI4 INCR bursts')
     args = parser.parse_args()
     image = args.image.read_bytes()
     tiles = list(packets(image))
     if args.commands:
-        args.commands.write_text('\n'.join(script(tiles))+'\n')
+        lines = script_burst(tiles) if args.burst else script(tiles)
+        args.commands.write_text('\n'.join(lines)+'\n')
         return
     results = readback(tiles, args.check)
     print(json.dumps(dict(vector_sha256=digest(image), results=results), indent=2))

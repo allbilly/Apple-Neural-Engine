@@ -28,6 +28,7 @@ endif
 test-m1:
 	$(MAKE) -C sim/freeane
 	$(MAKE) -C sim/freeane BULK=1
+	$(MAKE) -C sim/freeane BULK=axi4
 	$(MAKE) test-axi
 
 driver-timing: build/profile.so
