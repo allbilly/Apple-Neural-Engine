@@ -54,6 +54,19 @@ stays set until reset and clears the wrapper's pass bit. Outside sparse
 format, the keep mask must be `0xf`. Reset after a configuration error:
 subsequent beats are discarded until reset.
 
+## FreeANE smoke on the DLC10/YPCB
+
+```bash
+make -C fpga freeane-smoke   # build build/freeane/<part>.bit + freeane.ltx
+make -C fpga freeane-read    # volatile JTAG load, VIO read, receipt
+```
+
+Measured on 2026-12-23: bitstream sha256
+`52db50b2be124c3ff2cff642b38114749e79463742891a481ab256f49f0f502b`
+(WNS +19.217 ns), probes `done=1 last_result=7c00 pass=1 test_idx=9`,
+`HARDWARE PASS: 9/9 FREEANE vectors matched on xc7k480t_0`. Receipt:
+`fpga/ypcb_m1/build/freeane/ypcb_m1.runs/impl_1/qualification.json`.
+
 ## openTPU YPCB reference flow
 
 `~/openTPU` (origin `allbilly/openTPU`) builds for the same Inspur YPCB-00338

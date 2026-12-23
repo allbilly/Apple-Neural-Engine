@@ -47,8 +47,14 @@ Runner setup can proceed independently of T6.
 - [ ] Verify and retain the `freeane-ypcb` CI artifact (revision, Vivado
   version, logs and validated VIO receipt). Separately archive DMA hashes,
   corpus replay, transport and DDR BIST evidence to match local qualification.
-- [ ] Run the private layer replay on the YPCB runner using the
+- [ ] Run the private layer replay using the
   [`feat/fpga` board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification).
+  Not runnable on the YPCB: `silicon/replay_layer.py` requires base M1
+  (`apple,t8103`) because it captures a live ANE layer through FreeANE.
+  Inputs are prepared and validated: `allbilly/llama.cpp` at `7c36cef9`,
+  `allbilly/freeane` at `2fb69528`, and the unsloth
+  SmolLM2-135M-Instruct F16 GGUF (sha256
+  `5157ca60744d21631818364854ac8e4452e1b8022d2ab4c8a2f9cda2344afb30`).
 
 ## Constraints and pins
 
