@@ -49,8 +49,9 @@ Transport measurements and DDR BIST receipts are in `fpga/ypcb_m1/build/`.
 - [ ] Dispatch the [workflow](.github/workflows/freeane.yml) on `main` with
   `fpga=true` and `hardware` environment approval. Verify `freeane-smoke`
   and `freeane-read` pass.
-- [ ] Archive evidence equivalent to the local qualification runs. The FPGA
-  job currently runs only those two targets and has no artifact upload step.
+- [ ] Verify and retain the `freeane-ypcb` CI artifact (revision, Vivado
+  version, logs and validated VIO receipt). Separately archive DMA hashes,
+  corpus replay, transport and DDR BIST evidence to match local qualification.
 - [ ] Run the private layer replay on the YPCB runner using the
   [`feat/fpga` board checklist](https://github.com/allbilly/Apple-Neural-Engine/blob/feat/fpga/todo.md#p3--fpga-accelerated-rtl-verification).
   Timing closure, bit-exact JTAG replay and paired Verilator benchmarks

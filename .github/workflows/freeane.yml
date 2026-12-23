@@ -178,5 +178,35 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: make -C fpga freeane-smoke
-      - run: make -C fpga freeane-read
+      - name: Build and verify FreeANE VIO
+        shell: bash
+        run: |
+          mkdir board-evidence
+          git rev-parse HEAD > board-evidence/revision.txt
+          grep -Fx "$GITHUB_SHA" board-evidence/revision.txt
+          vivado -version > board-evidence/vivado.txt
+          make -C fpga freeane-smoke 2>&1 | tee board-evidence/build.log
+          out=fpga/ypcb_m1/build/freeane
+          impl=$out/ypcb_m1.runs/impl_1
+          test ! -e "$impl/qualification.json"
+          make -C fpga freeane-read 2>&1 | tee board-evidence/read.log
+          cp "$impl/qualification.json" board-evidence/
+          python3 - "$impl/ypcb_m1_smoke.bit" "$out/freeane.ltx" <<'PY'
+          import hashlib, json, pathlib, sys
+          receipt = json.loads(pathlib.Path("board-evidence/qualification.json").read_text())
+          expected = dict(profile="freeane", device="xc7k480t_0", result="pass",
+                          probe_done="1", probe_pass="1", probe_test_idx="9")
+          for field, path in zip(("bit_sha256", "ltx_sha256"), sys.argv[1:]):
+              expected[field] = hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+          for field, value in expected.items():
+              if receipt.get(field) != value:
+                  sys.exit(f"Invalid VIO receipt: {field}")
+          if receipt["probe_last_result"].lower() != "7c00":
+              sys.exit("Invalid final VIO result")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: freeane-ypcb-${{ github.sha }}-${{ github.run_attempt }}
+          path: board-evidence/
+          if-no-files-found: error
