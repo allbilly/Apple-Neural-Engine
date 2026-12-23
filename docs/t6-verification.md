@@ -1,10 +1,11 @@
 # T6 counter verification: base M1 Linux
 
-**Stop before hardware.** Driver `94c894b`, v2 trial manifest, kernel
-`7.3.8+`. No Linux counter samples exist. Keep the 64 MiB padded FP16
-limit in normal use. The [trial package](ane-counter-trial.md) records a
-rejected binary and the original predictions. This checklist does not
-authorize a module load, register write or read.
+**Stop before hardware.** Driver `dd44056` (including the readiness fix in
+`d001333`), v2 trial manifest, kernel `7.3.8+`. No Linux counter samples
+exist. Keep the 64 MiB padded FP16 limit in normal use. The
+[trial package](ane-counter-trial.md) records a rejected binary and the
+original predictions. This checklist does not authorize a module load,
+register write or read.
 
 Use the gates below in order for hardware. The offline work in 1–3 can run
 independently. Record the commit, test command, output and remaining unknowns
@@ -60,6 +61,20 @@ rechecks readiness including mapping, removed, wedged and active PM. Both
 success and failure release the lock and PM reference. Host tests do not
 exercise kernel PM or concurrent removal. Test those paths before a trial.
 
+Offline page review (2026-12-23): every decodable `reg` range in the live
+`/sys/firmware/devicetree/base` dump (including `reserved-memory`) was
+checked and none intersects `0x26b90c000`–`0x26b90ffff`. No configfs
+device-tree overlay is active.
+Visible `/proc/iomem` names list only `26b800000.iommu` and `26bc04000.ane`
+`engine`/`dart1`/`dart2` around the ANE. `ane_platform_probe()` enforces the
+exact T8103 start `0x26b90c000`, size at least `0x1000`, page alignment and
+no `engine` overlap, then reserves the resource; `ane_perf_window_offset()`
+bounds every read to the 4 KiB window. The reviewed overlay maps only those
+`0x1000` bytes. Static inspection verifies fail-closed power
+(`pm_runtime_active` check and pair-held runtime-PM reference), locking
+(`engine_lock` and `removed`/`wedged` checks) and removal paths; the kernel
+PM/removal/concurrent-teardown runtime test remains pending before a trial.
+
 | Fixture | Required result |
 |---|---|
 | Gate off, snapshot off, missing mapping, PM error, removed, wedged, or disabled while waiting for the lock | Zero counter-window reads for each; no PM leak |
@@ -87,6 +102,17 @@ make -C "$HOME/ane_driver" test
 .venv/bin/python -m pytest -q oracle/test_tm_calibrate.py
 .venv/bin/python -m pytest -q oracle/
 ```
+
+Offline rehearsal result (2026-12-23): `make -C "$HOME/ane_driver" test`
+passed every host suite including `perf: ok`. The full `oracle/` suite
+passed `677 passed, 1 skipped` (`test_tm_calibrate.py`: `86 passed`). A clean
+build of driver commit `dd44056` against `7.3.8+` reproduces the installed
+baseline Build IDs `496a59e707d68e1bb6477d6da46b3610cf00cff8` (`ane.ko`) and
+`f9b3e6506a2cf7667ced0de82c4c1ebf345f0b99` (`ane_dt.ko`), matching
+`/usr/src/ane-0.1.0` and `vermagic`; baseline hash, DKMS copy and rollback
+identity are recorded in [the trial package](ane-counter-trial.md#build-identity).
+No `MMIO=1` replacement binary or capture manifest is frozen yet; that waits
+for the approved build and Gate 4 access review.
 
 The [capture code](../silicon/tm_calibrate.py) keeps historical attribution
 and sweeps pinned to `T6_BUILD_ID`. They need only TM. For a reviewed trial:

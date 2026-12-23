@@ -10,7 +10,8 @@ setup can proceed independently.
 ## T6 attribution blockers
 
 **Blocked at Gate 1.** The [static H13 analysis](docs/freeane-driver-scope.md#counter-access-review)
-is complete. No Linux counter samples exist. Follow the [verification gates](docs/t6-verification.md)
+is complete. Offline Gate 2 page review and Gate 3 rehearsal also passed on
+2026-12-23; no Linux counter samples exist. Follow the [verification gates](docs/t6-verification.md)
 in order for hardware. Keep `ANE_PERF_MMIO_VERIFIED=0` in normal builds.
 No unverified MMIO reads or config writes.
 
@@ -18,18 +19,14 @@ No unverified MMIO reads or config writes.
   and a second computer running the [m1n1 proxy](mac-run.md#observe-apples-h13-accesses-with-m1n1).
   Trace first power-up, resume, active use and shutdown. Confirm the counter
   clock source, firmware prerequisites and which reads are safe before Start.
-- [ ] **Gate 2 · Check the Asahi T8103 driver.** Review the entire 16 KiB
-  page for mapping conflicts. Restrict access to the 4 KiB counter window.
-  Verify that power, locking and removal failures prevent unsafe access.
-- [ ] **Gate 3 · Rehearse the [replacement trial](docs/ane-counter-trial.md) offline.**
-  Verify the target kernel, module identity, hashes, v2 manifest and rollback.
-  Run the driver tests where `~/ane_driver` is available. Retain existing
-  passing results for unchanged inputs. The previous binary was rejected.
 - [ ] **Gate 4 · [Calibrate on Asahi](asahi-run.md#3-join-and-calibrate).**
-  Obtain explicit approval for the exact build, mapping, access sequence and
-  rollback before a privileged load. Start with config-only reads (`perf_mask=0`).
-  Stop on the first failed check. Establish units, scope, reset and clear
-  behavior, and overhead for each event.
+  Preflight the approved replacement build: freeze its v2 manifest and exact
+  hash, verify baseline and rollback identity, and test the kernel
+  PM/removal/concurrent-teardown and exclusive-lock paths. Obtain explicit
+  approval for the exact build, mapping, access sequence and rollback before
+  a privileged load. Start with config-only reads (`perf_mask=0`). Stop on
+  the first failed check. Establish units, scope, reset and clear behavior,
+  and overhead for each event.
 - [ ] **Gate 5 · [Run Batch E](asahi-run.md#4-run-batch-e) on Asahi.**
   Bind the capture to the [frozen plan](silicon/batch_e.py) below. Run discovery
   (B, T, W) and freeze event predictions before viewing holdouts

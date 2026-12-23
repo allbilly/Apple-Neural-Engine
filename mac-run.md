@@ -1,7 +1,7 @@
 # Mac runbook: base M1
 
-The [Asahi inventory](asahi-run.md#asahi-739-inventory) found no suitable
-event on 7.3.9. The offline review resolved the physical register mapping
+The [historical Asahi inventory](asahi-run.md#historical-asahi-739-inventory)
+found no suitable event on 7.3.9. The offline review resolved the physical register mapping
 from the macOS device tree; a Linux mapping for the ANE aperture and hardware
 readiness still block access. See the
 [measurement archive](docs/macos-measurements.md) for results and

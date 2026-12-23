@@ -33,9 +33,10 @@ design. The command submits no jobs.
   go to [step 3](#3-join-and-calibrate). Otherwise document what is missing
   before considering a driver extension.
 
-### Asahi 7.3.9 inventory
+### Historical Asahi 7.3.9 inventory
 
-On `apple,j313` / `apple,t8103`, `7.3.9-400.asahi.fc44.aarch64+16k`,
+On the earlier `apple,j313` / `apple,t8103` host with
+`7.3.9-400.asahi.fc44.aarch64+16k`,
 `.venv/bin/python -m silicon.timing_audit > build/asahi-audit.json` reported
 CPU PMUs (Firestorm and Icestorm, named events `cycles` and `instructions`),
 breakpoint, kprobe, software, tracepoint and uprobe. No ANE PMU.
@@ -77,6 +78,11 @@ to a submission. Direct counter collection requires driver instrumentation.
 The historical 7.1.13+ rollback module (`92f1005`) is incompatible with 7.3.9.
 Preserve the current build and settings on this host; never load the old
 module here or assume the historical profiling settings apply.
+
+The current host reverted to kernel `7.3.8+`; its installed and loaded
+baseline is `/lib/modules/7.3.8+/extra/ane.ko` (SHA-256 `d14cb6…`, Build ID
+`496a59e7…`), built from driver commit `dd44056` with the MMIO gate still
+zero. See the [recorded build identity](docs/ane-counter-trial.md#build-identity).
 
 ## 2. If the driver needs instrumentation
 

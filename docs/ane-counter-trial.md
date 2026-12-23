@@ -19,9 +19,12 @@ All must be true before loading a trial module:
 
 - [ ] A reviewed Linux mapping covers the counter page. The T8103 macOS tree
       places it at `0x26b90c000` inside the ANE aperture at `0x26a000000`
-      ([decode](../silicon/adt_ane.py)); no current Linux node maps it. This
-      host has no runtime device-tree overlay support, so the mapping is
-      either a boot-time overlay or the trial-only ioremap below.
+      ([decode](../silicon/adt_ane.py)); no current Linux node maps it. The
+      offline 16 KiB page review found no device-tree, `reserved-memory` or
+      visible `/proc/iomem` conflict across `0x26b90c000`–`0x26b90ffff`.
+      This host has no runtime device-tree overlay support, so the mapping is
+      either a boot-time overlay or the trial-only ioremap below; the mapping
+      itself still needs review and approval.
 - [ ] ANE clock readiness is established. The macOS node names clock IDs
       `0x140`–`0x142` and clock gate `0x12e`; this kernel has no verified
       mapping for them.
@@ -80,8 +83,21 @@ Trial device-tree overlay (platform side, not this repository):
 ```
 
 The `perf` page covers config `0x190c000` and every descriptor through
-`0x190c0c8`. It does not overlap any current Linux resource, but the overlay
-must be reviewed against the full address map first.
+`0x190c0c8`. It does not overlap any current Linux resource.
+
+Offline page review (2026-12-23): every decodable `reg` range in the live
+`dtc -I fs -O dts` dump (including `reserved-memory`) was checked and none
+intersects the full 16 KiB page `0x26b90c000`–`0x26b90ffff`. The nearest
+mappings are DART0–2 at `0x26b800000`, `0x26b810000` and `0x26b820000`, and
+`engine` at `0x26bc04000`–`0x26bc27fff`; visible `/proc/iomem` names confirm
+only the `26b800000.iommu` and `26bc04000.ane` resources. `ane_platform_probe()`
+requires the exact T8103 start `0x26b90c000`, size at least `0x1000`, page
+alignment and no overlap with `engine`, then reserves the resource with
+`devm_ioremap_resource()`. Access is translated through
+`ane_perf_window_offset()`, which keeps every read inside the 4 KiB window
+`0x26b90c000`–`0x26b90cfff`. The reviewed overlay maps only `0x1000` bytes,
+not the whole 16 KiB page. Kernel runtime-PM, removal and concurrent
+teardown paths are reviewed statically but remain to be tested on hardware.
 
 ### Trial-only ioremap fallback
 
@@ -216,17 +232,31 @@ not a trial parameter.
 
 ## Build identity
 
-Current host state (2026-12-21, after the wedge-clearing reboot):
+Current host state (verified 2026-12-23, after the 2026-12-21 wedge-clearing
+reboot and DKMS reinstall):
 
-- Kernel `7.3.8+`; the `7.3.9-400.asahi` audit elsewhere in the docs is now
-  historical. Headers for 7.3.8+ are installed and the collector builds.
+- Kernel `7.3.8+`; `getconf PAGESIZE` reports `16384`. Headers for 7.3.8+
+  are installed and the collector builds. Both installed modules report
+  `vermagic` `7.3.8+ SMP preempt mod_unload aarch64`.
 - Installed baseline `/lib/modules/7.3.8+/extra/ane.ko`, sha256
-  `c9eb50596b2edc56b5fa07ae3a40200bb3e2be670457f978fde48aba080ae851`;
-  loaded build ID `cd09b7fd8759cb78923dfe7e04f44b23609347a5`.
-- The loaded baseline exposes TM telemetry but not `perf_snapshot` or
-  `perf_mask`, so it cannot collect H13 counters.
-- `sudo` requires a password; no trial module has been loaded.
-- The ANE hardware smoke test passes, so the previous wedge is gone.
+  `d14cb61575b198ed4d792c08710e92aacb081407f5dae0b5fb0583e8061bcde2`;
+  loaded Build ID `496a59e707d68e1bb6477d6da46b3610cf00cff8`. The DKMS copy
+  `/var/lib/dkms/ane/0.1.0/7.3.8+/aarch64/module/ane.ko` is identical, and
+  `/usr/src/ane-0.1.0` matches driver commit `dd44056`. A clean build from
+  `dd44056` against 7.3.8+ reproduces the same Build IDs for both `ane.ko`
+  and `ane_dt.ko` (`f9b3e6506a2cf7667ced0de82c4c1ebf345f0b99`). The older
+  `c9eb5059…`/`cd09b7fd…` pin is historical; it remains only in the spent
+  trial record and retired `silicon/t6_once.py`, which must not be rerun.
+- The loaded baseline exposes `map_wc`, `perf_mask`, `perf_snapshot`,
+  `poll_sleep_us`, `profile_events`, `profile_last`, `profile_submit` and
+  `stats`. `perf_mask`, `perf_snapshot` and `profile_events` are mode `0600`
+  and unreadable as non-root. The installed source has
+  `ANE_PERF_MMIO_VERIFIED=0`, so it cannot collect H13 counters.
+- `sudo` requires a password; no trial module has been loaded. The power
+  control is `auto`; confirm the ANE is idle under the exclusive `~/ane.lock`
+  before any trial instead of assuming it is suspended.
+- The earlier post-reboot ANE hardware smoke test passed; no hardware test
+  was run for this offline review.
 
 Record in the trial log, filled at build time:
 
@@ -235,7 +265,8 @@ Record in the trial log, filled at build time:
 - Baseline module path, build ID and `sha256sum`
 - Overlay source and `sha256sum` of the compiled DTBO
 - Module parameters: `stats`, `profile_submit`, `profile_events`, `perf_snapshot`,
-  `perf_mask`, `poll_sleep_us`
+  `perf_mask`, `poll_sleep_us`, plus baseline extras `map_wc` and read-only
+  `profile_last`
 
 ## Load and capture
 
