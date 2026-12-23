@@ -344,52 +344,81 @@ the request passes its flag checks. These offsets are fields of Apple's
 device object; the hardware access is `MMIO_base + offset`, where
 `MMIO_base` is `[[device + 0xe0e0] + 8]`.
 
-On the base-M1 branch (`aneType 0x20`), `StartPerformanceCounters` writes only
-the sole `ANEH13_PerfCtrConfig` entry: `0x190c000 ← 0x00000fff00000fff`
-(64-bit); `StopPerformanceCounters` writes `0x190c000 ← 0x0000000000000fff`.
-Both use **one 64-bit readback**. In the 25G83 `__DATA` entry at
-`0xc5c7d48`, byte 25 is zero. Start (`0x92baa10–14`) and Stop
-(`0x92bb2b4–b8`) therefore branch to `0x92baa80` and `0x92bb324`.
-Both pass `w3=1` to `0x92bbe9c`. The helper stores `x2` at `0x92bbea8`,
-falls through `cbz w3` and reads `xzr` at `0x92bbeb4`. The two `wzr`
-loads at `0x92bbec4–c8` require `w3=0`. This corrects the earlier width
-interpretation. Neither site demonstrates a standalone pre-Start read.
-The per-instance programming at
-`0x1c09000 + 0x300 × i + 0x54 … 0x78` belongs to the `[+0x372c] & 1` path,
-which the M1 branch does not select: `[+0x372c]` is 2 there. The 8-byte
-constant at `+0x3718` packs the config-entry count (low word, 1) and the
-descriptor count (high word, 10); the high word is also the Read loop bound
-at `+0x371c`. The conditional instance-sum path uses the instance count
-`[+0x3720]` (16) and each entry's stride at `+0x34`; it is selected only when
-bit 0 of entry bytes `+0x31` and `+0x32` is set. All three bytes are zero in
-every M1 table entry, so the M1 branch reads each descriptor once through the
+The live M1 ANE node reports `"compatible" = "ane,t8020"`,
+`"ane-type" = <40000000>` (little-endian `0x40`) and
+`"soc-generation" = "H13"`, so `initializeANESoCConfig` selects its `0x40`
+case at `0xfffffe00092b1550`, not the older `0x20` case.
+`StartPerformanceCounters` (`0x92ba640`) writes only the sole
+`ANEH13_PerfCtrConfig` entry at `0xc5c7d48`: `0x190c000 ← 0x00000fff00000fff`
+(64-bit). `StopPerformanceCounters` (`0x92bb19c`) writes
+`0x190c000 ← 0x0000000000000fff`. In the 25G83 entry, byte 25 (`+0x19`) is
+zero; Start (`0x92baa10–14`) and Stop (`0x92bb2b4–b8`) test that byte and
+branch to `0x92baa80` and `0x92bb324`, both passing `w3=1` to `0x92bbe9c`.
+The helper stores `x2`, falls through `cbz w3` and reads `xzr` once at
+`0x92bbeb4`, so this is **one 64-bit write followed by one discarded 64-bit
+readback**, not a verified status read: neither site compares the result, and
+no hardware-ready check exists. The two `wzr` loads at `0x92bbec4–c8` require
+`w3=0`. Start and Stop also call the internal `ReadPerformanceCounters`
+(`0x92bab7c`): Start at `0x92ba950` (before the config write, only on the
+`[+0x372c]&1 == 0` path) and `0x92bab54` (after setting `[+0x3767]`); Stop at
+`0x92bb218` (only on the `<= 0x3f` type path) and `0x92bb49c` (the live path).
+The pre-config call runs only after the power/clock path sets `[+0x3764]` and
+with the read's own override flag; it is not a standalone pre-power probe.
+
+The per-instance programming at `0x1c09000 + 0x300 × i + 0x54 … 0x78`
+belongs to the `[+0x372c] & 1` path, which the M1 setup does not select:
+`initializeANEProperties` zeroes `[+0x372c]` at `0x92af2ac` and case `0x40`
+never writes it, so its low bit is clear. The 8-byte constant at `+0x3718`
+packs the config-entry count (low word, 1) and the descriptor count (high
+word, 10); the high word is also the Read loop bound at `+0x371c`. The
+conditional instance-sum path uses the instance count `[+0x3720]` (16) and
+each entry's stride at `+0x34`; it is selected only when bit 0 of entry bytes
+`+0x31` and `+0x32` is set. All three bytes are zero in every M1
+`ANEH13_PerfCtr` entry, so the M1 path reads each descriptor once through the
 plain 64-bit read at `0x92bbd8c`, not the high-word-agreement helper at
-`0x92bbd9c`. The macOS calibration measures the client-visible unit. Without an
-independent raw unit and a verified path from that read to the client, it
+`0x92bbd9c`. The macOS calibration measures the client-visible unit. Without
+an independent raw unit and a verified path from that read to the client, it
 cannot establish reset behavior. The control-field meanings remain undecoded.
 
-No power, clock or firmware-handshake call occurs in Start, Stop or Read:
-every gate is a cached software byte. Besides `0x372d` these include
-`[+0x372c]`, the flag bytes `[+0x3764–0x3766]` and the running flag `[+0x3767]`.
-`[+0x3764]` is zero in the static image and only read: a query at `0x92794f0`
-returns `[+0x3764] & 1`, and no writer of that byte was found in the text. At
-`0x9276b2c` the clock/power enable path executes `sturh 0x0101, [x24, #1]` with
-`x24 = x + 0x3764`, so it sets `[+0x3765]` and `[+0x3766]` (not `[+0x3764]`);
-later start paths test each with `tbz #0`. `[+0x3767]` is set and cleared by
-Start and Stop. That the
-macOS service returns counter values is then consistent with this
-power-transition arming.
+Start, Stop and Read make no direct power, clock or firmware-handshake call
+in the decoded paths: every gate is a cached software byte. Besides `[+0x372d]` (configured
+counters), these include `[+0x372c]` (per-instance path), the power/clock
+flags `[+0x3764]` (clocks/power enabled), `[+0x3765]` (CPU clocks/power),
+`[+0x3766]` (subblocks clocks/power), the power reference count `[+0x3760]`
+and the running flag `[+0x3767]`. `[+0x3764]` is zeroed by
+`initializeANEProperties` (`0x92af3bc`) and set to 1 in
+`EnableANEClocksAndPower` at `0x9276bfc` (`strb w8, [x24]` with
+`x24 = device + 0x3764`); the query at `0x92794f0` returns `[+0x3764] & 1`,
+and `0x92794a4` returns `[+0x3760] != 0`. The CPU and subblock enable routines
+set `[+0x3765]` (`0x9275d44`) and `[+0x3766]` (`0x9274280`) on success; the
+clock enable error path at `0x9276b2c` executes `sturh 0x0101, [x24, #1]`,
+setting both to 1 as cleanup. `StartPerformanceCounters` sets `[+0x3767]` at
+`0x92bab34`. On the live `0x40` path `StopPerformanceCounters` takes the
+`> 0x3f` branch at `0x92bb27c`; the only clearing store in the function
+(`0x92bb230`) is in the `<= 0x3f` branch, so this branch has no write to
+`[+0x3767]` in the static image. That cached flag can therefore remain set
+after Stop in static analysis; it is an Apple software byte, not hardware
+status. `DisableANEClocksAndPower` clears `[+0x3764]` at `0x9277420`,
+`DisableCPUClocksAndPower` clears `[+0x3765]` at `0x9278624`, and
+`DisableSubblocksClocksAndPower` clears `[+0x3766]` at `0x9274eac`. These
+replace the earlier claims that `[+0x372c]` was 2 on M1 and that
+`[+0x3764]` had no writer.
 
 The 25G83 symbol table places both Start calls in `EnableANEClocksAndPower`
-(`0x92761dc`). At `0x9276200` it saves the second boolean argument in
-`x21`; `cbz w21` skips Start at `0x9276278` and `0x9276c88`. One path
-calls `EnableSubblocksClocksAndPower` at `0x9276264` and checks the
-return before Start. `DisableANEClocksAndPower` (`0x9276ce0`) optionally
-calls `ANETLimitHandlingDuringPowerDown` at `0x9276ff4` before Stop at
-`0x9276ffc`. Direct Read sites include Start (`0x92ba950`, `0x92bab54`),
-Stop (`0x92bb218`, `0x92bb49c`), `AppleANEPerfCounterReadFunction::callFunction`
-(`0x92bb9a4`, `0x92bb9c8`) and a tail branch from `handleStatsBufferUpdate`
-(`0x92bcd08`). This direct-branch scan does not resolve indirect calls.
+(`0x92761dc`). At `0x9276200` it saves the second boolean argument in `x21`;
+`cbz w21` skips Start at `0x9276278` and `0x9276c88` (calls at `0x9276280`
+and `0x9276c90`). Two of the eleven call sites pass `(1,1)`; the other nine
+pass `(0,0)`. One already-enabled path calls `EnableCPUClocksAndPower` and
+`EnableSubblocksClocksAndPower` (`0x9276244`, `0x9276264`) and checks their
+returns before Start; the first-power path calls them at `0x92769cc` and
+`0x9276a78`. `DisableANEClocksAndPower` (`0x9276ce0`) optionally calls
+`ANETLimitHandlingDuringPowerDown` at `0x9276ff4` before Stop at `0x9276ffc`
+(that call is skipped on M1 because `[+0x200]&1`), then continues to its
+clock/power teardown calls (`0x92776f0`, `0x927435c`). Direct Read sites
+include Start (`0x92ba950`, `0x92bab54`), Stop (`0x92bb218`, `0x92bb49c`),
+`AppleANEPerfCounterReadFunction::callFunction` (`0x92bb9a4`, `0x92bb9c8`)
+and a tail branch from `handleStatsBufferUpdate` (`0x92bcd08`). This
+direct-branch scan does not resolve indirect calls.
 
 In Asahi source `8626092`, `ane_drv.c:605–612` brackets `drm_ioctl` with
 runtime PM and returns on resume failure. Resume remaps TTBR, clears DART
@@ -464,6 +493,33 @@ energy); `0x190c000` is the config register. Start and Stop values share the
 low `0xfff` bits; the difference is bits 32-43, whose meaning is undecoded.
 The low bits are therefore not evidence that counting is enabled.
 
+The Gate 1 trace below is static decode only (no device access) for the live
+type `0x40`. "Cached" marks an Apple software byte that is not hardware
+status. The Linux column names an equivalent mechanism, not an equivalent
+sequence.
+
+| Phase | Step (address) | Ordering | Success check | Linux equivalent | Evidence after resume |
+|---|---|---|---|---|---|
+| Power-up | `EnableANEClocksAndPower` fresh path (`0x92761dc`); refcount `[+0x3760]` snapshot | before any register access | refcount increment on exit | runtime PM resume | Cached; Asahi resume remaps TTBR and enables TM but has no counter programming |
+| | TLimit writes `0x1ff01ff` to `0x738`, `0x798`, `0x7f8` via `0x92bbed0` (`0x92767a4–d4`) | before CPU/subblock enable | none; no readback | none | None |
+| | `0x92ac360` eight zero writes `0x1840048`–`0x1840064` (`0x92769bc`) | after TLimit, only if `[+0x200]&1` | none; no readback | none | None |
+| | `EnableCPUClocksAndPower` (`0x9275398`) | before subblocks | `w0 == 0`; nonzero goes to error path `0x9276b20` | genpd/PMGR analog | None; per-type offsets unverified against Linux |
+| | `EnableSubblocksClocksAndPower` (`0x9273724`) | after CPU clocks | `w0 == 0` | genpd/PMGR analog | None |
+| | set `[+0x3764]=1` (`0x9276bfc`) | after enable success, before optional Start | cached byte | runtime PM | Cached, not hardware status |
+| | optional `StartPerformanceCounters` (`0x9276c90`) | after both enables and the flag set, only if second argument set | readback discarded, never compared | none | None |
+| | error path (`0x9276b20`) | on any failure | sets refcount 1 and `[+0x3765]`/`[+0x3766]=1`, then `DisableANEClocksAndPower(device,0)` | resume-failure unwind | None |
+| Active | `StartPerformanceCounters` gates `[+0x3767]&1` clear, `[+0x372d]&1`, `[+0x3764]&1` (`0x92ba688–6e0`) | before any MMIO | failure logs and returns | none | Cached gates only |
+| | pre-config `ReadPerformanceCounters` (`0x92ba950`) when `[+0x372c]&1==0` | before the config write | buffer nonzero and `[+0x372d]&1` | none | None; whether hardware supports it is unestablished |
+| | config write `0x190c000 ← 0x00000fff00000fff` via `0x92bbe9c` (`0x92baa90`) | after the pre-read | one discarded 64-bit readback, not compared | none | None |
+| | set `[+0x3767]=1` (`0x92bab34`) then `ReadPerformanceCounters` (`0x92bab54`) | after the config write | none on the readback | none | None |
+| | `ReadPerformanceCounters` (`0x92bab7c`) | per-descriptor loop | `x3 != 0`, `[+0x372d]&1`, count nonzero | none | None |
+| | `StopPerformanceCounters` (`0x92bb19c`) | before power teardown | requires `[+0x3767]&1`; type `>0x3f` checks `[+0x372d]&1`/`[+0x3764]&1`, writes `0x190c000 ← 0xfff` (`0x92bb334`), reads at `0x92bb49c`; does not clear `[+0x3767]` (`0x92bb230` is the `<=0x3f` path only) | none | None |
+| Shutdown | `DisableANEClocksAndPower` (`0x9276ce0`) decrements `[+0x3760]`; nonzero remainder returns busy `0xe00002d2` (`0x9276dbc`) | before teardown | refcount | runtime PM suspend | Cached |
+| | if `[+0x3764]` clear, call `0x92789ec` (logs `enableAneSysClock`) (`0x9276df4–e00`) | before Stop | return value ignored | genpd/clock analog unverified | None |
+| | `[+0x200]&1` skips the firmware/vtable block; optional `ANETLimitHandlingDuringPowerDown` (`0x9276ff4`) then Stop (`0x9276ffc`) | Stop before teardown | none | none | None |
+| | `DisableSubblocksClocksAndPower` (`0x927435c`) / `DisableCPUClocksAndPower` (`0x92776f0`) | after Stop; order depends on `w21` and `[+0xac]&1` | returns ORed and logged | genpd/PMGR analog | None |
+| | for ane types `0x11`, `0x12`, `0x20`, `0x30` or `0x40` (type mask at `0x92773e8`; live `0x40` matches) or `0x60`, zero `0x150` bytes at `device+0xe1d0` (`0x92773f0–41c`), then clear `[+0x3764]` (`0x9277420`), `[+0x3766]` (`0x9274eac`) and `[+0x3765]` (`0x9278624`) | last | cached bytes | runtime suspend | No evidence counters survive the power transition |
+
 The physical mapping is resolved offline from the T8103 macOS device tree
 (25G83 `DeviceTree.mac13g`, ADT payload SHA-256
 `3fe566f2cf94f16a35e645d6a738a7f5b5bab7985f311d0bd70ef6c0dce26ec6`, decoded
@@ -497,16 +553,25 @@ The Linux comparison is decisive for now:
   Linux device-tree node covers `0x26b90c000`. Accessing the counters needs a
   platform mapping change as well as a driver change; `ane->engine + offset`
   would be out-of-bounds MMIO.
-- **Power yes, clocks no.** Apple's `EnableSubblocksClocksAndPower` drives
-  the PMGR power-state registers at `0xc000`–`0xc038`, the same registers
-  Linux's genpd provider manages, so the five power domains have a
-  register-level Linux equivalent. The macOS node's clock IDs `0x140`–`0x142`
-  still have no verified Linux clock control sequence. The Linux node declares
-  no clocks. The parent power controller alone cannot certify PLL readiness.
-- **No firmware handshake.** macOS loads ANE firmware through
-  `RTBuddyService::loadFirmware`. The Linux driver has no RTBuddy service,
-  loads no ANE firmware and has no ready protocol, so Apple's cached
-  firmware-readiness guards have no verified Linux equivalent.
+- **Power partial, clocks no.** On the live type `0x40`,
+  `EnableSubblocksClocksAndPower` (`0x9273724`) writes `0xf` and polls
+  `(value & 0xff) == 0xff` with timeout `0x1388` at PMGR offsets `0xc008`,
+  `0xc010`, `0xc018`, `0xc020` and `0xc028` (other ane types use other
+  offsets in `0xc000`–`0xc038`). `EnableCPUClocksAndPower` (`0x9275398`) does
+  the same through a per-type table. These are PMGR power-state registers in
+  the block Linux's genpd provider manages, but the exact domain aliasing on
+  T8103 is not established offline. The macOS node's clock IDs
+  `0x140`–`0x142` still have no verified Linux clock control sequence. The
+  Linux node declares no clocks. The parent power controller alone cannot
+  certify PLL readiness.
+- **No verified firmware handshake.** In `EnableANEClocksAndPower` the
+  firmware path is gated by the cached byte `[+0xeb]` at `0x9276700`;
+  `initializeANEProperties` clears it (`sturh wzr, [x19, #0xeb]` at
+  `0x92af554`), and other initialization paths set it. The Linux driver has
+  no ANE firmware loader or ready protocol, so this cached guard has no
+  verified Linux equivalent. Whether the counter block works without the
+  firmware state that guard represents is unresolved: Read does not test it,
+  but not testing it is not evidence that it is unnecessary.
 
 Predictions for a future approved capture: with no intervening work, two
 snapshots return equal values for a persistent counter, zero for the second

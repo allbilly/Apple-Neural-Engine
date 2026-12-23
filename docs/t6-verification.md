@@ -17,7 +17,10 @@ for each gate. Reopen a passed gate only if its inputs change or a test fails.
    25G83. Start with the [existing decode](freeane-driver-scope.md#counter-access-review).
    For each prerequisite record the operation, ordering, success check,
    Linux equivalent and evidence after resume. Distinguish cached Apple flags
-   from hardware status.
+   from hardware status. The offline Gate 1 trace is now recorded there for
+   the live type `0x40`; remaining unknowns are the PLL source for clock IDs
+   `0x140`–`0x142`, the firmware state represented by the cached `[+0xeb]`
+   guard, and any Linux equivalent for the counter window.
 2. Confirm the candidate PLL1–3 mapping for `0x140`–`0x142` and identify
    which supply the counter block. Gate `0x12e` resolves to a virtual
    device with parent `ANE_SYS` at PMGR offset `0x470`.
@@ -25,10 +28,16 @@ for each gate. Reopen a passed gate only if its inputs change or a test fails.
 3. Trace the firmware-ready checks back to their writers. Require evidence of
    the corresponding Linux state, or evidence that the block is accessible
    without firmware. Absence of a firmware call inside Read is insufficient.
-4. Apple's H13 Start and Stop each issue a single 64-bit readback after
-   programming config. The driver uses `readq()`. Verify whether an
-   independent read **before** programming is supported. Verify the ten
-   descriptor reads separately.
+4. Apple's H13 Start and Stop program config through a helper that issues
+   one 64-bit write and one discarded 64-bit readback; neither site compares
+   the value. On the live `[+0x372c]&1 == 0` path, Start also calls
+   `ReadPerformanceCounters` **before** the config write. Verify whether
+   hardware supports that pre-programming read. Verify the ten descriptor
+   reads separately.
+
+Offline status: the static trace is complete, but the gate is **not passed**.
+No Linux counter mapping exists, the counter clock source is unidentified,
+and the firmware prerequisite has no verified Linux equivalent.
 
 **Pass:** a cited sequence covers first power-up, resume, active use and
 shutdown with no unresolved dependency. If evidence runs out, leave MMIO off.
@@ -128,8 +137,10 @@ rescue an inactive block. If wedged, reboot to baseline; do not try to unload.
 ## 5. Attribute the slowdown — pending calibration
 
 Create a versioned plan alongside `silicon/timing_audit.py`; its current
-DMA/banking/tile shapes do not implement this matrix. Below, dimensions are
-`M × N × K`. Use actual padded bytes and submission counts.
+DMA/banking/tile shapes do not implement this matrix. The frozen plan is
+`silicon/batch_e.py` (`freeane-m1-batch-e-plan-v1`), checked offline by
+`oracle/test_batch_e.py`. Below, dimensions are `M × N × K`. Use actual padded
+bytes and submission counts.
 
 | Case | Dimensions | Check |
 |---|---|---|

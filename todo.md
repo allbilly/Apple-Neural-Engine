@@ -20,8 +20,12 @@ Follow the [verification gates](docs/t6-verification.md). Keep
   on a supported test guest. Confirm the H13 counter clock source,
   firmware prerequisites and pre-Start access. Verify the full 16 KiB mapping and kernel
   power/lock failure paths.
-- [ ] **Prepare Batch E.** Implement the [matched controls](docs/t6-verification.md#5-attribute-the-slowdown--pending-calibration)
-  and freeze bounds, order, holdouts and rejection rules before capture.
+- [ ] **Run Batch E.** The [plan](silicon/batch_e.py) is frozen offline
+  (`freeane-m1-batch-e-plan-v1`, `plan_sha256`
+  `55dd99f519f78e431eef617ffd0496ce06825bc7e68adb17d84309b06aab0ce9`):
+  B/T/W/S/C/F + D density control, discovery/holdout, device-tick bounds,
+  order and rejection rules. Capture on the Asahi T8103 host and report
+  misses without widening bounds.
 - [ ] **[Review a replacement trial](docs/ane-counter-trial.md).** Verify
   kernel, hashes and rollback. Obtain explicit approval and privileged access
   before loading. Start config-only (`perf_mask=0`).

@@ -169,9 +169,15 @@ only the measured quantities and keep the mechanism open.
 
 ## 4. Run Batch E
 
-Separate discovery and holdout input families. **Before viewing holdouts**,
-freeze event predictions, numerical bounds, rejection rules and the expected
-change for both onset and recovery. Use the [60–72 MiB and split controls](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments)
+The offline plan is frozen in [`silicon/batch_e.py`](silicon/batch_e.py)
+(schema `freeane-m1-batch-e-plan-v1`, `plan_sha256`
+`55dd99f519f78e431eef617ffd0496ce06825bc7e68adb17d84309b06aab0ce9`): cases
+B/T/W/S/C/F plus the D density control, discovery/holdout split, device-tick
+bounds with provenance, order, and rejection rules. Bind the capture to it via
+`plan_sha256()`; `build/ct/bin/python -m pytest oracle/test_batch_e.py` checks
+it offline. Separate discovery and holdout input families. **Before viewing
+holdouts**, freeze event predictions, numerical bounds, rejection rules and the
+expected change for both onset and recovery. Use the [60–72 MiB and split controls](docs/freeane-driver-scope.md#controlled-weight-cliff-experiments)
 only once the selected telemetry is available.
 
 Archive raw events, submission IDs, tile extents, counter deltas, final TM
