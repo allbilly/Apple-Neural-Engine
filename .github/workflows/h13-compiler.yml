@@ -11,6 +11,7 @@ on:
       - silicon/h13_batch.py
       - silicon/h13_step5.py
       - silicon/h13_step6.py
+      - silicon/h13_step7.py
       - silicon/h13_bridge.mm
       - silicon/h13_stats_probe.py
       - silicon/h13_drift.py
@@ -99,6 +100,9 @@ jobs:
       - name: Compile Step 6 PE-heavy two-source provenance cases
         if: ${{ !cancelled() && steps.bridge.outcome == 'success' }}
         run: python -m silicon.h13_step6 build/ane-compile-hwx build/reports/step6
+      - name: Compile Step 7 transpose and stride-288 provenance cases
+        if: ${{ !cancelled() && steps.bridge.outcome == 'success' }}
+        run: python -m silicon.h13_step7 build/ane-compile-hwx build/reports/step7
       - name: Build the IOReport sampler and export a model without loading it
         if: ${{ !cancelled() }}
         run: |
