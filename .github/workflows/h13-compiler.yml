@@ -2,7 +2,7 @@ name: H13 offline compiler comparison
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, ci/h13-batch]
     paths:
       - .github/workflows/h13-compiler.yml
       - silicon/compare_h13.py
